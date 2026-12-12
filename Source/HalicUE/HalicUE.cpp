@@ -218,9 +218,11 @@ const FLinearColor Muted(.68f,.79f,.81f);
 struct FTextItem : FCanvasTextItem
 {
  FTextItem(const FString& Text,float Size,bool Bold,const FLinearColor& Color)
-  :FCanvasTextItem(FVector2D::ZeroVector,FText::FromString(Text),
-    FCoreStyle::GetDefaultFontStyle(Bold?FName(TEXT("Bold")):FName(TEXT("Regular")),Size,FFontOutlineSettings()),Color)
- {}
+  :FCanvasTextItem(FVector2D::ZeroVector,FText::FromString(Text),GEngine->GetLargeFont(),Color)
+ {
+  // UE 5.8 reads the UFont cache type even when Slate supplies the typeface.
+  SlateFontInfo=FCoreStyle::GetDefaultFontStyle(Bold?FName(TEXT("Bold")):FName(TEXT("Regular")),Size,FFontOutlineSettings());
+ }
 
  FVector2D Fit(UCanvas* Canvas,float MaxWidth)
  {
@@ -242,7 +244,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
  void Draw(AHUD* HUD,UCanvas* Canvas){
   if(!Game.Ready||!HUD||!Canvas||Game.World.Get()!=HUD->GetWorld())return;
   const float W=Canvas->SizeX,H=Canvas->SizeY;
-  if(W<=0.f||H<=0.f)return;
+  if(W<=0.f||H<=0.f||!GEngine||!GEngine->GetLargeFont())return;
   if(Game.Closed){Summary(HUD,Canvas,W,H);return;}
   if(auto* Font=GEngine->GetLargeFont()){
    if(Game.PhoneOpen){Game.DrawPhone(HUD,Font,W,H);return;}
