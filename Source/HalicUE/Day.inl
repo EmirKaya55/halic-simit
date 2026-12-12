@@ -27,10 +27,11 @@ bool Read(int I,Record& R)const{
  TArray<uint8> Bytes;
  if(IFileManager::Get().FileSize(*Slot(I))!=sizeof(Record)||!FFileHelper::LoadFileToArray(Bytes,*Slot(I))||Bytes.Num()!=sizeof(Record))return false;
  FMemory::Memcpy(&R,Bytes.GetData(),sizeof(R));
- if(R.Magic!=0x484C4331||(R.Version!=1&&R.Version!=3)||R.Checksum!=Digest(R)||R.Serial==0)return false;
+ if(R.Magic!=0x484C4331||R.Version<1||R.Version>4||R.Checksum!=Digest(R)||R.Serial==0)return false;
+ if(R.Version==2&&(((R.AtCart>>12)&3u)>2||(R.AtCart>>14)>3))return false;
+ if(R.Version==4&&((R.AtCart>>12)&3u)>2)return false;
  if(R.Date<1||R.Date>1000000||R.Money<0||R.Count<0||R.Count>24||R.Sales<0||R.Sales>10000||R.Order<0||R.Order>3||R.Waypoint<0||R.Waypoint>4)return false;
- // Version 3 stores today’s tipped sale count above the cart flags.
- if(R.Version==3&&(R.AtCart>>16)>uint32(R.Sales))return false;
+ if(R.Version>=3&&(R.AtCart>>16)>uint32(R.Sales))return false;
  for(double V:{R.Seconds,R.PlayerX,R.PlayerY,R.PlayerZ,R.Yaw,R.Pitch,R.CourierX,R.CourierY,R.Theta,R.Stride,R.Timeline})
   if(!FMath::IsFinite(V)||FMath::Abs(V)>1.e6)return false;
  for(double V:R.HandTime)if(!(V>=0&&V<=8.01))return false;
@@ -42,13 +43,15 @@ void Save(){
  if(!PC||!PC->GetPawn())return;
  LastWrite=Clock;
  Record R{};
- R.Magic=0x484C4331;R.Version=TipCount?3:1;R.Serial=Generation+1;
+ // Versions 2 and 3 were used separately for cart upgrades and tips. Version 4 contains both.
+ R.Magic=0x484C4331;R.Version=1+(CartLevel?1:0)+(TipCount?2:0);R.Serial=Generation+1;
  R.Date=Day;R.Seconds=Elapsed;R.Money=Cash;R.Count=Stock;R.Sales=Sold;
  const auto P=PC->GetPawn()->GetActorLocation();
  const auto View=PC->GetControlRotation();
  R.PlayerX=P.X;R.PlayerY=P.Y;R.PlayerZ=P.Z;R.Yaw=View.Yaw;R.Pitch=View.Pitch;
  R.Order=int(State);R.Waypoint=Dest;R.CourierX=Pos.X;R.CourierY=Pos.Y;R.Stride=Phase;R.Theta=Angle;
- R.AtCart=uint32(TipCount)<<16;
+ // Bits 0–11 track customers. Bits 12–15 hold cart level and daily spend; the upper 16 hold tipped sales.
+ R.AtCart=(uint32(CartLevel)<<12)|(uint32(UpgradeSpend/120)<<14)|(uint32(TipCount)<<16);
  if(City.IsValid())R.Timeline=City->GetCurrentTime().AsSeconds();
  for(int i=0;i<12;i++){
   if(Near[i])R.AtCart|=1u<<i;
@@ -75,7 +78,7 @@ void Freeze(APlayerController* PC,bool Stop){
 }
 void BeginDay(APlayerController* PC){
  Freeze(PC,false);
- TipCount=0;Tip={};FocusBuyer=-1;
+ UpgradeSpend=0;TipCount=0;Tip={};FocusBuyer=-1;
  ++Day;Elapsed=0;Sold=0;Closed=false;Until=0;
  for(auto& Request:Requests)Request={};
  PC->GetPawn()->TeleportTo(Home,HomeView,false,true);
@@ -122,7 +125,11 @@ void Resume(APlayerController* PC,bool Skip){
  }
  const Record& R=GoodA&&(!GoodB||A.Serial>B.Serial)?A:B;
  Generation=R.Serial;Day=R.Date;Elapsed=R.Seconds;Closed=Elapsed>=Duration;
- TipCount=R.Version==3?int(R.AtCart>>16):0;
+ TipCount=R.Version>=3?int(R.AtCart>>16):0;
+ const bool HasCartUpgrades=R.Version==2||R.Version==4;
+ CartLevel=HasCartUpgrades?int((R.AtCart>>12)&3u):0;
+ UpgradeSpend=HasCartUpgrades?120*int((R.AtCart>>14)&3u):0;
+ UpdateDisplay();
  Cash=R.Money;Stock=R.Count;Sold=R.Sales;
  State=Job(R.Order);Dest=R.Waypoint;Pos=FVector2D(R.CourierX,R.CourierY);Angle=R.Theta;Phase=R.Stride;
  if(City.IsValid())City->SetPlaybackPosition(FMovieSceneSequencePlaybackParams(float(R.Timeline),EUpdatePositionMethod::Jump));
@@ -144,6 +151,7 @@ void Resume(APlayerController* PC,bool Skip){
  UpdateSun();
  Say((ExistsA&&!GoodA)||(ExistsB&&!GoodB)?TEXT("Yedek kayıt yüklendi"):TEXT("Kayıttan devam ediliyor"));
 }
+int DailyProfit()const{return Sold*5+TipCount*TipValue-UpgradeSpend;}
 void Run(APlayerController* PC,double Dt){
  if(NoSave){Tick(PC,Dt);return;}
  if(Closed){
@@ -158,7 +166,7 @@ void Run(APlayerController* PC,double Dt){
  UpdateSun();
  if(Elapsed>=Duration){
   Tip={};FocusBuyer=-1;Station.Update(Rings[0],Stock,false,0);
-  Elapsed=Duration;Closed=true;Freeze(PC,true);Save();
+  Elapsed=Duration;SetPhone(false);Closed=true;Freeze(PC,true);Save();
  }else if(Clock-LastWrite>=1||Cash!=OldCash||Stock!=OldStock||State!=OldState)Save();
  if(WriteFailed||ReadOnly)Label(2,TEXT("Kayıt yapılamadı. Önceki dosyalar korundu."));
 }

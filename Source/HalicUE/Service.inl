@@ -29,8 +29,9 @@
    }
    Order.PreviousDistance=D;
   }
-  const bool Prepare=PC->WasInputKeyJustPressed(EKeys::F);
-  const bool Deliver=PC->WasInputKeyJustPressed(EKeys::R);
+  const bool Prepare=!PhoneOpen&&PC->WasInputKeyJustPressed(EKeys::F);
+  const bool Deliver=!PhoneOpen&&PC->WasInputKeyJustPressed(EKeys::R);
+  const double SalesRadius=ServiceRadius();
   auto Eligible=[this](int Index){
    const auto& Order=Requests[Index];
    return !Near[Index]&&Clock+TipOrder::WrapSeconds<Order.TipUntil;
@@ -42,7 +43,7 @@
    const int Index=Tip.Buyer;
    auto& Order=Requests[Index];
    const double D=Order.PreviousDistance;
-   if(D<58.)Tip.PassedCounter=true;
+   if(D<SalesRadius)Tip.PassedCounter=true;
    if(!AtCart||!Stock||Clock>=Tip.Deadline||D>=RequestRange||(Tip.PassedCounter&&D>ServeRange)){
     // A buyer who already reached the sales point pays the normal price.
     if(Tip.PassedCounter&&Stock)Sell(Index,false);
@@ -58,8 +59,8 @@
   double Best=RequestRange;
   for(int i=0;i<12;i++){
    const double D=Requests[i].PreviousDistance;
-   if(!Stocking&&D<58.&&!Near[i]&&Tip.Buyer!=i&&Tip.AvailableFor(i,Stock)>0)Sell(i,false);
-   if(!Stocking&&!Tip.Active()&&AtCart&&D>=58.&&Eligible(i)&&D<Best){Best=D;FocusBuyer=i;}
+   if(!Stocking&&D<SalesRadius&&!Near[i]&&Tip.Buyer!=i&&Tip.AvailableFor(i,Stock)>0)Sell(i,false);
+   if(!Stocking&&!Tip.Active()&&AtCart&&D>=SalesRadius&&Eligible(i)&&D<Best){Best=D;FocusBuyer=i;}
    if(Holding[i]>Clock)Hands[i]->SetActorLocationAndRotation(Arm[i]->GetActorTransform().TransformPosition(FVector(0,0,-100)),Buyers[i]->GetActorRotation());
    else if(Holding[i]>0){Hands[i]->SetActorHiddenInGame(true);Holding[i]=0;}
    Station.Carry(i,Hands[i],Holding[i]>Clock);

@@ -23,11 +23,11 @@
  };
  Row(TEXT("Satılan simit"),Game.Sold,119,TEXT("adet"));
  Row(TEXT("Satış geliri"),Game.Sold*15,150,TEXT("TL"));
- Row(TEXT("Satılan simitlerin maliyeti"),Game.Sold*10,181,TEXT("TL"));
+ Row(Game.UpgradeSpend?TEXT("Simit maliyeti + vitrin gideri"):TEXT("Satılan simitlerin maliyeti"),Game.Sold*10+Game.UpgradeSpend,181,TEXT("TL"));
  Row(TEXT("Bahşiş"),Game.TipCount*Halic::TipValue,212,TEXT("TL"));
  Box(24,251,480,64,FLinearColor(.017f,.092f,.095f));
  Text(TEXT("Günlük kâr"),40,270,24,Mint);
- Text(FString::Printf(TEXT("%d TL"),Game.Sold*5+Game.TipCount*Halic::TipValue),488,265,32,Mint,2);
+ Text(FString::Printf(TEXT("%d TL"),Game.DailyProfit()),488,265,32,Mint,2);
  Row(TEXT("Kasadaki para"),Game.Cash,332,TEXT("TL"));
  Row(TEXT("Kalan simit"),Game.Stock,369,TEXT("adet"));
  const bool Error=Game.WriteFailed||Game.ReadOnly;
@@ -58,7 +58,7 @@ void TestDay(APlayerController* PC){
  }else if(Game.Test==3&&Step==0&&Game.Closed){Game.BeginDay(PC);Step=1;}
  if((Game.Test==1&&Time>=3)||(Game.Test==2&&Step==4&&Time-Start>2)||(Game.Test==3&&Step==1&&Time>1.2)||Time>35){
   Game.Save();
-  const FString Report=FString::Printf(TEXT("Test=%d Stage=%d Day=%d Seconds=%.2f Closed=%d Cash=%d Stock=%d Sold=%d Profit=%d Job=%d Yaw=%.1f City=%d Sun=%d SaveOK=%d"),Game.Test,Step,Game.Day,Game.Elapsed,int(Game.Closed),Game.Cash,Game.Stock,Game.Sold,Game.Sold*5+Game.TipCount*Halic::TipValue,int(Game.State),PC->GetControlRotation().Yaw,int(Game.City.IsValid()),int(Game.Sun.IsValid()),int(!Game.ReadOnly&&!Game.WriteFailed));
+  const FString Report=FString::Printf(TEXT("Test=%d Stage=%d Day=%d Seconds=%.2f Closed=%d Cash=%d Stock=%d Sold=%d Profit=%d Job=%d Yaw=%.1f City=%d Sun=%d SaveOK=%d"),Game.Test,Step,Game.Day,Game.Elapsed,int(Game.Closed),Game.Cash,Game.Stock,Game.Sold,Game.DailyProfit(),int(Game.State),PC->GetControlRotation().Yaw,int(Game.City.IsValid()),int(Game.Sun.IsValid()),int(!Game.ReadOnly&&!Game.WriteFailed));
   FFileHelper::SaveStringToFile(Report,*(FPaths::ProjectSavedDir()/FString::Printf(TEXT("GunTest%d.txt"),Game.Test)));
   Step=99;FPlatformMisc::RequestExit(false);
  }

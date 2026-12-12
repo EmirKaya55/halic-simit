@@ -17,6 +17,7 @@
 #include "GameFramework/HUD.h"
 #include "Engine/Engine.h"
 #include "Engine/Canvas.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Morning.inl"
 #include "TipOrder.h"
 #include "ServingStation.h"
@@ -52,6 +53,7 @@ struct Shop
  ServingStation Station;
  TipOrder Tip;
  int TipCount=0;
+#include "Phone.inl"
 #include "Day.inl"
 #include "Stocking.inl"
 #include "Service.inl"
@@ -96,6 +98,7 @@ struct Shop
    }
   }
   Station.Create(W,Rings[0],Cart);
+  BuildPhone(Camera);
   Ready=true;
  }
  void Label(int i,const FString& S){
@@ -147,7 +150,9 @@ struct Shop
    Runner[11]->SetActorHiddenInGame(true);
    State=Job::Returning;Dest=3;
    Say(TEXT("24 simit teslim alındı"));
-  }else if(Counter){
+  }else if(Counter)OrderBatch();
+ }
+ void OrderBatch(){
    if(State!=Job::Idle)return Say(TEXT("Kurye görevde"));
    if(Stock)return Say(TEXT("Önce vitrindeki simitleri sat"));
    if(Cash<240)return Say(TEXT("Yetersiz bakiye"));
@@ -156,7 +161,6 @@ struct Shop
    Pose();
    for(auto* A:Runner)A->SetActorHiddenInGame(false);
    Say(TEXT("24 simit sipariş edildi   -240 TL"));
-  }
  }
  void Tick(APlayerController* PC,double Dt);
 };
@@ -166,12 +170,18 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  FVector2D P=XY(PC->GetPawn());
  bool Counter=P.X>=-3685&&P.X<=-3505&&FMath::Min(FMath::Abs(P.Y-Bakery+160),FMath::Abs(P.Y-Bakery-250))<135;
  bool Close=(P-Drop).Size()<300;
- if(PC->WasInputKeyJustPressed(EKeys::E))Interact(Counter,Close);
+ if(PC->WasInputKeyJustPressed(EKeys::P)&&!Tip.Active())SetPhone(!PhoneOpen);
+ else if(PhoneOpen){
+  if(PC->WasInputKeyJustPressed(EKeys::One))OrderBatch();
+  else if(PC->WasInputKeyJustPressed(EKeys::Two))UpgradeCart();
+ }else if(PC->WasInputKeyJustPressed(EKeys::E))Interact(Counter,Close);
  Advance(Dt);
  if(Stocking)UpdateStocking(PC,Close||NoSave||Test);
  Serve(PC,(P-SalesCounter).Size()<RequestRange);
- const double Progress=Tip.Active()?FMath::Clamp(1.-(Tip.ReadyAt-Clock)/TipOrder::WrapSeconds,0.,1.):0.;
- Station.Update(Rings[0],Stock,Tip.Active(),Progress);
+ if(!Stocking){
+  const double Progress=Tip.Active()?FMath::Clamp(1.-(Tip.ReadyAt-Clock)/TipOrder::WrapSeconds,0.,1.):0.;
+  Station.Update(Rings[0],Stock,Tip.Active(),Progress);
+ }
  const int Minutes=420+int(Elapsed*3);
  Label(0,FString::Printf(TEXT("%d. gün    %02d:%02d     |     %d TL    /    %d simit    /    %d satış"),Day,Minutes/60,Minutes%60,Cash,Stock,Sold));
  Label(2,Clock<Until?Notice:FString());
@@ -185,7 +195,7 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  else if(Counter) Hint=TEXT("E   |   24 simit sipariş et   240 TL");
  else if(FMath::Abs(P.Y-Bakery)<490&&P.X>-3860&&P.X<-3200)Hint=TEXT("Tezgâhtaki çalışana yaklaş");
  else {Hint=TEXT("Stok boş   |   Pastaneye git");ShopGoal=true;}
- Label(1,Hint+TEXT("     |     Esc  Çıkış"));
+ Label(1,Hint+TEXT("     |     P  Telefon     |     Esc  Çıkış"));
  FVector2D Target=ShopGoal?Route[0]:Drop,Diff=P-Target;
  double M=Diff.Size()/100;
  if((ShopGoal||CartGoal)&&M>3){
@@ -205,6 +215,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   float W=Canvas->SizeX,H=Canvas->SizeY;
   auto* Font=GEngine->GetLargeFont();
   if(!Font)return; if(Game.Closed){Summary(HUD,Font,W,H);return;}
+  if(Game.PhoneOpen){Game.DrawPhone(HUD,Font,W,H);return;}
   DrawCustomerRequests(HUD,Font,W,H);
   for(int i=0;i<3;i++){
    auto& Text=Game.Shown[i];
