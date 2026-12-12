@@ -15,7 +15,9 @@ void DrawCustomerRequests(AHUD* HUD,UFont* Font,float W,float H){
  const float Unit=FMath::Clamp(H/800.f,.65f,1.65f);
  const float Padding=8*Unit,Margin=12*Unit;
 
- for(int i=0;i<12;i++){
+ for(int Slot=0;Slot<12;Slot++){
+  const int i=(Slot+FMath::Max(0,Game.FocusBuyer))%12;
+  const bool Selected=i==Game.FocusBuyer;
   const auto& Request=Game.Requests[i];
   if(Request.VisibleUntil<=Game.Clock)continue;
   const AActor* Buyer=Game.Buyers[i];
@@ -24,8 +26,11 @@ void DrawCustomerRequests(AHUD* HUD,UFont* Font,float W,float H){
   if(!PC->ProjectWorldLocationToScreen(Buyer->GetActorLocation()+FVector(0,0,180),Anchor,true)
      ||Anchor.X<0||Anchor.X>W||Anchor.Y<0||Anchor.Y>H*.82f)continue;
 
-  const bool Empty=Game.Stock==0&&!Request.Bought;
+  const bool Empty=Game.Tip.AvailableFor(i,Game.Stock)==0&&!Request.Bought;
   FString Message=Request.Bought?TEXT("Teşekkürler!"):Empty?TEXT("1 simit · Stok yok"):OrderLines[i%UE_ARRAY_COUNT(OrderLines)];
+  if(Selected)Message=!Game.Tip.Active()?TEXT("1 simit · F hazırla"):
+   !Game.Tip.Ready(Game.Clock)?TEXT("Paketleniyor…"):
+   Request.PreviousDistance>Halic::ServeRange?TEXT("Simit hazır"):TEXT("R · Teslim et");
   float TextW=0,TextH=0;
   HUD->GetTextSize(Message,TextW,TextH,Font,1.f);
   const float Scale=FMath::Min(20*Unit/FMath::Max(1.f,TextH),(W-2*(Margin+Padding))/FMath::Max(1.f,TextW));
@@ -39,7 +44,7 @@ void DrawCustomerRequests(AHUD* HUD,UFont* Font,float W,float H){
    if(Top.Y<H*.115f)break;
    const FBox2D Box(Top,Top+Size);
    if(Bubbles.ContainsByPredicate([&Box,Padding](const Bubble& Other){return Other.Box.ExpandBy(Padding).Intersect(Box);}))continue;
-   Bubbles.Add({Box,Anchor,MoveTemp(Message),Request.Bought?Mint:Empty?Gold:Cream,Scale});
+   Bubbles.Add({Box,Anchor,MoveTemp(Message),Request.Bought?Mint:(Selected||Empty)?Gold:Cream,Scale});
    break;
   }
  }

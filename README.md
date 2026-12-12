@@ -13,10 +13,17 @@ Haliç kıyısında geçen, birinci şahıs kameralı simitçilik oyunu. Pastane
 | WASD ve fare | Yürü ve etrafa bak |
 | Space | Zıpla |
 | E | Pastanede sipariş ver veya arabanın yanında teslim al |
+| F / R | Arabada müşteri için simit hazırla / teslim et |
 | Enter | Gün sonu ekranından ertesi sabaha geç |
 | Esc | Kaydet ve çık |
 
-300 TL ve boş vitrinle başlarsın. Pastanedeki çalışana yaklaş ve **E** ile 240 TL karşılığında 24 simit sipariş et. Kurye arabanın yanına ulaşınca tekrar **E** tuşuna bas. Arabaya yaklaşan her müşteri bir simit alır ve kasaya 15 TL eklenir. Tüm parti satıldığında bakiyen 420 TL olur.
+300 TL ve boş vitrinle başlarsın. Pastanedeki çalışana yaklaş ve **E** ile 240 TL karşılığında 24 simit sipariş et. Kurye arabanın yanına ulaşınca tekrar **E** tuşuna bas. Arabaya yaklaşan her müşteri bir simit alır ve kasaya 15 TL eklenir. Bahşiş hariç ilk partinin sonunda bakiyen 420 TL olur.
+
+## Hızlı servis
+
+Arabanın 2,5 metre yakınında bekle. Altın renkli sipariş balonunu görünce **F** ile bir simit ayır. Paketleme 0,4 saniye sürer. Müşteri 2 metre içindeyken **R** ile teslim et. İstekten itibaren 3 saniye içinde, müşteri uzaklaşmadan teslim edersen 15 TL satış gelirine **5 TL bahşiş** eklenir. Hiç tuşa basmazsan normal satışlar devam eder.
+
+Arabadan uzaklaşırsan, süre dolarsa veya müşteri giderse ayırdığın simit tekrar satışa açılır. Normal satış noktasına ulaşmış müşteriye bahşişsiz satış yapılır. Yarım kalan hazırlık kayıt yüklenince veya gün değişince iptal olur. Kazandığın bahşiş kasada kalır ve o günün kârına eklenir.
 
 ## Gün döngüsü ve kayıt
 

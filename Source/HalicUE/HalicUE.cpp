@@ -18,18 +18,18 @@
 #include "Engine/Engine.h"
 #include "Engine/Canvas.h"
 #include "Morning.inl"
+#include "TipOrder.h"
 
 namespace Halic
 {
 constexpr double Cart=-3592.02084, Bakery=-4841.477;
 const FVector2D Drop(-5930,Cart+180);
 const FVector2D SalesCounter(-5927,Cart);
-constexpr double RequestRange=250.;
 const FVector2D Route[]={{-3960,Bakery},{-4000,-4800},{-5900,-4800},{-5900,-3400},Drop};
 enum class Job {Idle,Outbound,Waiting,Returning};
 struct CustomerRequest
 {
- double PreviousDistance=0, VisibleUntil=0;
+ double PreviousDistance=0, VisibleUntil=0, TipUntil=0;
  bool Bought=false;
 };
 struct Shop
@@ -48,8 +48,11 @@ struct Shop
  Job State=Job::Idle;
  FString Notice;
  bool Ready=false;
+ TipOrder Tip;
+ int TipCount=0;
 #include "Day.inl"
 #include "Stocking.inl"
+#include "Service.inl"
  static FVector2D XY(AActor* A){return FVector2D(A->GetActorLocation());}
  void Start(UWorld* W,APlayerController* PC){
   World=W;
@@ -163,28 +166,7 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  if(PC->WasInputKeyJustPressed(EKeys::E))Interact(Counter,Close);
  Advance(Dt);
  if(Stocking)UpdateStocking(PC,Close||NoSave||Test);
- for(int i=0;i<12;i++){
-  const double D=(XY(Buyers[i])-SalesCounter).Size();
-  auto& Request=Requests[i];
-  if(D>=RequestRange)Request={};
-  else if(Request.VisibleUntil==0&&!Near[i]&&D<Request.PreviousDistance){
-   Request.VisibleUntil=Clock+3.4;
-  }
-  Request.PreviousDistance=D;
-  if(D>155)Near[i]=false;
-  if(D<58&&!Near[i]&&Stock>0&&!Stocking){
-   Near[i]=true;
-   Request.Bought=true;
-   Request.VisibleUntil=Clock+1.15;
-   Rings[--Stock]->SetActorHiddenInGame(true);
-   Cash+=15;++Sold;
-   Holding[i]=Clock+8;
-   Hands[i]->SetActorHiddenInGame(false);
-   Say(TEXT("Simit satıldı   +15 TL"));
-  }
-  if(Holding[i]>Clock)Hands[i]->SetActorLocationAndRotation(Arm[i]->GetActorTransform().TransformPosition(FVector(0,0,-100)),Buyers[i]->GetActorRotation());
-  else if(Holding[i]>0){Hands[i]->SetActorHiddenInGame(true);Holding[i]=0;}
- }
+ Serve(PC,(P-SalesCounter).Size()<RequestRange);
  const int Minutes=420+int(Elapsed*3);
  Label(0,FString::Printf(TEXT("%d. gün    %02d:%02d     |     %d TL    /    %d simit    /    %d satış"),Day,Minutes/60,Minutes%60,Cash,Stock,Sold));
  Label(2,Clock<Until?Notice:FString());
@@ -193,7 +175,7 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  if(State==Job::Outbound){Hint=TEXT("Kurye yolda   |   Arabaya dön");CartGoal=true;}
  else if(State==Job::Waiting){Hint=Close?TEXT("E   |   24 simidi teslim al"):TEXT("Kurye arabada bekliyor");CartGoal=true;}
  else if(Stocking) Hint=TEXT("Simitler vitrine diziliyor");
- else if(Stock) Hint=TEXT("Simit   15 TL    |    Müşteriler otomatik satın alır");
+ else if(Stock) Hint=TipHint();
  else if(State==Job::Returning) Hint=TEXT("Kurye pastaneye dönüyor");
  else if(Counter) Hint=TEXT("E   |   24 simit sipariş et   240 TL");
  else if(FMath::Abs(P.Y-Bakery)<490&&P.X>-3860&&P.X<-3200)Hint=TEXT("Tezgâhtaki çalışana yaklaş");

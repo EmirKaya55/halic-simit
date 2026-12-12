@@ -27,8 +27,10 @@ bool Read(int I,Record& R)const{
  TArray<uint8> Bytes;
  if(IFileManager::Get().FileSize(*Slot(I))!=sizeof(Record)||!FFileHelper::LoadFileToArray(Bytes,*Slot(I))||Bytes.Num()!=sizeof(Record))return false;
  FMemory::Memcpy(&R,Bytes.GetData(),sizeof(R));
- if(R.Magic!=0x484C4331||R.Version!=1||R.Checksum!=Digest(R)||R.Serial==0)return false;
+ if(R.Magic!=0x484C4331||(R.Version!=1&&R.Version!=3)||R.Checksum!=Digest(R)||R.Serial==0)return false;
  if(R.Date<1||R.Date>1000000||R.Money<0||R.Count<0||R.Count>24||R.Sales<0||R.Sales>10000||R.Order<0||R.Order>3||R.Waypoint<0||R.Waypoint>4)return false;
+ // Version 3 stores today’s tipped sale count above the cart flags.
+ if(R.Version==3&&(R.AtCart>>16)>uint32(R.Sales))return false;
  for(double V:{R.Seconds,R.PlayerX,R.PlayerY,R.PlayerZ,R.Yaw,R.Pitch,R.CourierX,R.CourierY,R.Theta,R.Stride,R.Timeline})
   if(!FMath::IsFinite(V)||FMath::Abs(V)>1.e6)return false;
  for(double V:R.HandTime)if(!(V>=0&&V<=8.01))return false;
@@ -40,12 +42,13 @@ void Save(){
  if(!PC||!PC->GetPawn())return;
  LastWrite=Clock;
  Record R{};
- R.Magic=0x484C4331;R.Version=1;R.Serial=Generation+1;
+ R.Magic=0x484C4331;R.Version=TipCount?3:1;R.Serial=Generation+1;
  R.Date=Day;R.Seconds=Elapsed;R.Money=Cash;R.Count=Stock;R.Sales=Sold;
  const auto P=PC->GetPawn()->GetActorLocation();
  const auto View=PC->GetControlRotation();
  R.PlayerX=P.X;R.PlayerY=P.Y;R.PlayerZ=P.Z;R.Yaw=View.Yaw;R.Pitch=View.Pitch;
  R.Order=int(State);R.Waypoint=Dest;R.CourierX=Pos.X;R.CourierY=Pos.Y;R.Stride=Phase;R.Theta=Angle;
+ R.AtCart=uint32(TipCount)<<16;
  if(City.IsValid())R.Timeline=City->GetCurrentTime().AsSeconds();
  for(int i=0;i<12;i++){
   if(Near[i])R.AtCart|=1u<<i;
@@ -72,6 +75,7 @@ void Freeze(APlayerController* PC,bool Stop){
 }
 void BeginDay(APlayerController* PC){
  Freeze(PC,false);
+ TipCount=0;Tip={};FocusBuyer=-1;
  ++Day;Elapsed=0;Sold=0;Closed=false;Until=0;
  for(auto& Request:Requests)Request={};
  PC->GetPawn()->TeleportTo(Home,HomeView,false,true);
@@ -118,6 +122,7 @@ void Resume(APlayerController* PC,bool Skip){
  }
  const Record& R=GoodA&&(!GoodB||A.Serial>B.Serial)?A:B;
  Generation=R.Serial;Day=R.Date;Elapsed=R.Seconds;Closed=Elapsed>=Duration;
+ TipCount=R.Version==3?int(R.AtCart>>16):0;
  Cash=R.Money;Stock=R.Count;Sold=R.Sales;
  State=Job(R.Order);Dest=R.Waypoint;Pos=FVector2D(R.CourierX,R.CourierY);Angle=R.Theta;Phase=R.Stride;
  if(City.IsValid())City->SetPlaybackPosition(FMovieSceneSequencePlaybackParams(float(R.Timeline),EUpdatePositionMethod::Jump));
@@ -151,7 +156,7 @@ void Run(APlayerController* PC,double Dt){
  Tick(PC,Dt);
  UpdateSun();
  if(Elapsed>=Duration){
-  Elapsed=Duration;Closed=true;Freeze(PC,true);Save();
+  Tip={};FocusBuyer=-1;Elapsed=Duration;Closed=true;Freeze(PC,true);Save();
  }else if(Clock-LastWrite>=1||Cash!=OldCash||Stock!=OldStock||State!=OldState)Save();
  if(WriteFailed||ReadOnly)Label(2,TEXT("Kayıt yapılamadı. Önceki dosyalar korundu."));
 }
