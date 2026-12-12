@@ -18,6 +18,8 @@
 #include "Engine/Engine.h"
 #include "Engine/Canvas.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "CanvasItem.h"
+#include "Styling/CoreStyle.h"
 #include "Morning.inl"
 #include "TipOrder.h"
 #include "ServingStation.h"
@@ -204,6 +206,33 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
   Label(3,FString::Printf(TEXT("%s   %.0f m"),ShopGoal?TEXT("PASTANE"):TEXT("SİMİT ARABASI"),M));
  }else Label(3,FString());
 }
+namespace HalicUI
+{
+const FLinearColor Ink(.010f,.027f,.035f);
+const FLinearColor Border(.048f,.107f,.116f);
+const FLinearColor Cream(1.f,.95f,.84f);
+const FLinearColor Gold(1.f,.70f,.31f);
+const FLinearColor Mint(.47f,.94f,.73f);
+const FLinearColor Muted(.68f,.79f,.81f);
+
+struct FTextItem : FCanvasTextItem
+{
+ FTextItem(const FString& Text,float Size,bool Bold,const FLinearColor& Color)
+  :FCanvasTextItem(FVector2D::ZeroVector,FText::FromString(Text),
+    FCoreStyle::GetDefaultFontStyle(Bold?FName(TEXT("Bold")):FName(TEXT("Regular")),Size,FFontOutlineSettings()),Color)
+ {}
+
+ FVector2D Fit(UCanvas* Canvas,float MaxWidth)
+ {
+  const float DPI=Canvas->GetDPIScale();
+  const FVector2D Size=GetTextSize(DPI)/DPI;
+  if(Size.X<=MaxWidth)return Size;
+  SlateFontInfo.GetValue().Size*=MaxWidth/Size.X;
+  return GetTextSize(DPI)/DPI;
+ }
+};
+}
+
 class FHalicModule final : public FDefaultGameModuleImpl {
  Halic::Shop Game;
  FDelegateHandle Handle,Overlay,TearDown;
@@ -212,23 +241,27 @@ class FHalicModule final : public FDefaultGameModuleImpl {
  void Finish(UWorld* W){if(Game.World.Get()==W)Game.Save();}
  void Draw(AHUD* HUD,UCanvas* Canvas){
   if(!Game.Ready||!HUD||!Canvas||Game.World.Get()!=HUD->GetWorld())return;
-  float W=Canvas->SizeX,H=Canvas->SizeY;
-  auto* Font=GEngine->GetLargeFont();
-  if(!Font)return; if(Game.Closed){Summary(HUD,Font,W,H);return;}
-  if(Game.PhoneOpen){Game.DrawPhone(HUD,Font,W,H);return;}
-  DrawCustomerRequests(HUD,Font,W,H);
+  const float W=Canvas->SizeX,H=Canvas->SizeY;
+  if(W<=0.f||H<=0.f)return;
+  if(Game.Closed){Summary(HUD,Canvas,W,H);return;}
+  if(auto* Font=GEngine->GetLargeFont()){
+   if(Game.PhoneOpen){Game.DrawPhone(HUD,Font,W,H);return;}
+   DrawCustomerRequests(HUD,Font,W,H);
+  }
+  const float S=FMath::Min(W/620.f,H/640.f);
+  const float PadX=16.f*S,PadY=8.f*S;
   for(int i=0;i<3;i++){
-   auto& Text=Game.Shown[i];
-   if(Text.IsEmpty())continue;
-   float TW=0,TH=0;
-   HUD->GetTextSize(Text,TW,TH,Font,1.f);
-   float Ratio=FMath::Min(W*.90f/FMath::Max(1.f,TW),FMath::Clamp(H/800.f,.68f,2.f)*(i==0?24.f:20.f)/FMath::Max(1.f,TH));
-   float P=H*.014f;
-   float X=i==0?W*.026f+P*1.6f:(W-TW*Ratio)*.5f;
-   float Y=i==0?H*.034f+P:H*(i==1?.94f:.866f)-TH*Ratio;
-   HUD->DrawRect(FLinearColor(.009f,.025f,.036f,.87f),X-P*1.6f,Y-P,TW*Ratio+P*3.2f,TH*Ratio+P*2);
-   if(i==0) HUD->DrawRect(FLinearColor(1,.46f,.09f,1),X-P*1.6f,Y-P,3,TH*Ratio+P*2);
-   HUD->DrawText(Text,i==0?FLinearColor(1,.83f,.51f):i==1?FLinearColor::White:FLinearColor(.48f,1,.68f),X,Y,Font,Ratio);
+   if(Game.Shown[i].IsEmpty())continue;
+   const FLinearColor Accent=i==0?HalicUI::Gold:i==1?HalicUI::Cream:HalicUI::Mint;
+   HalicUI::FTextItem Text(Game.Shown[i],(i==0?18.f:16.f)*S,i==0,Accent);
+   const FVector2D Size=Text.Fit(Canvas,W*.90f-2.f*PadX);
+   const float Width=Size.X+2.f*PadX,Height=Size.Y+2.f*PadY;
+   const float X=FMath::RoundToFloat(i==0?24.f*S:(W-Width)*.5f);
+   const float Y=FMath::RoundToFloat(i==0?22.f*S:H-(i==1?24.f:82.f)*S-Height);
+   HUD->DrawRect(FLinearColor(0.f,0.f,0.f,.19f),X,Y+3.f*S,Width,Height);
+   HUD->DrawRect(FLinearColor(HalicUI::Ink.R,HalicUI::Ink.G,HalicUI::Ink.B,.93f),X,Y,Width,Height);
+   if(i!=1)HUD->DrawRect(Accent,X,Y,3.f*S,Height);
+   Canvas->DrawItem(Text,FMath::RoundToFloat(X+PadX),FMath::RoundToFloat(Y+PadY));
   }
  }
  void Update(UWorld* W,ELevelTick TickType,float Delta){

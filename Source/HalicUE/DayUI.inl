@@ -1,43 +1,48 @@
-﻿void Summary(AHUD* HUD,UFont* Font,float W,float H){
- const float S=FMath::Min(W/760.f,H/700.f);
- const float X=W*.5f-264*S,Y=H*.5f-268*S;
- const FLinearColor Gold(1,.69f,.28f),Ink(.011f,.035f,.048f),Cream(1,.95f,.83f),Mint(.42f,.92f,.69f),Muted(.63f,.77f,.79f);
+﻿void Summary(AHUD* HUD,UCanvas* Canvas,float W,float H){
+ using namespace HalicUI;
+ const float S=FMath::Min(W/620.f,H/640.f);
+ const float X=FMath::RoundToFloat(W*.5f-264*S);
+ const float Y=FMath::RoundToFloat(H*.5f-270*S);
  auto Box=[&](float L,float T,float Width,float Height,FLinearColor Color){
   HUD->DrawRect(Color,X+L*S,Y+T*S,Width*S,Height*S);
  };
- auto Text=[&](FString Str,float L,float T,float Size,FLinearColor Color,int Align=0){
-  float A=0,B=0;
-  HUD->GetTextSize(Str,A,B,Font,1);
-  float Scale=Size*S/FMath::Max(1.f,B);
-  HUD->DrawText(Str,Color,X+L*S-A*Scale*Align*.5f,Y+T*S,Font,Scale);
+ auto Text=[&](const FString& Str,float L,float T,float Size,FLinearColor Color,float Align=0.f,bool Bold=false,float MaxWidth=464.f){
+  FTextItem Content(Str,Size*S,Bold,Color);
+  const FVector2D Bounds=Content.Fit(Canvas,MaxWidth*S);
+  Canvas->DrawItem(Content,FMath::RoundToFloat(X+L*S-Bounds.X*Align),FMath::RoundToFloat(Y+T*S-Bounds.Y*.5f));
  };
- HUD->DrawRect(FLinearColor(.003f,.008f,.016f,.61f),0,0,W,H);
- Box(0,0,528,536,Ink);Box(0,0,528,5,Gold);
- Text(FString::Printf(TEXT("HALİÇ    /    %d. GÜN"),Game.Day),32,26,19,Gold);
- Text(TEXT("19.00"),496,26,19,Muted,2);
- Text(TEXT("Gün sonu"),32,55,39,Cream);
- Box(32,112,464,1,FLinearColor(.09f,.18f,.20f));
- auto Row=[&](const TCHAR* Title,int Amount,float Top,const TCHAR* Unit){
-  Text(Title,32,Top,21,Muted);
-  Text(FString::Printf(TEXT("%d %s"),Amount,Unit),496,Top,22,Cream,2);
+ HUD->DrawRect(FLinearColor(.003f,.008f,.016f,.58f),0,0,W,H);
+ Box(0,7,528,540,FLinearColor(0.f,0.f,0.f,.23f));
+ Box(0,0,528,540,Border);
+ Box(1,1,526,538,Ink);
+ Box(0,0,528,4,Gold);
+ Text(FString::Printf(TEXT("HALİÇ    /    %d. GÜN"),Game.Day),32,37,14,Gold,0.f,true,350.f);
+ Text(TEXT("19.00"),496,37,14,Muted,1.f);
+ Text(TEXT("Gün sonu"),32,80,30,Cream,0.f,true);
+ Box(32,113,464,1,Border);
+ auto Row=[&](const TCHAR* Title,int Amount,float CenterY,const TCHAR* Unit){
+  Text(Title,32,CenterY,16,Muted,0.f,false,316.f);
+  Text(FString::Printf(TEXT("%d %s"),Amount,Unit),496,CenterY,17,Cream,1.f,true,132.f);
  };
- Row(TEXT("Satılan simit"),Game.Sold,119,TEXT("adet"));
- Row(TEXT("Satış geliri"),Game.Sold*15,150,TEXT("TL"));
- Row(Game.UpgradeSpend?TEXT("Simit maliyeti + vitrin gideri"):TEXT("Satılan simitlerin maliyeti"),Game.Sold*10+Game.UpgradeSpend,181,TEXT("TL"));
- Row(TEXT("Bahşiş"),Game.TipCount*Halic::TipValue,212,TEXT("TL"));
- Box(24,251,480,64,FLinearColor(.017f,.092f,.095f));
- Text(TEXT("Günlük kâr"),40,270,24,Mint);
- Text(FString::Printf(TEXT("%d TL"),Game.DailyProfit()),488,265,32,Mint,2);
- Row(TEXT("Kasadaki para"),Game.Cash,332,TEXT("TL"));
- Row(TEXT("Kalan simit"),Game.Stock,369,TEXT("adet"));
+ Row(TEXT("Satılan simit"),Game.Sold,135,TEXT("adet"));
+ Row(TEXT("Satış geliri"),Game.Sold*15,166,TEXT("TL"));
+ Row(Game.UpgradeSpend?TEXT("Simit maliyeti + vitrin gideri"):TEXT("Satılan simitlerin maliyeti"),Game.Sold*10+Game.UpgradeSpend,197,TEXT("TL"));
+ Row(TEXT("Bahşiş"),Game.TipCount*Halic::TipValue,228,TEXT("TL"));
+ Box(24,253,480,62,FLinearColor(.017f,.082f,.079f));
+ Box(24,253,3,62,Mint);
+ Text(TEXT("Günlük kâr"),40,284,17,Mint,0.f,true);
+ Text(FString::Printf(TEXT("%d TL"),Game.DailyProfit()),488,284,24,Mint,1.f,true,216.f);
+ Row(TEXT("Kasadaki para"),Game.Cash,346,TEXT("TL"));
+ Row(TEXT("Kalan simit"),Game.Stock,385,TEXT("adet"));
+ Box(32,408,464,1,Border);
  const bool Error=Game.WriteFailed||Game.ReadOnly;
  Text(Error?TEXT("Kayıt yapılamadı. Önceki kayıt korundu."):
   Game.State==Halic::Job::Outbound?TEXT("Ödenen sipariş sabah yola devam edecek."):
   Game.State==Halic::Job::Waiting?TEXT("Kurye sabah arabada seni bekleyecek."):
-  TEXT("Paran ve kalan simitlerin yarına devredildi."),264,416,17,Error?Gold:Muted,1);
- Box(32,461,464,46,Gold);
- Text(TEXT("ENTER    /    Ertesi güne başla"),264,473,21,Ink,1);
- Text(TEXT("Esc   Kaydet ve çık"),264,547,18,Cream,1);
+  TEXT("Paran ve kalan simitlerin yarına devredildi."),264,433,14,Error?Gold:Muted,.5f);
+ Box(32,460,464,48,Gold);
+ Text(TEXT("ENTER    /    Ertesi güne başla"),264,484,15,Ink,.5f,true);
+ Text(TEXT("Esc   Kaydet ve çık"),264,560,14,Cream,.5f);
 }
 void TestDay(APlayerController* PC){
  static int Step=0;
@@ -48,9 +53,9 @@ void TestDay(APlayerController* PC){
   Game.Interact(true,false);Game.Elapsed=200;
   PC->SetControlRotation(FRotator(-8,74,0));Step=1;
  }else if(Game.Test==2){
-  if(Step==0&&Game.State==Halic::Job::Outbound){Step=1;Game.Elapsed=220;}
+  if(Step==0&&Game.State==Halic::Job::Outbound){Step=1;Game.Elapsed=200;}
   if(Step==1&&Game.State==Halic::Job::Waiting){Game.Interact(false,true);Step=2;}
-  if(Step==2&&Game.Sold==1){Game.Elapsed=239.9;Step=3;}
+  if(Step==2&&Game.Sold>0){Game.Elapsed=239.9;Step=3;}
   if(Step==3&&Game.Closed){
    FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("GunSonu.png")),false,false);
    Start=Time;Step=4;
