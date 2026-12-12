@@ -28,9 +28,9 @@ void DrawCustomerRequests(AHUD* HUD,UFont* Font,float W,float H){
 
   const bool Empty=Game.Tip.AvailableFor(i,Game.Stock)==0&&!Request.Bought;
   FString Message=Request.Bought?TEXT("Teşekkürler!"):Empty?TEXT("1 simit · Stok yok"):OrderLines[i%UE_ARRAY_COUNT(OrderLines)];
-  if(Selected)Message=!Game.Tip.Active()?TEXT("1 simit · F hazırla"):
+  if(Selected)Message=!Game.Tip.Active()?TEXT("F · Maşayla al"):
    !Game.Tip.Ready(Game.Clock)?TEXT("Paketleniyor…"):
-   Request.PreviousDistance>Halic::ServeRange?TEXT("Simit hazır"):TEXT("R · Teslim et");
+   Request.PreviousDistance>Halic::ServeRange?TEXT("Kese hazır"):TEXT("R · Keseyi ver");
   float TextW=0,TextH=0;
   HUD->GetTextSize(Message,TextW,TextH,Font,1.f);
   const float Scale=FMath::Min(20*Unit/FMath::Max(1.f,TextH),(W-2*(Margin+Padding))/FMath::Max(1.f,TextW));

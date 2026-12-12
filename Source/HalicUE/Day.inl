@@ -131,6 +131,7 @@ void Resume(APlayerController* PC,bool Skip){
   Hands[i]->SetActorHiddenInGame(Holding[i]<=0);
  }
  for(int i=0;i<24;i++)Rings[i]->SetActorHiddenInGame(i>=Stock);
+ Station.Update(Rings[0],Stock,false,0);
  if(State!=Job::Idle){
   Pose();
   for(int i=0;i<12;i++)Runner[i]->SetActorHiddenInGame(i==11&&State==Job::Returning);
@@ -156,7 +157,8 @@ void Run(APlayerController* PC,double Dt){
  Tick(PC,Dt);
  UpdateSun();
  if(Elapsed>=Duration){
-  Tip={};FocusBuyer=-1;Elapsed=Duration;Closed=true;Freeze(PC,true);Save();
+  Tip={};FocusBuyer=-1;Station.Update(Rings[0],Stock,false,0);
+  Elapsed=Duration;Closed=true;Freeze(PC,true);Save();
  }else if(Clock-LastWrite>=1||Cash!=OldCash||Stock!=OldStock||State!=OldState)Save();
  if(WriteFailed||ReadOnly)Label(2,TEXT("Kayıt yapılamadı. Önceki dosyalar korundu."));
 }

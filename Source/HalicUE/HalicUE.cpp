@@ -19,6 +19,7 @@
 #include "Engine/Canvas.h"
 #include "Morning.inl"
 #include "TipOrder.h"
+#include "ServingStation.h"
 
 namespace Halic
 {
@@ -48,6 +49,7 @@ struct Shop
  Job State=Job::Idle;
  FString Notice;
  bool Ready=false;
+ ServingStation Station;
  TipOrder Tip;
  int TipCount=0;
 #include "Day.inl"
@@ -93,6 +95,7 @@ struct Shop
     A->SetActorRelativeRotation(FRotator(0,180,0));
    }
   }
+  Station.Create(W,Rings[0],Cart);
   Ready=true;
  }
  void Label(int i,const FString& S){
@@ -167,6 +170,8 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  Advance(Dt);
  if(Stocking)UpdateStocking(PC,Close||NoSave||Test);
  Serve(PC,(P-SalesCounter).Size()<RequestRange);
+ const double Progress=Tip.Active()?FMath::Clamp(1.-(Tip.ReadyAt-Clock)/TipOrder::WrapSeconds,0.,1.):0.;
+ Station.Update(Rings[0],Stock,Tip.Active(),Progress);
  const int Minutes=420+int(Elapsed*3);
  Label(0,FString::Printf(TEXT("%d. gün    %02d:%02d     |     %d TL    /    %d simit    /    %d satış"),Day,Minutes/60,Minutes%60,Cash,Stock,Sold));
  Label(2,Clock<Until?Notice:FString());

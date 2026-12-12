@@ -21,7 +21,7 @@ Haliç kıyısında geçen, birinci şahıs kameralı simitçilik oyunu. Pastane
 
 ## Hızlı servis
 
-Arabanın 2,5 metre yakınında bekle. Altın renkli sipariş balonunu görünce **F** ile bir simit ayır. Paketleme 0,4 saniye sürer. Müşteri 2 metre içindeyken **R** ile teslim et. İstekten itibaren 3 saniye içinde, müşteri uzaklaşmadan teslim edersen 15 TL satış gelirine **5 TL bahşiş** eklenir. Hiç tuşa basmazsan normal satışlar devam eder.
+Arabanın 2,5 metre yakınında bekle. Arabanın yanındaki küçük sehpada maşa, simit tepsisi ve kese kâğıtları bulunur. Altın renkli sipariş balonunu görünce **F** ile maşayı kullan. Maşa tepsideki simidi alıp keseye bırakır. Paketleme 0,4 saniye sürer. Müşteri 2 metre içindeyken **R** ile keseyi müşteriye ver. Maşa yerine döner, yeni kese ücretsiz açılır. İstekten itibaren 3 saniye içinde, müşteri uzaklaşmadan teslim edersen 15 TL satış gelirine **5 TL bahşiş** eklenir. Hiç tuşa basmazsan normal satışlar devam eder.
 
 Arabadan uzaklaşırsan, süre dolarsa veya müşteri giderse ayırdığın simit tekrar satışa açılır. Normal satış noktasına ulaşmış müşteriye bahşişsiz satış yapılır. Yarım kalan hazırlık kayıt yüklenince veya gün değişince iptal olur. Kazandığın bahşiş kasada kalır ve o günün kârına eklenir.
 

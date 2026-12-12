@@ -2,6 +2,7 @@
  // can only affect the customer selected on the previous frame.
  int FocusBuyer=-1;
  void Sell(int Index,bool Tipped){
+  Station.Packed[Index]=Tipped;
   Near[Index]=true;
   auto& Order=Requests[Index];
   Order.Bought=true;
@@ -61,14 +62,15 @@
    if(!Stocking&&!Tip.Active()&&AtCart&&D>=58.&&Eligible(i)&&D<Best){Best=D;FocusBuyer=i;}
    if(Holding[i]>Clock)Hands[i]->SetActorLocationAndRotation(Arm[i]->GetActorTransform().TransformPosition(FVector(0,0,-100)),Buyers[i]->GetActorRotation());
    else if(Holding[i]>0){Hands[i]->SetActorHiddenInGame(true);Holding[i]=0;}
+   Station.Carry(i,Hands[i],Holding[i]>Clock);
   }
   if(!Stock)FocusBuyer=-1;
  }
  FString TipHint()const{
   if(FocusBuyer<0)return TEXT("Simit 15 TL   |   Otomatik satış   |   Bahşiş için arabada bekle");
   const auto& Order=Requests[FocusBuyer];
-  const TCHAR* Action=!Tip.Active()?TEXT("F  Bir simit hazırla"):
-   !Tip.Ready(Clock)?TEXT("Paketleniyor…"):Order.PreviousDistance>ServeRange?
-    TEXT("Hazır · Müşteriyi bekle"):TEXT("R  Teslim et");
+  const TCHAR* Action=!Tip.Active()?TEXT("F  Maşayla simit al"):
+   !Tip.Ready(Clock)?TEXT("Kese kâğıdına konuyor…"):Order.PreviousDistance>ServeRange?
+    TEXT("Hazır · Müşteriyi bekle"):TEXT("R  Keseyi teslim et");
   return FString::Printf(TEXT("%s   |   %.1f sn   |   +%d TL bahşiş"),Action,Order.TipUntil-Clock,TipValue);
  }
