@@ -15,7 +15,7 @@ void UpgradeCart(){
  if(CartLevel>=2)return Say(TEXT("Vitrin en geniş halinde"));
  const int Price=UpgradePrice();
  if(Cash<Price)return Say(TEXT("Yükseltme için bakiye yetersiz"));
- if(Cash-Price+Stock*15<240&&(State==Job::Idle||State==Job::Returning))
+ if(Cash-Price+(Stocking?24:Stock)*15<240&&(State==Job::Idle||State==Job::Returning))
   return Say(TEXT("Yeni sipariş için 240 TL ayır"));
  Cash-=Price;
  UpgradeSpend+=Price;
@@ -104,7 +104,7 @@ void DrawPhone(AHUD* HUD,UFont* Font,float W,float H){
  Line(TEXT("1   Pastaneden sipariş"),.25f,.064f,Gold);
  Line(TEXT("24 simit   ·   240 TL"),.33f,.048f,Cream);
  Line(State==Job::Outbound?TEXT("Kurye yolda"):State==Job::Waiting?TEXT("Tezgâhta teslim al"):
-  State==Job::Returning?TEXT("Kurye dönüyor"):Stock?TEXT("Vitrin boşalınca sipariş ver"):TEXT("Siparişe hazır"),.397f,.045f,Mint);
+  Stocking?TEXT("Koliyi vitrine diz"):State==Job::Returning?TEXT("Kurye dönüyor"):Stock?TEXT("Vitrin boşalınca sipariş ver"):TEXT("Siparişe hazır"),.397f,.045f,Mint);
  Line(TEXT("2   Vitrini genişlet"),.52f,.065f,Gold);
  Line(FString::Printf(TEXT("Kademe %d/2   ·   %d cm"),CartLevel,ServiceRadius()),.60f,.048f,Cream);
  Line(CartLevel==2?FString(TEXT("En geniş servis alanı")):FString::Printf(TEXT("%d TL   ·   +24 cm servis alanı"),UpgradePrice()),.663f,.048f,Mint);

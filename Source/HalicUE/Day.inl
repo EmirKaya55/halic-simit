@@ -27,10 +27,10 @@ bool Read(int I,Record& R)const{
  TArray<uint8> Bytes;
  if(IFileManager::Get().FileSize(*Slot(I))!=sizeof(Record)||!FFileHelper::LoadFileToArray(Bytes,*Slot(I))||Bytes.Num()!=sizeof(Record))return false;
  FMemory::Memcpy(&R,Bytes.GetData(),sizeof(R));
- if(R.Magic!=0x484C4331||R.Version<1||R.Version>4||R.Checksum!=Digest(R)||R.Serial==0)return false;
+ if(R.Magic!=0x484C4331||R.Version<1||R.Version>5||R.Checksum!=Digest(R)||R.Serial==0)return false;
  if(R.Version==2&&(((R.AtCart>>12)&3u)>2||(R.AtCart>>14)>3))return false;
- if(R.Version==4&&((R.AtCart>>12)&3u)>2)return false;
- if(R.Date<1||R.Date>1000000||R.Money<0||R.Count<0||R.Count>24||R.Sales<0||R.Sales>10000||R.Order<0||R.Order>3||R.Waypoint<0||R.Waypoint>4)return false;
+ if(R.Version>=4&&((R.AtCart>>12)&3u)>2)return false;
+ if(R.Date<1||R.Date>1000000||R.Money<0||R.Count<0||R.Count>(R.Version==5?23:24)||R.Sales<0||R.Sales>10000||R.Order<0||R.Order>3||R.Waypoint<0||R.Waypoint>4)return false;
  if(R.Version>=3&&(R.AtCart>>16)>uint32(R.Sales))return false;
  for(double V:{R.Seconds,R.PlayerX,R.PlayerY,R.PlayerZ,R.Yaw,R.Pitch,R.CourierX,R.CourierY,R.Theta,R.Stride,R.Timeline})
   if(!FMath::IsFinite(V)||FMath::Abs(V)>1.e6)return false;
@@ -44,7 +44,7 @@ void Save(){
  LastWrite=Clock;
  Record R{};
  // Versions 2 and 3 were used separately for cart upgrades and tips. Version 4 contains both.
- R.Magic=0x484C4331;R.Version=1+(CartLevel?1:0)+(TipCount?2:0);R.Serial=Generation+1;
+ R.Magic=0x484C4331;R.Version=Stocking?5:1+(CartLevel?1:0)+(TipCount?2:0);R.Serial=Generation+1;
  R.Date=Day;R.Seconds=Elapsed;R.Money=Cash;R.Count=Stock;R.Sales=Sold;
  const auto P=PC->GetPawn()->GetActorLocation();
  const auto View=PC->GetControlRotation();
@@ -126,11 +126,13 @@ void Resume(APlayerController* PC,bool Skip){
  const Record& R=GoodA&&(!GoodB||A.Serial>B.Serial)?A:B;
  Generation=R.Serial;Day=R.Date;Elapsed=R.Seconds;Closed=Elapsed>=Duration;
  TipCount=R.Version>=3?int(R.AtCart>>16):0;
- const bool HasCartUpgrades=R.Version==2||R.Version==4;
+ const bool HasCartUpgrades=R.Version==2||R.Version>=4;
  CartLevel=HasCartUpgrades?int((R.AtCart>>12)&3u):0;
  UpgradeSpend=HasCartUpgrades?120*int((R.AtCart>>14)&3u):0;
  UpdateDisplay();
  Cash=R.Money;Stock=R.Count;Sold=R.Sales;
+ // Version 5 records the partially unloaded crate, including zero placed rings.
+ if(R.Version==5)BeginStocking();
  State=Job(R.Order);Dest=R.Waypoint;Pos=FVector2D(R.CourierX,R.CourierY);Angle=R.Theta;Phase=R.Stride;
  if(City.IsValid())City->SetPlaybackPosition(FMovieSceneSequencePlaybackParams(float(R.Timeline),EUpdatePositionMethod::Jump));
  for(int i=0;i<12;i++){
@@ -138,7 +140,7 @@ void Resume(APlayerController* PC,bool Skip){
   Hands[i]->SetActorHiddenInGame(Holding[i]<=0);
  }
  for(int i=0;i<24;i++)Rings[i]->SetActorHiddenInGame(i>=Stock);
- Station.Update(Rings[0],Stock,false,0);
+ if(!Stocking)Station.Update(Rings[0],Stock,false,0);
  if(State!=Job::Idle){
   Pose();
   for(int i=0;i<12;i++)Runner[i]->SetActorHiddenInGame(i==11&&State==Job::Returning);
@@ -165,7 +167,9 @@ void Run(APlayerController* PC,double Dt){
  Tick(PC,Dt);
  UpdateSun();
  if(Elapsed>=Duration){
-  Tip={};FocusBuyer=-1;Station.Update(Rings[0],Stock,false,0);
+  Tip={};FocusBuyer=-1;
+  if(Stocking)UpdateStocking(PC,false,0);
+  else Station.Update(Rings[0],Stock,false,0);
   Elapsed=Duration;SetPhone(false);Closed=true;Freeze(PC,true);Save();
  }else if(Clock-LastWrite>=1||Cash!=OldCash||Stock!=OldStock||State!=OldState)Save();
  if(WriteFailed||ReadOnly)Label(2,TEXT("Kayıt yapılamadı. Önceki dosyalar korundu."));

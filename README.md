@@ -19,15 +19,15 @@ Haliç kıyısında geçen, birinci şahıs kameralı simitçilik oyunu. Pastane
 | Enter | Gün sonu ekranından ertesi sabaha geç |
 | Esc | Kaydet ve çık |
 
-300 TL ve boş vitrinle başlarsın. Pastanedeki çalışana yaklaş ve **E** ile 240 TL karşılığında 24 simit sipariş et. Kurye arabanın yanına ulaşınca tekrar **E** tuşuna bas. Simitler vitrine tek tek dizilir ve satış başlar. Her simit kasaya 15 TL ekler. İlk partinin sonunda bahşiş ve yükseltme giderleri hariç bakiyen 420 TL olur.
+300 TL ve boş vitrinle başlarsın. Pastanedeki çalışana yaklaş ve **E** ile 240 TL karşılığında 24 simit sipariş et. Kurye arabaya gelince yanına git ve **E** ile koliyi al. Vitrine yaklaş, vitrine bak ve **E** tuşunu basılı tut. Elini tuştan çekince veya uzaklaşınca dizim durur. Kalan simitleri daha sonra dizebilirsin. 24 simidi yerleştirdiğinde servis başlar. Her simit kasaya 15 TL ekler. İlk partinin sonunda bahşiş ve yükseltme giderleri hariç bakiyen 420 TL olur.
 
 Telefonla da aynı pastaneden 24 simit sipariş edebilirsin. Teslim almak için telefonu kapat ve arabanın yanında **E** tuşuna bas. Vitrin genişletmeleri 120 ve 240 TL tutar. Her kademe, müşteriye satış yapılabilen mesafeyi 24 cm artırır. Boş vitrinde yeni sipariş için 240 TL ayrılır.
 
 ## Hızlı servis
 
-Arabanın 2,5 metre yakınında bekle. Arabanın yanındaki küçük sehpada maşa, simit tepsisi ve kese kâğıtları bulunur. Altın renkli sipariş balonunu görünce **F** ile maşayı kullan. Maşa tepsideki simidi alıp keseye bırakır. Paketleme 0,4 saniye sürer. Müşteri 2 metre içindeyken **R** ile keseyi müşteriye ver. Maşa yerine döner, yeni kese ücretsiz açılır. İstekten itibaren 3 saniye içinde, müşteri uzaklaşmadan teslim edersen 15 TL satış gelirine **5 TL bahşiş** eklenir. Hiç tuşa basmazsan normal satışlar devam eder.
+Arabanın müşteri tarafında, servis noktasının 1,5 metre yakınında bekle. Arabanın yanındaki küçük sehpada maşa, simit tepsisi ve kese kâğıtları bulunur. Altın renkli sipariş balonunu görünce **F** ile maşayı kullan. Maşa tepsideki simidi alıp keseye bırakır. Paketleme 0,4 saniye sürer. Müşteriye yaklaş ve teslim uyarısını görünce **R** ile keseyi müşteriye ver. Maşa yerine döner, yeni kese ücretsiz açılır. İstekten itibaren 3 saniye içinde, müşteri uzaklaşmadan teslim edersen 15 TL satış gelirine **5 TL bahşiş** eklenir. Üç saniyeden sonra müşteri hâlâ yakındaysa **R** ile 15 TL karşılığında teslim edebilirsin.
 
-Arabadan uzaklaşırsan, süre dolarsa veya müşteri giderse ayırdığın simit tekrar satışa açılır. Normal satış noktasına ulaşmış müşteriye bahşişsiz satış yapılır. Yarım kalan hazırlık kayıt yüklenince veya gün değişince iptal olur. Kazandığın bahşiş kasada kalır ve o günün kârına eklenir.
+Arabadan uzaklaşırsan veya müşteri giderse hazırlık iptal olur. Yalnızca teslim ettiğin simit stoktan düşer. Yarım kalan hazırlık kayıt yüklenince veya gün değişince iptal olur. Kazandığın bahşiş kasada kalır ve o günün kârına eklenir.
 
 ## Gün döngüsü ve kayıt
 

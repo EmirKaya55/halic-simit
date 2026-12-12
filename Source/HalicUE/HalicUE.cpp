@@ -21,6 +21,7 @@
 #include "CanvasItem.h"
 #include "Styling/CoreStyle.h"
 #include "Morning.inl"
+#include "Components/SkeletalMeshComponent.h"
 #include "TipOrder.h"
 #include "ServingStation.h"
 
@@ -147,16 +148,15 @@ struct Shop
  }
  void Interact(bool Counter,bool Close){
   if(State==Job::Waiting&&Close){
-   Stock=24;
    BeginStocking();
    Runner[11]->SetActorHiddenInGame(true);
    State=Job::Returning;Dest=3;
-   Say(TEXT("24 simit teslim alındı"));
+   Say(TEXT("Koliyi aldın · Vitrine yaklaş"));
   }else if(Counter)OrderBatch();
  }
  void OrderBatch(){
    if(State!=Job::Idle)return Say(TEXT("Kurye görevde"));
-   if(Stock)return Say(TEXT("Önce vitrindeki simitleri sat"));
+   if(Stocking||Stock)return Say(TEXT("Önce vitrindeki simitleri sat"));
    if(Cash<240)return Say(TEXT("Yetersiz bakiye"));
    Cash-=240;
    State=Job::Outbound;Dest=1;Pos=Route[0];Phase=Angle=0;
@@ -171,15 +171,18 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  Clock+=Dt;
  FVector2D P=XY(PC->GetPawn());
  bool Counter=P.X>=-3685&&P.X<=-3505&&FMath::Min(FMath::Abs(P.Y-Bakery+160),FMath::Abs(P.Y-Bakery-250))<135;
- bool Close=(P-Drop).Size()<300;
+ bool Close=(P-Pos).Size()<125;
+ const bool FacingDisplay=Stocking&&AtDisplay(PC);
+ const bool VerifyService=NoSave&&FParse::Param(FCommandLine::Get(),TEXT("HalicKontrol"));
+ const bool Simulate=VerifyService||Test==2;
  if(PC->WasInputKeyJustPressed(EKeys::P)&&!Tip.Active())SetPhone(!PhoneOpen);
  else if(PhoneOpen){
   if(PC->WasInputKeyJustPressed(EKeys::One))OrderBatch();
   else if(PC->WasInputKeyJustPressed(EKeys::Two))UpgradeCart();
  }else if(PC->WasInputKeyJustPressed(EKeys::E))Interact(Counter,Close);
  Advance(Dt);
- if(Stocking)UpdateStocking(PC,Close||NoSave||Test);
- Serve(PC,(P-SalesCounter).Size()<RequestRange);
+ if(Stocking)UpdateStocking(PC,Simulate||(FacingDisplay&&!PhoneOpen&&PC->IsInputKeyDown(EKeys::E)),Dt);
+ Serve(PC,(P-SalesCounter).Size()<150.,Simulate);
  if(!Stocking){
   const double Progress=Tip.Active()?FMath::Clamp(1.-(Tip.ReadyAt-Clock)/TipOrder::WrapSeconds,0.,1.):0.;
   Station.Update(Rings[0],Stock,Tip.Active(),Progress);
@@ -190,8 +193,8 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  bool ShopGoal=false,CartGoal=false;
  FString Hint;
  if(State==Job::Outbound){Hint=TEXT("Kurye yolda   |   Arabaya dön");CartGoal=true;}
- else if(State==Job::Waiting){Hint=Close?TEXT("E   |   24 simidi teslim al"):TEXT("Kurye arabada bekliyor");CartGoal=true;}
- else if(Stocking) Hint=TEXT("Simitler vitrine diziliyor");
+ else if(State==Job::Waiting){Hint=Close?TEXT("E   |   Kuryeden koliyi al"):TEXT("Kurye arabada bekliyor");CartGoal=true;}
+ else if(Stocking) Hint=FString::Printf(TEXT("%s   |   %d/24"),FacingDisplay?TEXT("E basılı tut · Vitrine diz"):TEXT("Vitrine yaklaş ve bak"),Stock);
  else if(Stock) Hint=TipHint();
  else if(State==Job::Returning) Hint=TEXT("Kurye pastaneye dönüyor");
  else if(Counter) Hint=TEXT("E   |   24 simit sipariş et   240 TL");
