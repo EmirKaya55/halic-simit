@@ -1,0 +1,6 @@
+* text=auto
+*.uasset binary
+*.umap binary
+*.png binary
+*.inl text eol=lf
+*.cpp text eol=lf
