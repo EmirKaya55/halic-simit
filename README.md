@@ -13,11 +13,20 @@ Haliç kıyısında geçen, birinci şahıs kameralı simitçilik oyunu. Pastane
 | WASD ve fare | Yürü ve etrafa bak |
 | Space | Zıpla |
 | E | Pastanede sipariş ver veya arabanın yanında teslim al |
-| Esc | Çık |
+| Enter | Gün sonu ekranından ertesi sabaha geç |
+| Esc | Kaydet ve çık |
 
 300 TL ve boş vitrinle başlarsın. Pastanedeki çalışana yaklaş ve **E** ile 240 TL karşılığında 24 simit sipariş et. Kurye arabanın yanına ulaşınca tekrar **E** tuşuna bas. Arabaya yaklaşan her müşteri bir simit alır ve kasaya 15 TL eklenir. Tüm parti satıldığında bakiyen 420 TL olur.
 
-Bu sürümde ilerleme oturumla sınırlıdır. NPC ve ulaşım rotaları döngüsel animasyonlarla çalışır.
+## Gün döngüsü ve kayıt
+
+![Gün sonu raporu](docs/Gun-Sonu.png)
+
+Saat 07.00’de başlayan iş günü, dört dakika sonra 19.00’da biter. Güneş gün boyunca yön ve renk değiştirir. Akşam satışlar durur. Raporda satılan adet, ciro, satılan ürünlerin maliyeti, günlük kâr, kasa ve kalan stok görünür. Her simidin satış fiyatı 15 TL, maliyeti 10 TL’dir. Koli ücreti siparişte kasadan düşer. Kâr hesabına o gün satılan simitlerin maliyeti girer.
+
+Enter ile ertesi sabah arabaya dönersin. Günlük satış sayacı sıfırlanır. Kasa, stok ve ödenmiş siparişler korunur. Gün sonu ekranından çıkarsan tekrar açtığında aynı rapora dönersin.
+
+Windows sürümü ilerlemeyi otomatik olarak %LOCALAPPDATA%\HalicUE\Saved\SaveGames klasöründeki Halic-0.sav ve Halic-1.sav dosyalarına dönüşümlü kaydeder. Yedek alırken oyun kapalıyken iki dosyayı birlikte kopyala. Son kayıt okunamazsa oyun bir önceki sağlam kaydı yükler. Bu dosyalar GitHub’a gönderilmez. Tarayıcı sürümünün kayıtları ayrıdır.
 
 ## Kaynaktan derleme
 
@@ -25,6 +34,7 @@ Unreal Engine 5.8, uyumlu MSVC C++ derleyicisi ve Windows SDK gerekir. HalicUE.u
 
 - Oyun mantığı ve arayüz — Source/HalicUE/HalicUE.cpp
 - Işık ve gölge ayarları — Source/HalicUE/Morning.inl
+- Gün, kayıt ve rapor ekranı — Source/HalicUE/Day.inl ve DayUI.inl
 - Kurye animasyonu — Source/HalicUE/Delivery.inl
 - Harita ve hareketler — Content/Halic
 

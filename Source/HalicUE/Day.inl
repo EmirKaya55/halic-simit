@@ -1,0 +1,156 @@
+﻿// Included in Shop. All times are active game seconds.
+static constexpr double Duration=240.;
+int Day=1;
+double Elapsed=0,LastWrite=0,LastSun=-1;
+bool Closed=false,ReadOnly=false,WriteFailed=false,NoSave=false;
+int Test=0;
+uint64 Generation=0;
+FString Prefix;
+FVector Home;
+FRotator HomeView;
+TWeakObjectPtr<ULevelSequencePlayer> City;
+TWeakObjectPtr<UDirectionalLightComponent> Sun;
+TWeakObjectPtr<USkyLightComponent> Sky;
+struct Record {
+ uint32 Magic,Version;
+ uint64 Serial;
+ int32 Date,Money,Count,Sales,Order,Waypoint;
+ double Seconds,PlayerX,PlayerY,PlayerZ,Yaw,Pitch,CourierX,CourierY,Theta,Stride,Timeline;
+ double HandTime[12];
+ uint32 AtCart,Checksum;
+};
+static uint32 Digest(const Record& R){
+ return FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,Checksum));
+}
+FString Slot(int I)const{return Prefix+FString::Printf(TEXT("-%d.sav"),I);}
+bool Read(int I,Record& R)const{
+ TArray<uint8> Bytes;
+ if(IFileManager::Get().FileSize(*Slot(I))!=sizeof(Record)||!FFileHelper::LoadFileToArray(Bytes,*Slot(I))||Bytes.Num()!=sizeof(Record))return false;
+ FMemory::Memcpy(&R,Bytes.GetData(),sizeof(R));
+ if(R.Magic!=0x484C4331||R.Version!=1||R.Checksum!=Digest(R)||R.Serial==0)return false;
+ if(R.Date<1||R.Date>1000000||R.Money<0||R.Count<0||R.Count>24||R.Sales<0||R.Sales>10000||R.Order<0||R.Order>3||R.Waypoint<0||R.Waypoint>4)return false;
+ for(double V:{R.Seconds,R.PlayerX,R.PlayerY,R.PlayerZ,R.Yaw,R.Pitch,R.CourierX,R.CourierY,R.Theta,R.Stride,R.Timeline})
+  if(!FMath::IsFinite(V)||FMath::Abs(V)>1.e6)return false;
+ for(double V:R.HandTime)if(!(V>=0&&V<=8.01))return false;
+ return R.Seconds>=0&&R.Seconds<=Duration&&R.Timeline>=0&&R.Timeline<=55;
+}
+void Save(){
+ if(!Ready||ReadOnly||NoSave||!World.IsValid())return;
+ auto* PC=World->GetFirstPlayerController();
+ if(!PC||!PC->GetPawn())return;
+ LastWrite=Clock;
+ Record R{};
+ R.Magic=0x484C4331;R.Version=1;R.Serial=Generation+1;
+ R.Date=Day;R.Seconds=Elapsed;R.Money=Cash;R.Count=Stock;R.Sales=Sold;
+ const auto P=PC->GetPawn()->GetActorLocation();
+ const auto View=PC->GetControlRotation();
+ R.PlayerX=P.X;R.PlayerY=P.Y;R.PlayerZ=P.Z;R.Yaw=View.Yaw;R.Pitch=View.Pitch;
+ R.Order=int(State);R.Waypoint=Dest;R.CourierX=Pos.X;R.CourierY=Pos.Y;R.Stride=Phase;R.Theta=Angle;
+ if(City.IsValid())R.Timeline=City->GetCurrentTime().AsSeconds();
+ for(int i=0;i<12;i++){
+  if(Near[i])R.AtCart|=1u<<i;
+  R.HandTime[i]=FMath::Max(0.,Holding[i]-Clock);
+ }
+ R.Checksum=Digest(R);
+ const int Index=int(R.Serial%2);
+ Record Other{};
+ if(Read(Index,Other)&&Other.Serial>Generation){ReadOnly=true;return;}
+ TArray<uint8> Data;
+ Data.Append(reinterpret_cast<const uint8*>(&R),sizeof(R));
+ const FString Path=Slot(Index),Tmp=Path+TEXT(".tmp");
+ auto& Files=IFileManager::Get();
+ WriteFailed=!FFileHelper::SaveArrayToFile(Data,*Tmp)||!Files.Move(*Path,*Tmp,true);
+ if(!WriteFailed)Generation=R.Serial;
+}
+void Freeze(APlayerController* PC,bool Stop){
+ PC->SetIgnoreMoveInput(Stop);PC->SetIgnoreLookInput(Stop);
+ if(Stop)PC->GetPawn()->DisableInput(PC);else PC->GetPawn()->EnableInput(PC);
+ if(City.IsValid()){
+  if(Stop)City->Pause();else City->Play();
+ }
+ if(Stop)Label(3,TEXT(""));
+}
+void BeginDay(APlayerController* PC){
+ Freeze(PC,false);
+ ++Day;Elapsed=0;Sold=0;Closed=false;Until=0;
+ PC->GetPawn()->TeleportTo(Home,HomeView,false,true);
+ PC->SetControlRotation(HomeView);
+ UpdateSun();
+ Save();
+}
+void UpdateSun(){
+ if(FMath::Abs(Elapsed-LastSun)<.12&&Elapsed<Duration)return;
+ LastSun=Elapsed;
+ const double T=Elapsed/Duration;
+ const float Noon=float(FMath::Sin(UE_DOUBLE_PI*T));
+ const float Dusk=float(FMath::SmoothStep(.66,1.,T));
+ if(Sun.IsValid()){
+  Sun->SetWorldRotation(FRotator(-36-25*Noon+23*Dusk,-48+157*T,0));
+  Sun->SetIntensity(9.f+2.6f*Noon-3.9f*Dusk);
+  Sun->SetLightColor(FLinearColor(1,.91f+.075f*Noon-.38f*Dusk,.79f+.18f*Noon-.52f*Dusk));
+ }
+ if(Sky.IsValid())Sky->SetIntensity(2.2f-.2f*Noon-.34f*Dusk);
+}
+void Resume(APlayerController* PC,bool Skip){
+ UWorld* W=World.Get();
+ Home=PC->GetPawn()->GetActorLocation();HomeView=PC->GetControlRotation();
+ for(TActorIterator<ALevelSequenceActor> It(W);It;++It){City=It->GetSequencePlayer();break;}
+ for(TActorIterator<AActor> It(W);It;++It){
+  if(auto* L=It->FindComponentByClass<UDirectionalLightComponent>()){
+   if(L->CastShadows)Sun=L;
+  }
+  if(auto* S=It->FindComponentByClass<USkyLightComponent>())Sky=S;
+ }
+ NoSave=Skip;
+ if(Skip)return;
+ FParse::Value(FCommandLine::Get(),TEXT("HalicGunTest="),Test);
+ const FString Dir=FPaths::ProjectSavedDir()/TEXT("SaveGames");
+ IFileManager::Get().MakeDirectory(*Dir,true);
+ Prefix=Dir/(Test?TEXT("TestDay02"):W->WorldType==EWorldType::PIE?TEXT("EditorDay"):TEXT("Halic"));
+ Record A{},B{};
+ const bool ExistsA=IFileManager::Get().FileExists(*Slot(0)),ExistsB=IFileManager::Get().FileExists(*Slot(1));
+ const bool GoodA=Read(0,A),GoodB=Read(1,B);
+ if(!GoodA&&!GoodB){
+  ReadOnly=ExistsA||ExistsB;
+  if(!ReadOnly)Save();
+  return;
+ }
+ const Record& R=GoodA&&(!GoodB||A.Serial>B.Serial)?A:B;
+ Generation=R.Serial;Day=R.Date;Elapsed=R.Seconds;Closed=Elapsed>=Duration;
+ Cash=R.Money;Stock=R.Count;Sold=R.Sales;
+ State=Job(R.Order);Dest=R.Waypoint;Pos=FVector2D(R.CourierX,R.CourierY);Angle=R.Theta;Phase=R.Stride;
+ if(City.IsValid())City->SetPlaybackPosition(FMovieSceneSequencePlaybackParams(float(R.Timeline),EUpdatePositionMethod::Jump));
+ for(int i=0;i<12;i++){
+  Near[i]=(R.AtCart&(1u<<i))!=0;Holding[i]=R.HandTime[i];
+  Hands[i]->SetActorHiddenInGame(Holding[i]<=0);
+ }
+ for(int i=0;i<24;i++)Rings[i]->SetActorHiddenInGame(i>=Stock);
+ if(State!=Job::Idle){
+  Pose();
+  for(int i=0;i<12;i++)Runner[i]->SetActorHiddenInGame(i==11&&State==Job::Returning);
+ }
+ if(R.PlayerZ>0&&R.PlayerZ<10000){
+  PC->GetPawn()->TeleportTo(FVector(R.PlayerX,R.PlayerY,R.PlayerZ),FRotator(0,R.Yaw,0),false,false);
+  PC->SetControlRotation(FRotator(R.Pitch,R.Yaw,0));
+ }
+ if(Closed)Freeze(PC,true);
+ UpdateSun();
+ Say((ExistsA&&!GoodA)||(ExistsB&&!GoodB)?TEXT("Yedek kayıt yüklendi"):TEXT("Kayıttan devam ediliyor"));
+}
+void Run(APlayerController* PC,double Dt){
+ if(NoSave){Tick(PC,Dt);return;}
+ if(Closed){
+  if(PC->WasInputKeyJustPressed(EKeys::Enter))BeginDay(PC);
+  else return;
+ }
+ int OldCash=Cash,OldStock=Stock;
+ Job OldState=State;
+ Dt=FMath::Min(Dt,Duration-Elapsed);
+ Elapsed+=Dt;
+ Tick(PC,Dt);
+ UpdateSun();
+ if(Elapsed>=Duration){
+  Elapsed=Duration;Closed=true;Freeze(PC,true);Save();
+ }else if(Clock-LastWrite>=1||Cash!=OldCash||Stock!=OldStock||State!=OldState)Save();
+ if(WriteFailed||ReadOnly)Label(2,TEXT("Kayıt yapılamadı. Önceki dosyalar korundu."));
+}

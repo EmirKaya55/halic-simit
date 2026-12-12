@@ -8,6 +8,10 @@
 #include "Modules/ModuleManager.h"
 #include "InputCoreTypes.h"
 #include "Misc/FileHelper.h"
+#include "LevelSequenceActor.h"
+#include "LevelSequencePlayer.h"
+#include "HAL/FileManager.h"
+#include "Misc/Crc.h"
 #include "Delivery.inl"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/HUD.h"
@@ -36,6 +40,7 @@ struct Shop
  Job State=Job::Idle;
  FString Notice;
  bool Ready=false;
+#include "Day.inl"
  static FVector2D XY(AActor* A){return FVector2D(A->GetActorLocation());}
  void Start(UWorld* W,APlayerController* PC){
   World=W;
@@ -162,7 +167,8 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
   if(Holding[i]>Clock)Hands[i]->SetActorLocationAndRotation(Arm[i]->GetActorTransform().TransformPosition(FVector(0,0,-100)),Buyers[i]->GetActorRotation());
   else if(Holding[i]>0){Hands[i]->SetActorHiddenInGame(true);Holding[i]=0;}
  }
- Label(0,FString::Printf(TEXT("%d TL    /    %d simit    /    %d satış"),Cash,Stock,Sold));
+ const int Minutes=420+int(Elapsed*3);
+ Label(0,FString::Printf(TEXT("%d. gün    %02d:%02d     |     %d TL    /    %d simit    /    %d satış"),Day,Minutes/60,Minutes%60,Cash,Stock,Sold));
  Label(2,Clock<Until?Notice:FString());
  bool ShopGoal=false,CartGoal=false;
  FString Hint;
@@ -184,12 +190,14 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
 }
 class FHalicModule final : public FDefaultGameModuleImpl {
  Halic::Shop Game;
- FDelegateHandle Handle,Overlay;
+ FDelegateHandle Handle,Overlay,TearDown;
+#include "DayUI.inl"
+ void Finish(UWorld* W){if(Game.World.Get()==W)Game.Save();}
  void Draw(AHUD* HUD,UCanvas* Canvas){
   if(!Game.Ready||!HUD||!Canvas||Game.World.Get()!=HUD->GetWorld())return;
   float W=Canvas->SizeX,H=Canvas->SizeY;
   auto* Font=GEngine->GetLargeFont();
-  if(!Font)return;
+  if(!Font)return; if(Game.Closed){Summary(HUD,Font,W,H);return;}
   for(int i=0;i<3;i++){
    auto& Text=Game.Shown[i];
    if(Text.IsEmpty())continue;
@@ -208,12 +216,17 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   if(!W||!W->IsGameWorld()||!W->HasBegunPlay())return;
   APlayerController* PC=W->GetFirstPlayerController();
   if(!PC||!PC->GetPawn())return;
-  if(PC->WasInputKeyJustPressed(EKeys::Escape))FPlatformMisc::RequestExit(false);
+  if(PC->WasInputKeyJustPressed(EKeys::Escape)){Game.Save();FPlatformMisc::RequestExit(false);return;}
   static const bool Preview=FParse::Param(FCommandLine::Get(),TEXT("HalicIsikTest"));
-  if(Game.World.Get()!=W){Game=Halic::Shop();Game.Start(W,PC);if(!Preview)Coast::Morning(W);}
-  if(Preview)Coast::Preview(W,PC);
-  if(Game.Ready)Game.Tick(PC,FMath::Min(.25f,Delta));
   static const bool bVerify=FParse::Param(FCommandLine::Get(),TEXT("HalicKontrol"));
+  if(Game.World.Get()!=W){
+   Game=Halic::Shop();Game.Start(W,PC);
+   if(!Preview)Coast::Morning(W);
+   if(Game.Ready)Game.Resume(PC,Preview||bVerify);
+  }
+  if(Preview)Coast::Preview(W,PC);
+  if(Game.Ready){Game.Run(PC,FMath::Min(.25f,Delta));if(Game.Test)TestDay(PC);}
+
   if(bVerify){
    static int Stage=0;
    if(Stage==0&&Game.Ready&&Game.Clock>1){
@@ -232,10 +245,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   }
  }
  public:
- void StartupModule() override {Overlay=AHUD::OnHUDPostRender.AddRaw(this,&FHalicModule::Draw);Handle=FWorldDelegates::OnWorldPostActorTick.AddRaw(this,&FHalicModule::Update);}
- void ShutdownModule() override {AHUD::OnHUDPostRender.Remove(Overlay);FWorldDelegates::OnWorldPostActorTick.Remove(Handle);}
+ void StartupModule() override {TearDown=FWorldDelegates::OnWorldBeginTearDown.AddRaw(this,&FHalicModule::Finish);Overlay=AHUD::OnHUDPostRender.AddRaw(this,&FHalicModule::Draw);Handle=FWorldDelegates::OnWorldPostActorTick.AddRaw(this,&FHalicModule::Update);}
+ void ShutdownModule() override {FWorldDelegates::OnWorldBeginTearDown.Remove(TearDown);AHUD::OnHUDPostRender.Remove(Overlay);FWorldDelegates::OnWorldPostActorTick.Remove(Handle);}
 };
 IMPLEMENT_PRIMARY_GAME_MODULE(FHalicModule, HalicUE, "HalicUE");
-
-
-
