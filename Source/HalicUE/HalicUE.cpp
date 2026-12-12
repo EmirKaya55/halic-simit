@@ -41,6 +41,7 @@ struct Shop
  FString Notice;
  bool Ready=false;
 #include "Day.inl"
+#include "Stocking.inl"
  static FVector2D XY(AActor* A){return FVector2D(A->GetActorLocation());}
  void Start(UWorld* W,APlayerController* PC){
   World=W;
@@ -128,7 +129,7 @@ struct Shop
  void Interact(bool Counter,bool Close){
   if(State==Job::Waiting&&Close){
    Stock=24;
-   for(auto* A:Rings)A->SetActorHiddenInGame(false);
+   BeginStocking();
    Runner[11]->SetActorHiddenInGame(true);
    State=Job::Returning;Dest=3;
    Say(TEXT("24 simit teslim alındı"));
@@ -153,10 +154,11 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  bool Close=(P-Drop).Size()<300;
  if(PC->WasInputKeyJustPressed(EKeys::E))Interact(Counter,Close);
  Advance(Dt);
+ if(Stocking)UpdateStocking(PC,Close||NoSave||Test);
  for(int i=0;i<12;i++){
   double D=(XY(Buyers[i])-FVector2D(-5927,Cart)).Size();
   if(D>155)Near[i]=false;
-  if(D<58&&!Near[i]&&Stock>0){
+  if(D<58&&!Near[i]&&Stock>0&&!Stocking){
    Near[i]=true;
    Rings[--Stock]->SetActorHiddenInGame(true);
    Cash+=15;++Sold;
@@ -174,6 +176,7 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  FString Hint;
  if(State==Job::Outbound){Hint=TEXT("Kurye yolda   |   Arabaya dön");CartGoal=true;}
  else if(State==Job::Waiting){Hint=Close?TEXT("E   |   24 simidi teslim al"):TEXT("Kurye arabada bekliyor");CartGoal=true;}
+ else if(Stocking) Hint=TEXT("Simitler vitrine diziliyor");
  else if(Stock) Hint=TEXT("Simit   15 TL    |    Müşteriler otomatik satın alır");
  else if(State==Job::Returning) Hint=TEXT("Kurye pastaneye dönüyor");
  else if(Counter) Hint=TEXT("E   |   24 simit sipariş et   240 TL");
@@ -236,8 +239,8 @@ class FHalicModule final : public FDefaultGameModuleImpl {
     Game.Interact(false,true);
     Stage=2;
    }
-   if(Stage<3&&(Game.Sold>0||W->GetTimeSeconds()>45)){
-    const FString Summary=FString::Printf(TEXT("World=%s Ready=%d Stage=%d Cash=%d Stock=%d Sold=%d Time=%.2f"),*W->GetName(),Game.Ready?1:0,Stage,Game.Cash,Game.Stock,Game.Sold,Game.Clock);
+   if(Stage<3&&((Game.Sold>0&&!Game.Stocking)||W->GetTimeSeconds()>60)){
+    const FString Summary=FString::Printf(TEXT("World=%s Ready=%d Stage=%d Cash=%d Stock=%d Sold=%d Time=%.2f StockingComplete=%d"),*W->GetName(),Game.Ready?1:0,Stage,Game.Cash,Game.Stock,Game.Sold,Game.Clock,int(Game.StockingComplete));
     FFileHelper::SaveStringToFile(Summary,*(FPaths::ProjectSavedDir()/TEXT("HalicKontrol.txt")));
     Stage=3;
     FPlatformMisc::RequestExit(false);
