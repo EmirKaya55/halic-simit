@@ -23,8 +23,15 @@ namespace Halic
 {
 constexpr double Cart=-3592.02084, Bakery=-4841.477;
 const FVector2D Drop(-5930,Cart+180);
+const FVector2D SalesCounter(-5927,Cart);
+constexpr double RequestRange=250.;
 const FVector2D Route[]={{-3960,Bakery},{-4000,-4800},{-5900,-4800},{-5900,-3400},Drop};
 enum class Job {Idle,Outbound,Waiting,Returning};
+struct CustomerRequest
+{
+ double PreviousDistance=0, VisibleUntil=0;
+ bool Bought=false;
+};
 struct Shop
 {
  TWeakObjectPtr<UWorld> World;
@@ -34,6 +41,7 @@ struct Shop
  FString Shown[4];
  bool Near[12]{};
  double Holding[12]{};
+ CustomerRequest Requests[12]{};
  int Cash=300,Stock=0,Sold=0,Dest=1;
  double Clock=0,Until=0,Angle=0,Phase=0;
  FVector2D Pos=Route[0];
@@ -156,10 +164,18 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  Advance(Dt);
  if(Stocking)UpdateStocking(PC,Close||NoSave||Test);
  for(int i=0;i<12;i++){
-  double D=(XY(Buyers[i])-FVector2D(-5927,Cart)).Size();
+  const double D=(XY(Buyers[i])-SalesCounter).Size();
+  auto& Request=Requests[i];
+  if(D>=RequestRange)Request={};
+  else if(Request.VisibleUntil==0&&!Near[i]&&D<Request.PreviousDistance){
+   Request.VisibleUntil=Clock+3.4;
+  }
+  Request.PreviousDistance=D;
   if(D>155)Near[i]=false;
   if(D<58&&!Near[i]&&Stock>0&&!Stocking){
    Near[i]=true;
+   Request.Bought=true;
+   Request.VisibleUntil=Clock+1.15;
    Rings[--Stock]->SetActorHiddenInGame(true);
    Cash+=15;++Sold;
    Holding[i]=Clock+8;
@@ -195,12 +211,14 @@ class FHalicModule final : public FDefaultGameModuleImpl {
  Halic::Shop Game;
  FDelegateHandle Handle,Overlay,TearDown;
 #include "DayUI.inl"
+#include "CustomerUI.inl"
  void Finish(UWorld* W){if(Game.World.Get()==W)Game.Save();}
  void Draw(AHUD* HUD,UCanvas* Canvas){
   if(!Game.Ready||!HUD||!Canvas||Game.World.Get()!=HUD->GetWorld())return;
   float W=Canvas->SizeX,H=Canvas->SizeY;
   auto* Font=GEngine->GetLargeFont();
   if(!Font)return; if(Game.Closed){Summary(HUD,Font,W,H);return;}
+  DrawCustomerRequests(HUD,Font,W,H);
   for(int i=0;i<3;i++){
    auto& Text=Game.Shown[i];
    if(Text.IsEmpty())continue;

@@ -73,6 +73,7 @@ void Freeze(APlayerController* PC,bool Stop){
 void BeginDay(APlayerController* PC){
  Freeze(PC,false);
  ++Day;Elapsed=0;Sold=0;Closed=false;Until=0;
+ for(auto& Request:Requests)Request={};
  PC->GetPawn()->TeleportTo(Home,HomeView,false,true);
  PC->SetControlRotation(HomeView);
  UpdateSun();
