@@ -17,14 +17,25 @@
 #include "GameFramework/HUD.h"
 #include "Engine/Engine.h"
 #include "Engine/Canvas.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "CanvasItem.h"
+#include "Styling/CoreStyle.h"
 #include "Morning.inl"
+#include "TipOrder.h"
+#include "ServingStation.h"
 
 namespace Halic
 {
 constexpr double Cart=-3592.02084, Bakery=-4841.477;
 const FVector2D Drop(-5930,Cart+180);
+const FVector2D SalesCounter(-5927,Cart);
 const FVector2D Route[]={{-3960,Bakery},{-4000,-4800},{-5900,-4800},{-5900,-3400},Drop};
 enum class Job {Idle,Outbound,Waiting,Returning};
+struct CustomerRequest
+{
+ double PreviousDistance=0, VisibleUntil=0, TipUntil=0;
+ bool Bought=false;
+};
 struct Shop
 {
  TWeakObjectPtr<UWorld> World;
@@ -34,13 +45,20 @@ struct Shop
  FString Shown[4];
  bool Near[12]{};
  double Holding[12]{};
+ CustomerRequest Requests[12]{};
  int Cash=300,Stock=0,Sold=0,Dest=1;
  double Clock=0,Until=0,Angle=0,Phase=0;
  FVector2D Pos=Route[0];
  Job State=Job::Idle;
  FString Notice;
  bool Ready=false;
+ ServingStation Station;
+ TipOrder Tip;
+ int TipCount=0;
+#include "Phone.inl"
 #include "Day.inl"
+#include "Stocking.inl"
+#include "Service.inl"
  static FVector2D XY(AActor* A){return FVector2D(A->GetActorLocation());}
  void Start(UWorld* W,APlayerController* PC){
   World=W;
@@ -81,6 +99,8 @@ struct Shop
     A->SetActorRelativeRotation(FRotator(0,180,0));
    }
   }
+  Station.Create(W,Rings[0],Cart);
+  BuildPhone(Camera);
   Ready=true;
  }
  void Label(int i,const FString& S){
@@ -128,11 +148,13 @@ struct Shop
  void Interact(bool Counter,bool Close){
   if(State==Job::Waiting&&Close){
    Stock=24;
-   for(auto* A:Rings)A->SetActorHiddenInGame(false);
+   BeginStocking();
    Runner[11]->SetActorHiddenInGame(true);
    State=Job::Returning;Dest=3;
    Say(TEXT("24 simit teslim alındı"));
-  }else if(Counter){
+  }else if(Counter)OrderBatch();
+ }
+ void OrderBatch(){
    if(State!=Job::Idle)return Say(TEXT("Kurye görevde"));
    if(Stock)return Say(TEXT("Önce vitrindeki simitleri sat"));
    if(Cash<240)return Say(TEXT("Yetersiz bakiye"));
@@ -141,7 +163,6 @@ struct Shop
    Pose();
    for(auto* A:Runner)A->SetActorHiddenInGame(false);
    Say(TEXT("24 simit sipariş edildi   -240 TL"));
-  }
  }
  void Tick(APlayerController* PC,double Dt);
 };
@@ -151,21 +172,17 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  FVector2D P=XY(PC->GetPawn());
  bool Counter=P.X>=-3685&&P.X<=-3505&&FMath::Min(FMath::Abs(P.Y-Bakery+160),FMath::Abs(P.Y-Bakery-250))<135;
  bool Close=(P-Drop).Size()<300;
- if(PC->WasInputKeyJustPressed(EKeys::E))Interact(Counter,Close);
+ if(PC->WasInputKeyJustPressed(EKeys::P)&&!Tip.Active())SetPhone(!PhoneOpen);
+ else if(PhoneOpen){
+  if(PC->WasInputKeyJustPressed(EKeys::One))OrderBatch();
+  else if(PC->WasInputKeyJustPressed(EKeys::Two))UpgradeCart();
+ }else if(PC->WasInputKeyJustPressed(EKeys::E))Interact(Counter,Close);
  Advance(Dt);
- for(int i=0;i<12;i++){
-  double D=(XY(Buyers[i])-FVector2D(-5927,Cart)).Size();
-  if(D>155)Near[i]=false;
-  if(D<58&&!Near[i]&&Stock>0){
-   Near[i]=true;
-   Rings[--Stock]->SetActorHiddenInGame(true);
-   Cash+=15;++Sold;
-   Holding[i]=Clock+8;
-   Hands[i]->SetActorHiddenInGame(false);
-   Say(TEXT("Simit satıldı   +15 TL"));
-  }
-  if(Holding[i]>Clock)Hands[i]->SetActorLocationAndRotation(Arm[i]->GetActorTransform().TransformPosition(FVector(0,0,-100)),Buyers[i]->GetActorRotation());
-  else if(Holding[i]>0){Hands[i]->SetActorHiddenInGame(true);Holding[i]=0;}
+ if(Stocking)UpdateStocking(PC,Close||NoSave||Test);
+ Serve(PC,(P-SalesCounter).Size()<RequestRange);
+ if(!Stocking){
+  const double Progress=Tip.Active()?FMath::Clamp(1.-(Tip.ReadyAt-Clock)/TipOrder::WrapSeconds,0.,1.):0.;
+  Station.Update(Rings[0],Stock,Tip.Active(),Progress);
  }
  const int Minutes=420+int(Elapsed*3);
  Label(0,FString::Printf(TEXT("%d. gün    %02d:%02d     |     %d TL    /    %d simit    /    %d satış"),Day,Minutes/60,Minutes%60,Cash,Stock,Sold));
@@ -174,12 +191,13 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  FString Hint;
  if(State==Job::Outbound){Hint=TEXT("Kurye yolda   |   Arabaya dön");CartGoal=true;}
  else if(State==Job::Waiting){Hint=Close?TEXT("E   |   24 simidi teslim al"):TEXT("Kurye arabada bekliyor");CartGoal=true;}
- else if(Stock) Hint=TEXT("Simit   15 TL    |    Müşteriler otomatik satın alır");
+ else if(Stocking) Hint=TEXT("Simitler vitrine diziliyor");
+ else if(Stock) Hint=TipHint();
  else if(State==Job::Returning) Hint=TEXT("Kurye pastaneye dönüyor");
  else if(Counter) Hint=TEXT("E   |   24 simit sipariş et   240 TL");
  else if(FMath::Abs(P.Y-Bakery)<490&&P.X>-3860&&P.X<-3200)Hint=TEXT("Tezgâhtaki çalışana yaklaş");
  else {Hint=TEXT("Stok boş   |   Pastaneye git");ShopGoal=true;}
- Label(1,Hint+TEXT("     |     Esc  Çıkış"));
+ Label(1,Hint+TEXT("     |     P  Telefon     |     Esc  Çıkış"));
  FVector2D Target=ShopGoal?Route[0]:Drop,Diff=P-Target;
  double M=Diff.Size()/100;
  if((ShopGoal||CartGoal)&&M>3){
@@ -188,28 +206,62 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
   Label(3,FString::Printf(TEXT("%s   %.0f m"),ShopGoal?TEXT("PASTANE"):TEXT("SİMİT ARABASI"),M));
  }else Label(3,FString());
 }
+namespace HalicUI
+{
+const FLinearColor Ink(.010f,.027f,.035f);
+const FLinearColor Border(.048f,.107f,.116f);
+const FLinearColor Cream(1.f,.95f,.84f);
+const FLinearColor Gold(1.f,.70f,.31f);
+const FLinearColor Mint(.47f,.94f,.73f);
+const FLinearColor Muted(.68f,.79f,.81f);
+
+struct FTextItem : FCanvasTextItem
+{
+ FTextItem(const FString& Text,float Size,bool Bold,const FLinearColor& Color)
+  :FCanvasTextItem(FVector2D::ZeroVector,FText::FromString(Text),
+    FCoreStyle::GetDefaultFontStyle(Bold?FName(TEXT("Bold")):FName(TEXT("Regular")),Size,FFontOutlineSettings()),Color)
+ {}
+
+ FVector2D Fit(UCanvas* Canvas,float MaxWidth)
+ {
+  const float DPI=Canvas->GetDPIScale();
+  const FVector2D Size=GetTextSize(DPI)/DPI;
+  if(Size.X<=MaxWidth)return Size;
+  SlateFontInfo.GetValue().Size*=MaxWidth/Size.X;
+  return GetTextSize(DPI)/DPI;
+ }
+};
+}
+
 class FHalicModule final : public FDefaultGameModuleImpl {
  Halic::Shop Game;
  FDelegateHandle Handle,Overlay,TearDown;
 #include "DayUI.inl"
+#include "CustomerUI.inl"
  void Finish(UWorld* W){if(Game.World.Get()==W)Game.Save();}
  void Draw(AHUD* HUD,UCanvas* Canvas){
   if(!Game.Ready||!HUD||!Canvas||Game.World.Get()!=HUD->GetWorld())return;
-  float W=Canvas->SizeX,H=Canvas->SizeY;
-  auto* Font=GEngine->GetLargeFont();
-  if(!Font)return; if(Game.Closed){Summary(HUD,Font,W,H);return;}
+  const float W=Canvas->SizeX,H=Canvas->SizeY;
+  if(W<=0.f||H<=0.f)return;
+  if(Game.Closed){Summary(HUD,Canvas,W,H);return;}
+  if(auto* Font=GEngine->GetLargeFont()){
+   if(Game.PhoneOpen){Game.DrawPhone(HUD,Font,W,H);return;}
+   DrawCustomerRequests(HUD,Font,W,H);
+  }
+  const float S=FMath::Min(W/620.f,H/640.f);
+  const float PadX=16.f*S,PadY=8.f*S;
   for(int i=0;i<3;i++){
-   auto& Text=Game.Shown[i];
-   if(Text.IsEmpty())continue;
-   float TW=0,TH=0;
-   HUD->GetTextSize(Text,TW,TH,Font,1.f);
-   float Ratio=FMath::Min(W*.90f/FMath::Max(1.f,TW),FMath::Clamp(H/800.f,.68f,2.f)*(i==0?24.f:20.f)/FMath::Max(1.f,TH));
-   float P=H*.014f;
-   float X=i==0?W*.026f+P*1.6f:(W-TW*Ratio)*.5f;
-   float Y=i==0?H*.034f+P:H*(i==1?.94f:.866f)-TH*Ratio;
-   HUD->DrawRect(FLinearColor(.009f,.025f,.036f,.87f),X-P*1.6f,Y-P,TW*Ratio+P*3.2f,TH*Ratio+P*2);
-   if(i==0) HUD->DrawRect(FLinearColor(1,.46f,.09f,1),X-P*1.6f,Y-P,3,TH*Ratio+P*2);
-   HUD->DrawText(Text,i==0?FLinearColor(1,.83f,.51f):i==1?FLinearColor::White:FLinearColor(.48f,1,.68f),X,Y,Font,Ratio);
+   if(Game.Shown[i].IsEmpty())continue;
+   const FLinearColor Accent=i==0?HalicUI::Gold:i==1?HalicUI::Cream:HalicUI::Mint;
+   HalicUI::FTextItem Text(Game.Shown[i],(i==0?18.f:16.f)*S,i==0,Accent);
+   const FVector2D Size=Text.Fit(Canvas,W*.90f-2.f*PadX);
+   const float Width=Size.X+2.f*PadX,Height=Size.Y+2.f*PadY;
+   const float X=FMath::RoundToFloat(i==0?24.f*S:(W-Width)*.5f);
+   const float Y=FMath::RoundToFloat(i==0?22.f*S:H-(i==1?24.f:82.f)*S-Height);
+   HUD->DrawRect(FLinearColor(0.f,0.f,0.f,.19f),X,Y+3.f*S,Width,Height);
+   HUD->DrawRect(FLinearColor(HalicUI::Ink.R,HalicUI::Ink.G,HalicUI::Ink.B,.93f),X,Y,Width,Height);
+   if(i!=1)HUD->DrawRect(Accent,X,Y,3.f*S,Height);
+   Canvas->DrawItem(Text,FMath::RoundToFloat(X+PadX),FMath::RoundToFloat(Y+PadY));
   }
  }
  void Update(UWorld* W,ELevelTick TickType,float Delta){
@@ -236,8 +288,8 @@ class FHalicModule final : public FDefaultGameModuleImpl {
     Game.Interact(false,true);
     Stage=2;
    }
-   if(Stage<3&&(Game.Sold>0||W->GetTimeSeconds()>45)){
-    const FString Summary=FString::Printf(TEXT("World=%s Ready=%d Stage=%d Cash=%d Stock=%d Sold=%d Time=%.2f"),*W->GetName(),Game.Ready?1:0,Stage,Game.Cash,Game.Stock,Game.Sold,Game.Clock);
+   if(Stage<3&&((Game.Sold>0&&!Game.Stocking)||W->GetTimeSeconds()>60)){
+    const FString Summary=FString::Printf(TEXT("World=%s Ready=%d Stage=%d Cash=%d Stock=%d Sold=%d Time=%.2f StockingComplete=%d"),*W->GetName(),Game.Ready?1:0,Stage,Game.Cash,Game.Stock,Game.Sold,Game.Clock,int(Game.StockingComplete));
     FFileHelper::SaveStringToFile(Summary,*(FPaths::ProjectSavedDir()/TEXT("HalicKontrol.txt")));
     Stage=3;
     FPlatformMisc::RequestExit(false);

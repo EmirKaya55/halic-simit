@@ -13,18 +13,29 @@ Haliç kıyısında geçen, birinci şahıs kameralı simitçilik oyunu. Pastane
 | WASD ve fare | Yürü ve etrafa bak |
 | Space | Zıpla |
 | E | Pastanede sipariş ver veya arabanın yanında teslim al |
+| P | Telefonu aç veya kapat |
+| 1 / 2 | Telefonda simit siparişi ver / vitrini bir kademe genişlet |
+| F / R | Arabada müşteri için simit hazırla / teslim et |
 | Enter | Gün sonu ekranından ertesi sabaha geç |
 | Esc | Kaydet ve çık |
 
-300 TL ve boş vitrinle başlarsın. Pastanedeki çalışana yaklaş ve **E** ile 240 TL karşılığında 24 simit sipariş et. Kurye arabanın yanına ulaşınca tekrar **E** tuşuna bas. Arabaya yaklaşan her müşteri bir simit alır ve kasaya 15 TL eklenir. Tüm parti satıldığında bakiyen 420 TL olur.
+300 TL ve boş vitrinle başlarsın. Pastanedeki çalışana yaklaş ve **E** ile 240 TL karşılığında 24 simit sipariş et. Kurye arabanın yanına ulaşınca tekrar **E** tuşuna bas. Simitler vitrine tek tek dizilir ve satış başlar. Her simit kasaya 15 TL ekler. İlk partinin sonunda bahşiş ve yükseltme giderleri hariç bakiyen 420 TL olur.
+
+Telefonla da aynı pastaneden 24 simit sipariş edebilirsin. Teslim almak için telefonu kapat ve arabanın yanında **E** tuşuna bas. Vitrin genişletmeleri 120 ve 240 TL tutar. Her kademe, müşteriye satış yapılabilen mesafeyi 24 cm artırır. Boş vitrinde yeni sipariş için 240 TL ayrılır.
+
+## Hızlı servis
+
+Arabanın 2,5 metre yakınında bekle. Arabanın yanındaki küçük sehpada maşa, simit tepsisi ve kese kâğıtları bulunur. Altın renkli sipariş balonunu görünce **F** ile maşayı kullan. Maşa tepsideki simidi alıp keseye bırakır. Paketleme 0,4 saniye sürer. Müşteri 2 metre içindeyken **R** ile keseyi müşteriye ver. Maşa yerine döner, yeni kese ücretsiz açılır. İstekten itibaren 3 saniye içinde, müşteri uzaklaşmadan teslim edersen 15 TL satış gelirine **5 TL bahşiş** eklenir. Hiç tuşa basmazsan normal satışlar devam eder.
+
+Arabadan uzaklaşırsan, süre dolarsa veya müşteri giderse ayırdığın simit tekrar satışa açılır. Normal satış noktasına ulaşmış müşteriye bahşişsiz satış yapılır. Yarım kalan hazırlık kayıt yüklenince veya gün değişince iptal olur. Kazandığın bahşiş kasada kalır ve o günün kârına eklenir.
 
 ## Gün döngüsü ve kayıt
 
 ![Gün sonu raporu](docs/Gun-Sonu.png)
 
-Saat 07.00’de başlayan iş günü, dört dakika sonra 19.00’da biter. Güneş gün boyunca yön ve renk değiştirir. Akşam satışlar durur. Raporda satılan adet, ciro, satılan ürünlerin maliyeti, günlük kâr, kasa ve kalan stok görünür. Her simidin satış fiyatı 15 TL, maliyeti 10 TL’dir. Koli ücreti siparişte kasadan düşer. Kâr hesabına o gün satılan simitlerin maliyeti girer.
+Saat 07.00’de başlayan iş günü, dört dakika sonra 19.00’da biter. Güneş gün boyunca yön ve renk değiştirir. Akşam satışlar durur. Raporda satılan adet, ciro, satılan ürünlerin maliyeti, günlük kâr, kasa ve kalan stok görünür. Her simidin satış fiyatı 15 TL, maliyeti 10 TL’dir. Koli ücreti siparişte kasadan düşer. Kâr hesabına o gün satılan simitlerin maliyeti ve o gün yapılan vitrin harcaması girer.
 
-Enter ile ertesi sabah arabaya dönersin. Günlük satış sayacı sıfırlanır. Kasa, stok ve ödenmiş siparişler korunur. Gün sonu ekranından çıkarsan tekrar açtığında aynı rapora dönersin.
+Enter ile ertesi sabah arabaya dönersin. Günlük satış sayacı sıfırlanır. Kasa, stok, vitrin kademesi ve ödenmiş siparişler korunur. Gün sonu ekranından çıkarsan tekrar açtığında aynı rapora dönersin.
 
 Windows sürümü ilerlemeyi otomatik olarak %LOCALAPPDATA%\HalicUE\Saved\SaveGames klasöründeki Halic-0.sav ve Halic-1.sav dosyalarına dönüşümlü kaydeder. Yedek alırken oyun kapalıyken iki dosyayı birlikte kopyala. Son kayıt okunamazsa oyun bir önceki sağlam kaydı yükler. Bu dosyalar GitHub’a gönderilmez. Tarayıcı sürümünün kayıtları ayrıdır.
 
