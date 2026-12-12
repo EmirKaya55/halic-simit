@@ -1,4 +1,4 @@
-﻿#include "CoreMinimal.h"
+#include "CoreMinimal.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -17,6 +17,8 @@
 #include "GameFramework/HUD.h"
 #include "Engine/Engine.h"
 #include "Engine/Canvas.h"
+#include "UnrealClient.h"
+#include "Camera/CameraActor.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "CanvasItem.h"
 #include "Styling/CoreStyle.h"
@@ -24,6 +26,9 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "TipOrder.h"
 #include "ServingStation.h"
+#include "StaticMeshResources.h"
+#include "GameFramework/PawnMovementComponent.h"
+#include "Components/BoxComponent.h"
 
 namespace Halic
 {
@@ -59,6 +64,7 @@ struct Shop
 #include "Phone.inl"
 #include "Day.inl"
 #include "Stocking.inl"
+#include "CartMove.inl"
 #include "Service.inl"
  static FVector2D XY(AActor* A){return FVector2D(A->GetActorLocation());}
  void Start(UWorld* W,APlayerController* PC){
@@ -102,6 +108,7 @@ struct Shop
   }
   Station.Create(W,Rings[0],Cart);
   BuildPhone(Camera);
+  InitCart(W);
   Ready=true;
  }
  void Label(int i,const FString& S){
@@ -126,7 +133,7 @@ struct Shop
   if(State!=Job::Outbound&&State!=Job::Returning)return;
   double Remain=Dt*240;
   while(Remain>0){
-   FVector2D V=Route[Dest]-Pos;
+   FVector2D V=Route[Dest]+(Dest==4?CartOffset:FVector2D::ZeroVector)-Pos;
    double D=V.Size(),Step=FMath::Min(D,Remain);
    Angle=FMath::Atan2(-V.Y,-V.X);
    Pos+=V.GetSafeNormal()*Step;
@@ -169,20 +176,22 @@ struct Shop
 }
 void Halic::Shop::Tick(APlayerController* PC,double Dt){
  Clock+=Dt;
+ MoveCart(PC,Dt);
  FVector2D P=XY(PC->GetPawn());
  bool Counter=P.X>=-3685&&P.X<=-3505&&FMath::Min(FMath::Abs(P.Y-Bakery+160),FMath::Abs(P.Y-Bakery-250))<135;
  bool Close=(P-Pos).Size()<125;
  const bool FacingDisplay=Stocking&&AtDisplay(PC);
  const bool VerifyService=NoSave&&FParse::Param(FCommandLine::Get(),TEXT("HalicKontrol"));
  const bool Simulate=VerifyService||Test==2;
- if(PC->WasInputKeyJustPressed(EKeys::P)&&!Tip.Active())SetPhone(!PhoneOpen);
+ if(PC->WasInputKeyJustPressed(EKeys::P)&&!Pushing&&!Tip.Active())SetPhone(!PhoneOpen);
  else if(PhoneOpen){
-  if(PC->WasInputKeyJustPressed(EKeys::One))OrderBatch();
-  else if(PC->WasInputKeyJustPressed(EKeys::Two))UpgradeCart();
- }else if(PC->WasInputKeyJustPressed(EKeys::E))Interact(Counter,Close);
+  PositionPhone(PC);
+  float X,Y;
+  if(PC->WasInputKeyJustPressed(EKeys::LeftMouseButton)&&PC->GetMousePosition(X,Y))ClickPhone({X,Y});
+ }else if(!Pushing&&PC->WasInputKeyJustPressed(EKeys::E))Interact(Counter,Close);
  Advance(Dt);
  if(Stocking)UpdateStocking(PC,Simulate||(FacingDisplay&&!PhoneOpen&&PC->IsInputKeyDown(EKeys::E)),Dt);
- Serve(PC,(P-SalesCounter).Size()<150.,Simulate);
+ Serve(PC,!Pushing&&(P-SalesCounter-CartOffset).Size()<150.,Simulate);
  if(!Stocking){
   const double Progress=Tip.Active()?FMath::Clamp(1.-(Tip.ReadyAt-Clock)/TipOrder::WrapSeconds,0.,1.):0.;
   Station.Update(Rings[0],Stock,Tip.Active(),Progress);
@@ -200,8 +209,10 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  else if(Counter) Hint=TEXT("E   |   24 simit sipariş et   240 TL");
  else if(FMath::Abs(P.Y-Bakery)<490&&P.X>-3860&&P.X<-3200)Hint=TEXT("Tezgâhtaki çalışana yaklaş");
  else {Hint=TEXT("Stok boş   |   Pastaneye git");ShopGoal=true;}
+ if(Pushing)Hint=TEXT("WASD  İt   |   G  Bırak");
+ else if(CanGripCart(PC))Hint+=TEXT("   |   G  Tut");
  Label(1,Hint+TEXT("     |     P  Telefon     |     Esc  Çıkış"));
- FVector2D Target=ShopGoal?Route[0]:Drop,Diff=P-Target;
+ FVector2D Target=ShopGoal?Route[0]:Drop+CartOffset,Diff=P-Target;
  double M=Diff.Size()/100;
  if((ShopGoal||CartGoal)&&M>3){
   Labels[3]->SetWorldSize(float(FMath::Clamp(M*1.8,10.,52.)));
@@ -286,6 +297,73 @@ class FHalicModule final : public FDefaultGameModuleImpl {
 
   if(bVerify){
    static int Stage=0;
+#if !UE_BUILD_SHIPPING
+   static const bool Models=FParse::Param(FCommandLine::Get(),TEXT("HalicModelTest"));
+   if(Models&&Game.Ready){
+    static int Step=0;
+    auto& Props=Game.Station;
+    if(Step==0){
+
+
+     UE_LOG(LogTemp,Display,TEXT("ModelTest Parts=%d Path=%d"),Game.CartParts.Num(),
+      int(Game.CartPathClear(PC->GetPawn(),{0,3,0})));
+     Game.SetPhone(true);Stage=-1;
+     ++Step;
+    }else if(Step==1&&Game.Clock>1){
+     UE_LOG(LogTemp,Display,TEXT("ModelTest Phone=%d"),int(Game.PhoneRoot.IsValid()&&Game.PhoneRoot->IsVisible()&&Game.PhoneRoot->GetAttachChildren().Num()>0));
+     FScreenshotRequest::RequestScreenshot(TEXT("HalicPhone.png"),false,false);
+     ++Step;
+    }else if(Step>=2&&Step<=4&&Game.Clock>Step*.65){
+     auto Click=[&](double X,double Y){Game.ClickPhone(Game.ScreenOrigin+Game.ScreenSize*FVector2D(X,Y));};
+     if(Step==2){
+      Game.Cash=420;
+      Click(.5,.48);
+      Click(.75,.48);
+      FScreenshotRequest::RequestScreenshot(TEXT("HalicUpgrade.png"),false,false);
+     }else if(Step==3){
+      Click(.5,.67);
+      Click(.25,.95);
+      Click(.25,.48);
+      FScreenshotRequest::RequestScreenshot(TEXT("HalicOrder.png"),false,false);
+     }else{
+      Click(.5,.67);
+      Click(.75,.95);
+      UE_LOG(LogTemp,Display,TEXT("ModelTest Level=%d Cash=%d Order=%d"),Game.CartLevel,Game.Cash,int(Game.State==Halic::Job::Outbound));
+      auto* Driver=PC->GetPawn().Get();
+      const FVector Home=Driver->GetActorLocation();
+      const FRotator Look=PC->GetControlRotation();
+      PC->SetControlRotation(FRotator::ZeroRotator);
+      for(int Side:{-1,1}){
+       Driver->SetActorLocation(FVector(-5800+Side*127,Halic::Cart+Game.CartOffset.Y,Home.Z),false,nullptr,ETeleportType::TeleportPhysics);
+       const auto Before=Game.CartOffset;
+       Game.DriveCart(PC,17.5/155.,true,{0,1});
+       const bool Held=Game.Pushing;
+       Game.DriveCart(PC,0,true,{0,0});
+       UE_LOG(LogTemp,Display,TEXT("ModelTest Side=%d Held=%d Released=%d Moved=%s Z=%.1f"),Side,int(Held),int(!Game.Pushing),*(Game.CartOffset-Before).ToString(),Home.Z);
+      }
+      Driver->SetActorLocation(Home,false,nullptr,ETeleportType::TeleportPhysics);
+      PC->SetControlRotation(Look);
+      Stage=1;
+      if(PC->GetHUD())PC->GetHUD()->bShowHUD=false;
+      const FVector Target=Props.Tray+FVector(17,0,9);
+     const FVector Offset(-50,-67,58);
+     auto* View=W->SpawnActor<ACameraActor>(Target+Offset,(-Offset).Rotation());
+     if(View)PC->SetViewTarget(View);
+     }
+     ++Step;
+    }else if(Step==5&&Game.StockingComplete){
+     FScreenshotRequest::RequestScreenshot(TEXT("HalicStation.png"),false,false);
+     ++Step;
+    }
+    if(Game.Sold>0&&Stage<3){
+     bool Delivered=false;
+     for(auto* Parcel:Props.Parcels)if(Parcel&&Parcel->IsVisible())Delivered=true;
+     UE_LOG(LogTemp,Display,TEXT("ModelTest Closed=%d Bag=%d Jaws=%d Delivered=%d"),
+      int(Game.PhoneRoot.IsValid()&&!Game.PhoneRoot->IsVisible()),int(Props.Bag&&Props.Bag->GetNumSections()>0),
+      int(Props.Jaw[0]&&Props.Jaw[1]&&Props.Jaw[0]->GetNumSections()&&Props.Jaw[1]->GetNumSections()),int(Delivered));
+    }
+   }
+#endif
    if(Stage==0&&Game.Ready&&Game.Clock>1){
     Game.Interact(true,false);
     Stage=1;

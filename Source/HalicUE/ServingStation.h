@@ -58,7 +58,7 @@ struct ServingStation
   Owner->SetRootComponent(Root);Root->RegisterComponent();
   auto* Paint=Source->GetMaterial(0);
   // The showcase starts at CartY and runs towards +Y. Ground is at Z=180.
-  const FVector Top(-5790,CartY-69,289);
+  const FVector Top(-5835,CartY-159,289);
   Tray=Top+FVector(-17,7,0);BagBase=Top+FVector(18,6,0);
   PropMesh Table,Paper;
   const FColor Cream(246,220,167),Wine(140,48,59),Brass(211,151,71),Steel(190,207,212);
@@ -72,19 +72,39 @@ struct ServingStation
   auto* Shelf=Part<UProceduralMeshComponent>(Owner);
   Table.Build(Shelf,Paint);Shelf->SetWorldLocation(Top);
 
-  // Open kraft bag with folded side gussets, rolled rim and a printed ring.
-  Paper.Block({0,0,.2},{23,22,.4},Brass);
+  // Open kraft bag. The side pleats taper into a square bottom.
+  const FColor Kraft(221,166,103),Fold(193,131,76),Lip(240,193,131);
+  Paper.Block({0,0,.2},{23,22,.4},{151,94,53});
   for(int S:{-1,1}){
    const double X=11.5*S,Y=11.*S;
-   Paper.Face({X,-11,0},{X,11,0},{X,11,23},{X,-11,23},{213,155,89},true);
-   Paper.Face({-11.5,Y,0},{0,Y,0},{0,Y*.86,23},{-11.5,Y,23},{183,121,68},true);
-   Paper.Face({0,Y,0},{11.5,Y,0},{11.5,Y,23},{0,Y*.86,23},{205,141,76},true);
-   Paper.Block({X,0,22},{.55,22,2},Cream);
-   auto Stamp=[X,S](int I,double Radius){
-    const double A=UE_DOUBLE_PI*I/8.;
-    return FVector(X+.08*S,Radius*FMath::Cos(A),11+Radius*FMath::Sin(A));
+   auto Band=[&](double Low,double High,FColor Tint){
+    Paper.Face({X,-Y,Low},{X,Y,Low},{X,Y,High},{X,-Y,High},Tint,true);
    };
-   for(int I=0;I<16;I++)Paper.Face(Stamp(I,3),Stamp(I,5),Stamp(I+1,5),Stamp(I+1,3),Wine,true);
+   Band(0,1.6,Fold);Band(1.6,2,Wine);Band(2,20.9,Kraft);
+   Band(20.9,21.2,Fold);Band(21.2,23,Lip);
+   Paper.Block({X,0,22.8},{.55,22,.4},Cream);
+   const double Pleat=8.8*S;
+   auto Gusset=[&](double Low,double High,double MidLow,double MidHigh,FColor Left,FColor Right){
+    Paper.Face({X,Y,Low},{0,MidLow,Low},{0,MidHigh,High},{X,Y,High},Left,true);
+    Paper.Face({0,MidLow,Low},{-X,Y,Low},{-X,Y,High},{0,MidHigh,High},Right,true);
+   };
+   Gusset(0,5,Y,Pleat,{169,108,61},Fold);
+   Gusset(5,21.2,Pleat,Pleat,Fold,{210,147,86});
+   Gusset(21.2,22.6,Pleat,Pleat,{214,153,91},Lip);
+   Gusset(22.6,23,Pleat,Pleat,Lip,Cream);
+
+   // Two-colour bakery stamp with a scalloped braid and sesame flecks.
+   auto Stamp=[X,S](double I,double Radius,double Offset){
+    const double A=UE_DOUBLE_PI*I/24.;
+    return FVector(X+Offset*S,S*Radius*FMath::Cos(A),11.5+Radius*FMath::Sin(A));
+   };
+   for(int I=0;I<48;I++){
+    const double Outer=I%2?5.35:5.65,Next=11.-Outer;
+    Paper.Face(Stamp(I,3,.08),Stamp(I,Outer,.08),Stamp(I+1,Next,.08),Stamp(I+1,3,.08),Wine);
+    Paper.Face(Stamp(I,6.6,.08),Stamp(I,6.85,.08),Stamp(I+1,6.85,.08),Stamp(I+1,6.6,.08),Wine);
+    if(I%3==0)
+     Paper.Face(Stamp(I-.45,3.7,.14),Stamp(I-.3,4.5,.14),Stamp(I+.45,4.9,.14),Stamp(I+.3,4.1,.14),Cream);
+   }
   }
   Bag=Part<UProceduralMeshComponent>(Owner);Paper.Build(Bag,Paint);
   Bag->SetWorldLocation(BagBase);
@@ -94,11 +114,47 @@ struct ServingStation
   }
   for(int I=0;I<2;I++){
    PropMesh Tong;
-   Tong.Block({0,13,0},{1,26,1.7},Steel);
-   Tong.Block({0,6,0},{1.75,12,2.4},Wine);
-   Tong.Block({0,0,0},{2.6,2.6,2.8},Brass);
-   Tong.Block({0,26,0},{1.3,5,3.5},Steel);
-   for(int J=-1;J<=1;J++)Tong.Block(FVector(I?-.65:.65,26+J*1.7,0),{.7,1,3},Cream);
+   const double Side=I?1.:-1.;
+   const FColor Chrome(232,240,236),Slate(95,119,132),Lacquer(178,62,61);
+   // Eight-sided sections run from the hinge to the scalloped spoon.
+   // The pin uses the same profile rotated onto the vertical axis.
+   auto Band=[&](FVector A,FVector B,FColor Finish,bool Pin=false){
+    auto Rim=[Pin](FVector Section,int K){
+     const double T=(K+.5)*UE_DOUBLE_PI/4.;
+     const double X=Section.Y*FMath::Cos(T),Z=Section.Z*FMath::Sin(T);
+     return Pin?FVector(X,-Z,Section.X):FVector(X,Section.X,Z);
+    };
+    for(int K=0;K<8;K++){
+     if(B.Y==0)Tong.Face(Rim(B,K+1),Rim(A,K+1),Rim(A,K),Rim(B,K),Finish);
+     else Tong.Face(Rim(A,K),Rim(B,K),Rim(B,K+1),Rim(A,K+1),Finish);
+    }
+   };
+   if(I==0){
+    Band({-1.55,0,0},{-1.55,1.5,1.5},Slate,true);
+    Band({-1.55,1.5,1.5},{1.55,1.5,1.5},Brass,true);
+    Band({1.55,1.5,1.5},{1.77,1.22,1.22},Cream,true);
+    Band({1.77,1.22,1.22},{1.77,.62,.62},Brass,true);
+    Band({1.77,.62,.62},{1.91,0,0},Slate,true);
+   }
+   Band({.25,.45,.7},{2.6,.75,.87},Slate);
+   Band({2.6,.75,.87},{3.1,1.12,1.24},Brass);
+   Band({3.1,1.12,1.24},{5,1.22,1.36},Lacquer);
+   Band({5,1.22,1.36},{11,.97,1.1},Wine);
+   Band({11,.97,1.1},{11.6,1.06,1.19},Brass);
+   Band({11.6,1.06,1.19},{12.1,.53,.75},Chrome);
+   for(int J=0;J<4;J++)
+    Tong.Block({0,5.7+J*1.32,1.13-J*.053},{1.04,.26,.15},Brass,Side*22);
+   Band({12.1,.53,.75},{20,.38,.64},Steel);
+   Band({20,.38,.64},{23,.46,1.14},Chrome);
+   Band({23,.46,1.14},{24.6,.61,1.94},Steel);
+   Band({24.6,.61,1.94},{27.2,.62,2.05},Chrome);
+   Band({27.2,.62,2.05},{28.6,.47,1.56},Steel);
+   Band({28.6,.47,1.56},{29.2,0,0},Slate);
+   for(int J=-2;J<=2;J++){
+    const double Reach=1.62-.15*J*J;
+    Tong.Block({-.69*Side,26.+J,0},{.65,.57,2*Reach},Steel,Side*J*7);
+    Tong.Block({.57*Side,26.+J,0},{.12,.33,1.45*Reach},Slate);
+   }
    Jaw[I]=Part<UProceduralMeshComponent>(Owner);Tong.Build(Jaw[I],Paint);
   }
   Bread=Part<UStaticMeshComponent>(Owner);

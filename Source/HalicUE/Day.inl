@@ -17,7 +17,9 @@ struct Record {
  int32 Date,Money,Count,Sales,Order,Waypoint;
  double Seconds,PlayerX,PlayerY,PlayerZ,Yaw,Pitch,CourierX,CourierY,Theta,Stride,Timeline;
  double HandTime[12];
- uint32 AtCart,Checksum;
+ uint32 AtCart,Unloading;
+ double OffsetX,OffsetY;
+ uint32 Reserved,Checksum;
 };
 static uint32 Digest(const Record& R){
  return FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,Checksum));
@@ -25,14 +27,29 @@ static uint32 Digest(const Record& R){
 FString Slot(int I)const{return Prefix+FString::Printf(TEXT("-%d.sav"),I);}
 bool Read(int I,Record& R)const{
  TArray<uint8> Bytes;
- if(IFileManager::Get().FileSize(*Slot(I))!=sizeof(Record)||!FFileHelper::LoadFileToArray(Bytes,*Slot(I))||Bytes.Num()!=sizeof(Record))return false;
- FMemory::Memcpy(&R,Bytes.GetData(),sizeof(R));
- if(R.Magic!=0x484C4331||R.Version<1||R.Version>5||R.Checksum!=Digest(R)||R.Serial==0)return false;
+ // Versions 1–5 end with a CRC directly after AtCart.
+ const int32 LegacyPayload=STRUCT_OFFSET(Record,Unloading);
+ const int32 LegacySize=LegacyPayload+sizeof(uint32);
+ const int64 Size=IFileManager::Get().FileSize(*Slot(I));
+ if((Size!=LegacySize&&Size!=int64(sizeof(Record)))||!FFileHelper::LoadFileToArray(Bytes,*Slot(I))||Bytes.Num()!=Size)return false;
+ if(Size==LegacySize){
+  uint32 LegacyCRC;
+  FMemory::Memcpy(&LegacyCRC,Bytes.GetData()+LegacyPayload,sizeof(LegacyCRC));
+  if(LegacyCRC!=FCrc::MemCrc32(Bytes.GetData(),LegacyPayload))return false;
+  R={};
+  FMemory::Memcpy(&R,Bytes.GetData(),LegacyPayload);
+  if(R.Version<1||R.Version>5)return false;
+  R.Unloading=R.Version==5;
+ }else{
+  FMemory::Memcpy(&R,Bytes.GetData(),sizeof(R));
+  if(R.Version!=6||R.Checksum!=Digest(R)||R.Unloading>1)return false;
+ }
+ if(R.Magic!=0x484C4331||R.Serial==0)return false;
  if(R.Version==2&&(((R.AtCart>>12)&3u)>2||(R.AtCart>>14)>3))return false;
  if(R.Version>=4&&((R.AtCart>>12)&3u)>2)return false;
- if(R.Date<1||R.Date>1000000||R.Money<0||R.Count<0||R.Count>(R.Version==5?23:24)||R.Sales<0||R.Sales>10000||R.Order<0||R.Order>3||R.Waypoint<0||R.Waypoint>4)return false;
+ if(R.Date<1||R.Date>1000000||R.Money<0||R.Count<0||R.Count>(R.Unloading?23:24)||R.Sales<0||R.Sales>10000||R.Order<0||R.Order>3||R.Waypoint<0||R.Waypoint>4)return false;
  if(R.Version>=3&&(R.AtCart>>16)>uint32(R.Sales))return false;
- for(double V:{R.Seconds,R.PlayerX,R.PlayerY,R.PlayerZ,R.Yaw,R.Pitch,R.CourierX,R.CourierY,R.Theta,R.Stride,R.Timeline})
+ for(double V:{R.Seconds,R.PlayerX,R.PlayerY,R.PlayerZ,R.Yaw,R.Pitch,R.CourierX,R.CourierY,R.Theta,R.Stride,R.Timeline,R.OffsetX,R.OffsetY})
   if(!FMath::IsFinite(V)||FMath::Abs(V)>1.e6)return false;
  for(double V:R.HandTime)if(!(V>=0&&V<=8.01))return false;
  return R.Seconds>=0&&R.Seconds<=Duration&&R.Timeline>=0&&R.Timeline<=55;
@@ -43,8 +60,8 @@ void Save(){
  if(!PC||!PC->GetPawn())return;
  LastWrite=Clock;
  Record R{};
- // Versions 2 and 3 were used separately for cart upgrades and tips. Version 4 contains both.
- R.Magic=0x484C4331;R.Version=Stocking?5:1+(CartLevel?1:0)+(TipCount?2:0);R.Serial=Generation+1;
+ R.Magic=0x484C4331;R.Version=6;R.Serial=Generation+1;
+ R.Unloading=Stocking;R.OffsetX=CartOffset.X;R.OffsetY=CartOffset.Y;
  R.Date=Day;R.Seconds=Elapsed;R.Money=Cash;R.Count=Stock;R.Sales=Sold;
  const auto P=PC->GetPawn()->GetActorLocation();
  const auto View=PC->GetControlRotation();
@@ -129,10 +146,10 @@ void Resume(APlayerController* PC,bool Skip){
  const bool HasCartUpgrades=R.Version==2||R.Version>=4;
  CartLevel=HasCartUpgrades?int((R.AtCart>>12)&3u):0;
  UpgradeSpend=HasCartUpgrades?120*int((R.AtCart>>14)&3u):0;
+ PlaceCart(FVector2D(R.OffsetX,R.OffsetY));
  UpdateDisplay();
  Cash=R.Money;Stock=R.Count;Sold=R.Sales;
- // Version 5 records the partially unloaded crate, including zero placed rings.
- if(R.Version==5)BeginStocking();
+ if(R.Unloading)BeginStocking();
  State=Job(R.Order);Dest=R.Waypoint;Pos=FVector2D(R.CourierX,R.CourierY);Angle=R.Theta;Phase=R.Stride;
  if(City.IsValid())City->SetPlaybackPosition(FMovieSceneSequencePlaybackParams(float(R.Timeline),EUpdatePositionMethod::Jump));
  for(int i=0;i<12;i++){
@@ -167,6 +184,7 @@ void Run(APlayerController* PC,double Dt){
  Tick(PC,Dt);
  UpdateSun();
  if(Elapsed>=Duration){
+  ReleaseCart();
   Tip={};FocusBuyer=-1;
   if(Stocking)UpdateStocking(PC,false,0);
   else Station.Update(Rings[0],Stock,false,0);

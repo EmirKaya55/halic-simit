@@ -1,6 +1,6 @@
 void DrawCustomerRequests(AHUD* HUD,UFont* Font,float W,float H){
  auto* PC=HUD->GetOwningPlayerController();
- if(!PC||!PC->GetPawn()||(Halic::Shop::XY(PC->GetPawn())-Halic::SalesCounter).SizeSquared()>FMath::Square(750.))return;
+ if(!PC||!PC->GetPawn()||(Halic::Shop::XY(PC->GetPawn())-Halic::SalesCounter-Game.CartOffset).SizeSquared()>FMath::Square(750.))return;
 
  struct Bubble {
   FBox2D Box;

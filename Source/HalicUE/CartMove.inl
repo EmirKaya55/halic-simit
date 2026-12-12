@@ -1,0 +1,207 @@
+// Included in Shop. Kent, Cam and Iskele each contain scenery as well as cart faces.
+// Rebuild stationary collision without leaving a cart-shaped obstacle behind.
+FVector2D CartOffset=FVector2D::ZeroVector;
+bool Pushing=false;
+TWeakObjectPtr<APlayerController> CartDriver;
+TArray<TWeakObjectPtr<AActor>> CartParts;
+FBox CartBounds{ForceInit};
+FVector2D GripPoint=FVector2D::ZeroVector;
+
+struct CartSection {
+ TArray<FVector> Points,Normals;
+ TArray<FProcMeshTangent> Tangents;
+ TArray<FColor> Colors;
+ TArray<FVector2D> UV;
+ TArray<int32> Indices;
+ TMap<uint32,int32> Vertices;
+ void Add(const FStaticMeshLODResources& LOD,uint32 Index){
+  if(const int32* Found=Vertices.Find(Index)){Indices.Add(*Found);return;}
+  const auto& Buffers=LOD.VertexBuffers;
+  const auto& Surface=Buffers.StaticMeshVertexBuffer;
+  const auto T=Surface.VertexTangentX(Index),N=Surface.VertexTangentZ(Index);
+  const int32 Local=Points.Add(FVector(Buffers.PositionVertexBuffer.VertexPosition(Index)));
+  Vertices.Add(Index,Local);
+  Indices.Add(Local);
+  Normals.Add(FVector(N.X,N.Y,N.Z));
+  Tangents.Emplace(FVector(T.X,T.Y,T.Z),N.W<0);
+  UV.Add(Surface.GetNumTexCoords()?FVector2D(Surface.GetVertexUV(Index,0)):FVector2D::ZeroVector);
+  Colors.Add(Buffers.ColorVertexBuffer.GetNumVertices()>Index?Buffers.ColorVertexBuffer.VertexColor(Index):FColor::White);
+ }
+ void Build(UProceduralMeshComponent* Part,int Section,UMaterialInterface* Paint,bool Collision)const{
+  if(Indices.IsEmpty())return;
+  Part->CreateMeshSection(Section,Points,Indices,Normals,UV,Colors,Tangents,Collision);
+  Part->SetMaterial(Section,Paint);
+ }
+};
+void InitCart(UWorld* W){
+ UStaticMeshComponent* Sources[3]{};
+ for(TActorIterator<AStaticMeshActor> It(W);It;++It){
+  auto* C=It->GetStaticMeshComponent();
+  UStaticMesh* M=C->GetStaticMesh();
+  if(!M)continue;
+  if(M->GetFName()==TEXT("Kent"))Sources[0]=C;
+  if(M->GetFName()==TEXT("Cam"))Sources[1]=C;
+  if(M->GetFName()==TEXT("Iskele"))Sources[2]=C;
+ }
+ for(auto* C:Sources){
+  if(!C)return;
+  UStaticMesh* M=C->GetStaticMesh();
+  if(!M->bAllowCPUAccess||!M->GetRenderData()||!M->GetRenderData()->LODResources.Num())return;
+ }
+ auto* Body=W->SpawnActor<AActor>();
+ auto* Surroundings=W->SpawnActor<AActor>();
+ if(!Body||!Surroundings)return;
+ for(auto* Owner:{Body,Surroundings}){
+  auto* Root=NewObject<USceneComponent>(Owner);
+  Owner->SetRootComponent(Root);
+  Root->RegisterComponent();
+ }
+ // The roof is the widest part (166 x 263 cm). Exclude paving, railings
+ // and any triangle with even one vertex outside this isolated model.
+ const FBox Region(FVector(-5885,Cart-134,175),FVector(-5715,Cart+134,486));
+ for(auto* Source:Sources){
+  const auto Transform=Source->GetComponentTransform();
+  const auto& LOD=Source->GetStaticMesh()->GetRenderData()->LODResources[0];
+  const auto Buffer=LOD.IndexBuffer.GetArrayView();
+  auto* Fixed=ServingStation::Part<UProceduralMeshComponent>(Surroundings);
+  auto* Mobile=ServingStation::Part<UProceduralMeshComponent>(Body);
+  Fixed->SetCollisionObjectType(Source->GetCollisionObjectType());
+  Fixed->SetCollisionResponseToChannels(Source->GetCollisionResponseToChannels());
+  Fixed->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+  for(auto* Mesh:{Fixed,Mobile}){
+   Mesh->SetWorldTransform(Transform);
+   Mesh->SetCastShadow(Source->CastShadow);
+  }
+  int Moved=0;
+  for(int S=0;S<LOD.Sections.Num();++S){
+   const auto& Section=LOD.Sections[S];
+   CartSection Still,Moving;
+   for(uint32 T=0;T<Section.NumTriangles;T++){
+    const uint32 First=Section.FirstIndex+3*T;
+    FVector V[3];
+    bool Inside=true;
+    for(int J=0;J<3;J++){
+     V[J]=Transform.TransformPosition(FVector(LOD.VertexBuffers.PositionVertexBuffer.VertexPosition(Buffer[First+J])));
+     if(!Region.IsInside(V[J])){Inside=false;break;}
+    }
+    if(Inside){
+     ++Moved;
+     for(const auto& P:V)CartBounds+=P;
+    }
+    for(int J=0;J<3;J++)(Inside?Moving:Still).Add(LOD,Buffer[First+J]);
+   }
+   auto* Paint=Source->GetMaterial(Section.MaterialIndex);
+   Still.Build(Fixed,S,Paint,true);
+   Moving.Build(Mobile,S,Paint,false);
+  }
+  if(!Moved){
+   Body->Destroy();Surroundings->Destroy();CartBounds=FBox(ForceInit);
+   return;
+  }
+ }
+ for(auto* Source:Sources){
+  Source->SetVisibility(false);
+  Source->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+ }
+ auto* Hull=ServingStation::Part<UBoxComponent>(Body);
+ Hull->SetBoxExtent({54,107,96});
+ Hull->SetWorldLocation({-5800,Cart,278});
+ Hull->SetCollisionResponseToAllChannels(ECR_Ignore);
+ Hull->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
+ Hull->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+ CartParts.Add(Body);
+ for(auto* Ring:Rings){
+  Ring->GetRootComponent()->SetMobility(EComponentMobility::Movable);
+  CartParts.Add(Ring);
+ }
+ for(auto& Rail:DisplayRails)if(Rail.IsValid())CartParts.Add(Rail->GetOwner());
+ if(Station.Bag)CartParts.Add(Station.Bag->GetOwner());
+}
+
+void PlaceCart(FVector2D Offset){
+ if(CartParts.IsEmpty()||Offset.ContainsNaN())return;
+ const FVector Delta(Offset-CartOffset,0);
+ for(auto& Part:CartParts)if(Part.IsValid())Part->AddActorWorldOffset(Delta);
+ Station.Tray+=Delta;
+ Station.BagBase+=Delta;
+ CartOffset=Offset;
+ if(State==Job::Waiting){
+  Pos+=FVector2D(Delta);
+  Pose();
+ }
+}
+
+bool CanGripCart(APlayerController* PC)const{
+ if(CartParts.IsEmpty()||PhoneOpen||Stocking||Tip.Active()||!PC||!PC->GetPawn())return false;
+ const FVector P=PC->GetPawn()->GetActorLocation();
+ const FVector2D D=FVector2D(P)-FVector2D(CartBounds.GetCenter())-CartOffset;
+ // Grip either broad face or an end, without reaching through the display.
+ const double X=FMath::Abs(D.X),Y=FMath::Abs(D.Y);
+ return FMath::Abs(P.Z-275.)<42.&&((X>=68&&X<=178&&Y<115)||(X<=90&&Y>=133&&Y<=224));
+}
+void ReleaseCart(){
+ if(CartDriver.IsValid())CartDriver->SetIgnoreMoveInput(false);
+ CartDriver.Reset();
+ Pushing=false;
+}
+bool CartPathClear(AActor* Pawn,FVector Delta)const{
+ FCollisionQueryParams Query(SCENE_QUERY_STAT(HalicPush),false,Pawn);
+ for(const auto& Part:CartParts)if(Part.IsValid())Query.AddIgnoredActor(Part.Get());
+ for(auto* Piece:Runner)Query.AddIgnoredActor(Piece);
+ const FVector Center=CartBounds.GetCenter()+FVector(CartOffset,0);
+ const FVector Shelf=Station.Tray+FVector(17,-7,-40);
+ auto Blocked=[&](FVector P,FVector Half){
+  FHitResult Hit;
+  const bool Block=World->SweepSingleByChannel(Hit,P,P+Delta,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeBox(Half),Query);
+  if(Block&&NoSave)UE_LOG(LogTemp,Display,TEXT("PushBlock %s %s %s"),*GetNameSafe(Hit.GetActor()),*GetNameSafe(Hit.GetComponent()),*Hit.ImpactPoint.ToString());
+  return Block;
+ };
+ if(Blocked(Center+FVector(0,0,7),{56,110,139})||
+    Blocked(Center+FVector(0,0,145),{83,132,8})||
+    (Station.Bag&&Blocked(Shelf,{38,25,62})))return false;
+ auto Supported=[&](FVector P){
+  P.Z=203;
+  FHitResult Ground;
+  const bool Floor=World->LineTraceSingleByChannel(Ground,P,P-FVector(0,0,30),ECC_Pawn,Query)&&
+   Ground.ImpactNormal.Z>.9&&FMath::Abs(Ground.ImpactPoint.Z-180.)<6.;
+  if(!Floor&&NoSave)UE_LOG(LogTemp,Display,TEXT("PushFloor %s %s %s"),*P.ToString(),*GetNameSafe(Ground.GetActor()),*Ground.ImpactPoint.ToString());
+  return Floor;
+ };
+ for(int X:{-45,45})for(int Y:{-90,90})
+  if(!Supported(Center+Delta+FVector(X,Y,0)))return false;
+ return !Station.Bag||Supported(Shelf+Delta);
+}
+
+void MoveCart(APlayerController* PC,double Dt){
+ const FVector2D Input(int(PC->IsInputKeyDown(EKeys::W))-int(PC->IsInputKeyDown(EKeys::S)),
+                       int(PC->IsInputKeyDown(EKeys::D))-int(PC->IsInputKeyDown(EKeys::A)));
+ DriveCart(PC,Dt,PC->WasInputKeyJustPressed(EKeys::G),Input);
+}
+void DriveCart(APlayerController* PC,double Dt,bool Toggle,FVector2D Input){
+ APawn* Pawn=PC->GetPawn();
+ if(Toggle){
+  if(Pushing){ReleaseCart();return;}
+  if(!CanGripCart(PC)){
+   if(!PhoneOpen)Say(TEXT("Arabayı tutmak için önüne veya arkasına yaklaş"));
+   return;
+  }
+  if(UPawnMovementComponent* Move=Pawn->GetMovementComponent())Move->StopMovementImmediately();
+  GripPoint=XY(Pawn)-CartOffset;
+  CartDriver=PC;
+  PC->SetIgnoreMoveInput(true);
+  Pushing=true;
+ }
+ if(!Pushing)return;
+ if(!CanGripCart(PC)||CartDriver.Get()!=PC||(XY(Pawn)-CartOffset-GripPoint).Size()>20.){
+  ReleaseCart();return;
+ }
+ if(Input.IsNearlyZero()||Dt<=0)return;
+ const FVector Delta=FRotator(0,PC->GetControlRotation().Yaw,0).RotateVector(FVector(Input.GetSafeNormal()*Dt*155.,0));
+ if(!CartPathClear(Pawn,Delta)){Say(TEXT("Yol kapalı veya zemin uygun değil"));return;}
+ const FVector Before=Pawn->GetActorLocation();
+ Pawn->MoveIgnoreActorAdd(CartParts[0].Get());
+ Pawn->AddActorWorldOffset(Delta,true);
+ Pawn->MoveIgnoreActorRemove(CartParts[0].Get());
+ const FVector Step=Pawn->GetActorLocation()-Before;
+ if(!Step.IsNearlyZero())PlaceCart(CartOffset+FVector2D(Step));
+}

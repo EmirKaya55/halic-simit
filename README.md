@@ -14,7 +14,8 @@ Haliç kıyısında geçen, birinci şahıs kameralı simitçilik oyunu. Pastane
 | Space | Zıpla |
 | E | Pastanede sipariş ver veya arabanın yanında teslim al |
 | P | Telefonu aç veya kapat |
-| 1 / 2 | Telefonda simit siparişi ver / vitrini bir kademe genişlet |
+| Sol tık | Sağ alttaki telefonda Sipariş veya Geliştirme uygulamasını aç. İşlem düğmesine tıkla. Alt çubuktan geri dön veya kapat. |
+| G | Arabanın önüne veya arkasına yaklaşarak tut. WASD ile it, tekrar G ile bırak. |
 | F / R | Arabada müşteri için simit hazırla / teslim et |
 | Enter | Gün sonu ekranından ertesi sabaha geç |
 | Esc | Kaydet ve çık |

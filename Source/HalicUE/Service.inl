@@ -19,7 +19,7 @@
  }
  void Serve(APlayerController* PC,bool AtCart,bool Simulate){
   for(int i=0;i<12;i++){
-   const double D=(XY(Buyers[i])-SalesCounter).Size();
+   const double D=(XY(Buyers[i])-SalesCounter-CartOffset).Size();
    auto& Order=Requests[i];
    // Early deliveries at 155–200 cm must survive the approach and reload.
    if(D>155.&&(D>=RequestRange||Holding[i]<=Clock))Near[i]=false;
