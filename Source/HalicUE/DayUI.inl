@@ -1,4 +1,4 @@
-﻿void Summary(AHUD* HUD,UCanvas* Canvas,float W,float H){
+void Summary(AHUD* HUD,UCanvas* Canvas,float W,float H){
  using namespace HalicUI;
  const float S=FMath::Min(W/620.f,H/640.f);
  const float X=FMath::RoundToFloat(W*.5f-264*S);
@@ -42,7 +42,7 @@
   TEXT("Paran ve kalan simitlerin yarına devredildi."),264,433,14,Error?Gold:Muted,.5f);
  Box(32,460,464,48,Gold);
  Text(TEXT("ENTER    /    Ertesi güne başla"),264,484,15,Ink,.5f,true);
- Text(TEXT("Esc   Kaydet ve çık"),264,560,14,Cream,.5f);
+ Text(TEXT("Esc   Menü"),264,560,14,Cream,.5f);
 }
 void TestDay(APlayerController* PC){
  static int Step=0;

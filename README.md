@@ -18,7 +18,14 @@ Haliç kıyısında geçen, birinci şahıs kameralı simitçilik oyunu. Pastane
 | G | Arabanın önüne veya arkasına yaklaşarak tut. WASD ile it, tekrar G ile bırak. |
 | F / R | Arabada müşteri için simit hazırla / teslim et |
 | Enter | Gün sonu ekranından ertesi sabaha geç |
-| Esc | Kaydet ve çık |
+| Esc | Duraklat, alt menüden geri dön veya oyuna devam et |
+| Yön tuşları ve Enter | Menüde gezin, ayarları değiştir ve seçimi onayla |
+
+## Duraklatma ve ayarlar
+
+Esc ile menüyü açınca saat, şehir hareketleri, satışlar ve teslimatlar durur. **Devam et** veya tekrar Esc ile kaldığın yerden devam edebilirsin. **Kaydet ve çık** seçeneği önce onay ister. Vazgeçmek için Esc tuşuna bas.
+
+**Ayarlar** bölümünde fareyle sürükleyerek veya sol ve sağ ok tuşlarıyla menü müziğini, oyun sesini ve fare hassasiyetini değiştir. Görüntü kalitesi için Düşük, Orta veya Yüksek seç. Tercihler otomatik olarak %LOCALAPPDATA%/HalicUE/Saved/HalicAyarlar.ini dosyasına kaydedilir.
 
 300 TL ve boş vitrinle başlarsın. Pastanedeki çalışana yaklaş ve **E** ile 240 TL karşılığında 24 simit sipariş et. Kurye arabaya gelince yanına git ve **E** ile koliyi al. Vitrine yaklaş, vitrine bak ve **E** tuşunu basılı tut. Elini tuştan çekince veya uzaklaşınca dizim durur. Kalan simitleri daha sonra dizebilirsin. 24 simidi yerleştirdiğinde servis başlar. Her simit kasaya 15 TL ekler. İlk partinin sonunda bahşiş ve yükseltme giderleri hariç bakiyen 420 TL olur.
 

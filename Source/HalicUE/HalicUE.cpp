@@ -1,4 +1,8 @@
 #include "CoreMinimal.h"
+#include "GameFramework/GameUserSettings.h"
+#include "Components/AudioComponent.h"
+#include "Sound/SoundWaveProcedural.h"
+#include "Kismet/GameplayStatics.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -211,7 +215,7 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  else {Hint=TEXT("Stok boş   |   Pastaneye git");ShopGoal=true;}
  if(Pushing)Hint=TEXT("WASD  İt   |   G  Bırak");
  else if(CanGripCart(PC))Hint+=TEXT("   |   G  Tut");
- Label(1,Hint+TEXT("     |     P  Telefon     |     Esc  Çıkış"));
+ Label(1,Hint+TEXT("     |     P  Telefon     |     Esc  Menü"));
  FVector2D Target=ShopGoal?Route[0]:Drop+CartOffset,Diff=P-Target;
  double M=Diff.Size()/100;
  if((ShopGoal||CartGoal)&&M>3){
@@ -254,12 +258,17 @@ class FHalicModule final : public FDefaultGameModuleImpl {
  FDelegateHandle Handle,Overlay,TearDown;
 #include "DayUI.inl"
 #include "CustomerUI.inl"
+#include "Pause.inl"
  void Finish(UWorld* W){if(Game.World.Get()==W)Game.Save();}
  void Draw(AHUD* HUD,UCanvas* Canvas){
-  if(!Game.Ready||!HUD||!Canvas||Game.World.Get()!=HUD->GetWorld())return;
+  if(!Game.Ready||!HUD||Game.World.Get()!=HUD->GetWorld())return;
+  // OnHUDPostRender supplies DebugCanvas, which is omitted from shipping captures.
+  static const FObjectProperty* MainCanvas=FindFProperty<FObjectProperty>(AHUD::StaticClass(),TEXT("Canvas"));
+  if(MainCanvas)Canvas=Cast<UCanvas>(MainCanvas->GetObjectPropertyValue_InContainer(HUD));
+  if(!Canvas)return;
   const float W=Canvas->SizeX,H=Canvas->SizeY;
   if(W<=0.f||H<=0.f||!GEngine||!GEngine->GetLargeFont())return;
-  if(Game.Closed){Summary(HUD,Canvas,W,H);return;}
+  if(Page!=Panel::Hidden){DrawMenu(HUD,Canvas,W,H);return;} if(Game.Closed){Summary(HUD,Canvas,W,H);return;}
   if(auto* Font=GEngine->GetLargeFont()){
    if(Game.PhoneOpen){Game.DrawPhone(HUD,Font,W,H);return;}
    DrawCustomerRequests(HUD,Font,W,H);
@@ -284,18 +293,23 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   if(!W||!W->IsGameWorld()||!W->HasBegunPlay())return;
   APlayerController* PC=W->GetFirstPlayerController();
   if(!PC||!PC->GetPawn())return;
-  if(PC->WasInputKeyJustPressed(EKeys::Escape)){Game.Save();FPlatformMisc::RequestExit(false);return;}
+
   static const bool Preview=FParse::Param(FCommandLine::Get(),TEXT("HalicIsikTest"));
   static const bool bVerify=FParse::Param(FCommandLine::Get(),TEXT("HalicKontrol"));
   if(Game.World.Get()!=W){
    Game=Halic::Shop();Game.Start(W,PC);
    if(!Preview)Coast::Morning(W);
-   if(Game.Ready)Game.Resume(PC,Preview||bVerify);
+   MenuTest=FParse::Param(FCommandLine::Get(),TEXT("HalicMenuTest"));
+   if(Game.Ready)Game.Resume(PC,Preview||bVerify||MenuTest);
+   PrevView=PC->GetControlRotation();Preferences(true);
   }
   if(Preview)Coast::Preview(W,PC);
+  if(MenuTest&&Game.Ready)MenuProbe(PC);
+  if(Game.Ready&&MenuInput(PC))return;
+  const int Balance=Game.Cash;
   if(Game.Ready){Game.Run(PC,FMath::Min(.25f,Delta));if(Game.Test)TestDay(PC);}
 
-  if(bVerify){
+  if(Game.Cash!=Balance)Audio(true); if(bVerify){
    static int Stage=0;
 #if !UE_BUILD_SHIPPING
    static const bool Models=FParse::Param(FCommandLine::Get(),TEXT("HalicModelTest"));
