@@ -70,7 +70,7 @@ void Save(){
  LastWrite=Clock;
  Record R{};
  R.Magic=0x484C4331;R.Version=7;R.Serial=Generation+1;
- R.Unloading=Stocking;R.OffsetX=CartOffset.X;R.OffsetY=CartOffset.Y;
+ R.Reserved=OpenGlass?1:0;R.Unloading=Stocking;R.OffsetX=CartOffset.X;R.OffsetY=CartOffset.Y;
  R.Date=Day;R.Seconds=Elapsed;R.Money=Cash;R.Count=Stock;R.Sales=Sold;
  const auto P=PC->GetPawn()->GetActorLocation();
  const auto View=PC->GetControlRotation();
@@ -155,6 +155,7 @@ void Resume(APlayerController* PC,bool Skip){
  Generation=R.Serial;Day=R.Date;Elapsed=R.Seconds;Closed=Elapsed>=Duration;
  TipTotal=R.Version==7?R.Tips:(R.Version>=3?int(R.AtCart>>16)*5:0);
  if(R.Version==7){
+  OpenGlass=(R.Reserved&1)!=0;Lift=OpenGlass?1.:0.;SlideGlass(0);
   for(int I=0;I<12;I++)Walkers[I].Phase=R.WalkPhase[I];
   Waiting=R.Client;
   if(Waiting>=0)Requests[Waiting].VisibleUntil=Requests[Waiting].TipUntil=Clock+R.Remaining;
@@ -173,7 +174,7 @@ void Resume(APlayerController* PC,bool Skip){
   Hands[i]->SetActorHiddenInGame(Holding[i]<=0);
  }
  for(int i=0;i<24;i++)Rings[i]->SetActorHiddenInGame(i>=Stock);
- if(!Stocking)Station.Update(Rings[0],Stock,false,0);
+ Station.ResetTools();
  if(State!=Job::Idle){
   Pose();
   for(int i=0;i<12;i++)Runner[i]->SetActorHiddenInGame(i==11&&State==Job::Returning);
@@ -203,7 +204,8 @@ void Run(APlayerController* PC,double Dt){
   ReleaseCart();
   Tip={};FocusBuyer=-1;
   if(Stocking)UpdateStocking(PC,false,0);
-  else Station.Update(Rings[0],Stock,false,0);
+  Station.ResetTools();
+  if(Stock>0)Rings[Stock-1]->SetActorHiddenInGame(false);
   Elapsed=Duration;SetPhone(false);Closed=true;Freeze(PC,true);Save();
  }else if(Clock-LastWrite>=1||Cash!=OldCash||Stock!=OldStock||State!=OldState)Save();
  if(WriteFailed||ReadOnly)Label(2,TEXT("Kayıt yapılamadı. Önceki dosyalar korundu."));

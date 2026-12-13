@@ -165,27 +165,86 @@ struct ServingStation
   const FQuat Flat=FQuat::FindBetweenNormals(Axis,FVector::UpVector);
   const double Scale=9./FMath::Max(1.,double(E.GetMax()));
   Bread->SetWorldScale3D(FVector(Scale));Bread->SetWorldRotation(Flat);
-  BreadOffset=Flat.RotateVector(Bounds.Origin*Scale);
-  Update(Display,0,false,0);
+  BreadOffset=Flat.RotateVector(Bounds.Origin*Scale);BreadScale=Scale;FlatRotation=Flat;
+  for(int I=0;I<2;I++){
+   PropMesh Hand;
+   const double S=I?1.:-1.;
+   const FColor Skin(204,137,90),Light(230,163,109),Cuff(232,192,117),WineRed(118,36,42);
+   auto Section=[&](double A,double B,double Width,double Radius,FColor Tint){
+    auto Edge=[&](double X,int K){
+     const double T=(K+.5)*UE_DOUBLE_PI/4;
+     return FVector(X,Width*FMath::Cos(T),Radius*FMath::Sin(T));
+    };
+    for(int K=0;K<8;K++){
+     Hand.Face(Edge(A,K),Edge(A,K+1),Edge(B,K+1),Edge(B,K),Tint,true);
+     Hand.Face(Edge(B,K),Edge(B,K+1),{B,0,0},{B,0,0},Tint,true);
+    }
+   };
+   Section(-28,-4,5.4,5.1,WineRed);Section(-5,-3,5.6,5.3,Cuff);
+   Section(-3,5,4.1,4.4,Skin);
+   for(int J=0;J<4;J++)Hand.Block({5.2,-S*.8,2.8-J*1.85},{3.5,6.6,1.68},Light,J*2.);
+   Hand.Block({2,-3.3*S,3.6},{6.6,2.9,2.5},Light,-22*S);
+   Grips[I]=Part<UProceduralMeshComponent>(Owner);Hand.Build(Grips[I],Paint);
+   Grips[I]->SetCastShadow(false);
+  }
+  ResetTools();
  }
- // The first display ring is represented by the serving tray until sale.
- // No changes to stock or the original mesh transform are needed.
- void Update(AActor* Display,int Count,bool Active,double Progress){
+ UProceduralMeshComponent* Grips[2]{};
+ bool Tongs=false,Sack=false;
+ void ResetTools(){
+  Tongs=Sack=false;
   if(!Bread)return;
-  if(!Display->IsHidden())Display->SetActorHiddenInGame(true);
-  auto Phase=[Progress](double Start,double End){return FMath::SmoothStep(Start,End,Progress);};
-  const double Grip=Phase(0,.14)-Phase(.67,.78);
-  const double Travel=Phase(.28,.61);
-  const double Height=Phase(.11,.38);
-  const FVector Pick=Tray+FVector(0,0,3.3),Over=BagBase+FVector(0,0,3.3);
-  const FVector Center=FMath::Lerp(Pick,Over,Travel)+FVector(0,0,Height*27);
-  Bread->SetVisibility(Count>0);
-  Bread->SetWorldLocation(Center-BreadOffset-FVector(0,0,Phase(.68,1)*27));
-  const double Angle=28-5.8*Grip;
-  const FVector Pivot=FMath::Lerp(Center,Pick+FVector(0,0,27),Phase(.76,.89))-FVector(0,0,27*Phase(.89,1))-FVector(0,26*FMath::Cos(FMath::DegreesToRadians(Angle)),0);
-  for(int I=0;I<2;I++)Jaw[I]->SetWorldLocationAndRotation(Pivot,FRotator(0,I?-Angle:Angle,0));
-  Bag->SetWorldScale3D(FVector(Active&&Progress>=1?.91:1.,1,1));
+  Bread->SetVisibility(false);
+  for(int I=0;I<2;I++){
+   Grips[I]->SetVisibility(false);
+   Jaw[I]->SetWorldScale3D(FVector(1));
+   Jaw[I]->SetWorldLocationAndRotation(Tray+FVector(0,-12,3),FRotator(0,I?-19:19,0));
+  }
+  Bag->SetWorldScale3D(FVector(1));
+  Bag->SetWorldLocationAndRotation(BagBase,FRotator::ZeroRotator);
  }
+ void PoseTools(const FVector& Eye,FRotator View,const TipOrder& Order,double Now,FVector Pick){
+  if(!Bread)return;
+  constexpr double K=.48;
+  auto At=[&](FVector V){return Eye+View.RotateVector(V*K);};
+  const double Reach=Order.Active()?1.-FMath::SmoothStep(0.,.34,Now-Order.PickedAt):0.;
+  const double Progress=Order.Bagging?FMath::Clamp(1.-(Order.ReadyAt-Now)/TipOrder::WrapSeconds,0.,1.):0.;
+  const double Across=FMath::SmoothStep(0.,.48,Progress)-FMath::SmoothStep(.67,1.,Progress);
+  const double Drop=FMath::SmoothStep(.52,.87,Progress);
+  const FVector Base(61,-28,-32);
+  const FVector Hold=FMath::Lerp(FVector(63,20,-10),Base+FVector(0,0,30),Across);
+  const FVector Center=FMath::Lerp(At(Hold),Pick,Reach);
+  const double Angle=19.+3.*(Order.Active()&&Progress<.52?1.:0.);
+  const double Yaw=-110.-Across*31.;
+  const FQuat Aim=View.Quaternion()*FRotator(0,Yaw,0).Quaternion();
+  const double Scale=FMath::Lerp(K,1.,Reach);
+  const FVector Pivot=Center-Aim.RotateVector(FVector(0,26*FMath::Cos(FMath::DegreesToRadians(Angle))*Scale,0));
+  if(Sack){
+   Bag->SetWorldScale3D(FVector(K));
+   Bag->SetWorldLocationAndRotation(At(Base),View);
+  }else{
+   Bag->SetWorldScale3D(FVector(1));
+   Bag->SetWorldLocationAndRotation(BagBase,FRotator::ZeroRotator);
+  }
+  for(int I=0;I<2;I++){
+   Jaw[I]->SetWorldScale3D(FVector(Tongs?Scale:1.));
+   if(Tongs)Jaw[I]->SetWorldLocationAndRotation(Pivot,Aim*FRotator(0,I?-Angle:Angle,0).Quaternion());
+   else Jaw[I]->SetWorldLocationAndRotation(Tray+FVector(0,-12,3),FRotator(0,I?-19:19,0));
+   Grips[I]->SetVisibility(I?Tongs:Sack);
+  }
+  Grips[0]->SetWorldLocationAndRotation(At(Base+FVector(-14,-7,9)),View.Quaternion()*FRotator(20,14,0).Quaternion());
+  Grips[0]->SetWorldScale3D(FVector(K));
+  Grips[1]->SetWorldLocationAndRotation(Pivot+Aim.RotateVector(FVector(0,4,-2)*Scale),Aim*FRotator(20,90,0).Quaternion());
+  Grips[1]->SetWorldScale3D(FVector(Scale));
+  Bread->SetVisibility(Order.Active());
+  if(Order.Active()){
+   const FVector Location=Progress<.52?Center:At(Base+FVector(0,0,30-26*Drop));
+   Bread->SetWorldScale3D(FVector(BreadScale*Scale));
+   Bread->SetWorldLocationAndRotation(Location-View.RotateVector(BreadOffset*Scale),View.Quaternion()*FlatRotation);
+  }
+ }
+ double BreadScale=1;
+ FQuat FlatRotation=FQuat::Identity;
  void Carry(int Index,AActor* Hand,bool Holding){
   if(!Bread)return;
   auto* Parcel=Parcels[Index];

@@ -1,5 +1,9 @@
 void DrawCustomerRequests(AHUD* HUD,UCanvas* Canvas,float W,float H){
  using namespace HalicUI;
+ if(Game.ByTools||Game.ByCart||Game.LookingGlass){
+  HUD->DrawRect(Ink,W*.5-3,H*.5-3,6,6);
+  HUD->DrawRect(Game.ToolTarget||Game.LookingGlass?Gold:Cream,W*.5-2,H*.5-2,4,4);
+ }
  auto* PC=HUD->GetOwningPlayerController();
  if(!PC||!PC->GetPawn()||(Halic::Shop::XY(PC->GetPawn())-Halic::SalesCounter-Game.CartOffset).Size()>750)return;
  const float S=FMath::Min(W/570.f,H/780.f);
@@ -32,6 +36,6 @@ void DrawCustomerRequests(AHUD* HUD,UCanvas* Canvas,float W,float H){
   HUD->DrawRect(Border,X+14*S,Y+38*S,286*S,7*S);
   HUD->DrawRect(Tint,X+14*S,Y+38*S,286*S*Ratio,7*S);
   Text(FString::Printf(TEXT("Bahşiş  +%d TL"),Game.Bonus()),14,65,15,Tint);
-  Text(Game.FocusBuyer<0?TEXT("Servise gel"):!Game.Tip.Active()?TEXT("F   Hazırla"):Game.CanHandOver?TEXT("R   Teslim et"):Game.Tip.Ready(Game.Clock)?TEXT("Yaklaş"):TEXT("Hazırlanıyor"),300,65,14,Gold,1);
+  Text(Game.FocusBuyer<0?TEXT("Servise gel"):!Game.Tip.Active()?(!Game.Station.Tongs||!Game.Station.Sack?TEXT("Maşa + kese"):Game.Lift<.99?TEXT("Camı aç"):TEXT("F   Simit al")):!Game.Tip.Bagging?TEXT("Sol tık   Koy"):Game.CanHandOver?TEXT("R   Teslim et"):Game.Tip.Ready(Game.Clock)?TEXT("Yaklaş"):TEXT("Hazırlanıyor"),300,65,14,Gold,1);
  }
 }

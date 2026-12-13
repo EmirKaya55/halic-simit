@@ -197,11 +197,8 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  }else if(!Pushing&&PC->WasInputKeyJustPressed(EKeys::E))Interact(Counter,Close);
  Advance(Dt);
  if(Stocking)UpdateStocking(PC,Simulate||(FacingDisplay&&!PhoneOpen&&PC->IsInputKeyDown(EKeys::E)),Dt);
- QueueStep(Dt);Serve(PC,QueueQA||(!Pushing&&(P-SalesCounter-CartOffset).Size()<150.),Simulate);
- if(!Stocking){
-  const double Progress=Tip.Active()?FMath::Clamp(1.-(Tip.ReadyAt-Clock)/TipOrder::WrapSeconds,0.,1.):0.;
-  Station.Update(Rings[0],Stock,Tip.Active(),Progress);
- }
+ SlideGlass(Dt);QueueStep(Dt);
+ Serve(PC,QueueQA||(!Pushing&&(P-FVector2D(-5843,Cart)-CartOffset).Size()<235.),Simulate);
  const int Minutes=420+int(Elapsed*3);
  Label(0,FString::Printf(TEXT("%d. gün    %02d:%02d     |     %d TL    /    %d simit    /    %d satış"),Day,Minutes/60,Minutes%60,Cash,Stock,Sold));
  Label(2,Clock<Until?Notice:FString());
@@ -210,7 +207,7 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  if(State==Job::Outbound){Hint=TEXT("Kurye yolda   |   Arabaya dön");CartGoal=true;}
  else if(State==Job::Waiting){Hint=Close?TEXT("E   |   Kuryeden koliyi al"):TEXT("Kurye arabada bekliyor");CartGoal=true;}
  else if(Stocking) Hint=FString::Printf(TEXT("%s   |   %d/24"),FacingDisplay?TEXT("E basılı tut · Vitrine diz"):TEXT("Vitrine yaklaş ve bak"),Stock);
- else if(Stock) Hint=TipHint();
+ else if(Stock||LookingGlass||ByTools) Hint=TipHint();
  else if(State==Job::Returning) Hint=TEXT("Kurye pastaneye dönüyor");
  else if(Counter) Hint=TEXT("E   |   24 simit sipariş et   240 TL");
  else if(FMath::Abs(P.Y-Bakery)<490&&P.X>-3860&&P.X<-3200)Hint=TEXT("Tezgâhtaki çalışana yaklaş");
@@ -302,7 +299,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    Game=Halic::Shop();Game.Start(W,PC);
    if(!Preview)Coast::Morning(W);
    MenuTest=FParse::Param(FCommandLine::Get(),TEXT("HalicMenuTest"));
-   if(Game.Ready)Game.Resume(PC,Preview||bVerify||MenuTest||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")));
+   if(Game.Ready)Game.Resume(PC,FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||MenuTest||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")));
    PrevView=PC->GetControlRotation();Preferences(true);
   }
   if(Preview)Coast::Preview(W,PC);
@@ -311,6 +308,34 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   const int Balance=Game.Cash;
   if(Game.Ready){Game.Run(PC,FMath::Min(.25f,Delta));if(Game.Test)TestDay(PC);}
 
+  if(Game.Ready&&FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))){
+   using Key=Halic::Shop::Action;
+   static int Stage=0;
+   static double T=0;
+   auto Shot=[](const TCHAR* N){FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/N),false,false);};
+   auto Act=[&](Key K){Game.Handle(PC,K,true);};
+   auto Aim=[&](FVector V){
+    FVector Eye;FRotator View;PC->GetPlayerViewPoint(Eye,View);
+    PC->SetControlRotation((V-Eye).Rotation());
+   };
+   if(Stage==0){
+    Game.Stock=24;for(auto* A:Game.Rings)A->SetActorHiddenInGame(false);
+    PC->GetPawn()->TeleportTo(FVector(-5945,Halic::Cart-106,275),FRotator::ZeroRotator,false,true);
+    Stage++;
+   }else if(Stage==1&&Game.Clock>.6){Aim(Game.Station.Tray);Stage++;}
+   else if(Stage==2&&Game.Clock>.9){Act(Key::Use);Aim(Game.Station.BagBase+FVector(0,0,12));Stage++;}
+   else if(Stage==3&&Game.Clock>1.2){Act(Key::Use);Aim(FVector(-5841,Halic::Cart-33,329));Stage++;}
+   else if(Stage==4&&Game.Waiting>=0){Act(Key::Pick);if(!Game.Tip.Active()){Shot(TEXT("ServisCam.png"));Act(Key::Use);Stage++;T=Game.Clock;}}
+   else if(Stage==5&&Game.Clock>T+.8){Act(Key::Pick);Stage++;}
+   else if(Stage==6&&Game.Clock>T+1.6){Shot(TEXT("ServisMasa.png"));Stage++;}
+   else if(Stage==7&&Game.Clock>T+2.){Act(Key::Pack);Stage++;}
+   else if(Stage==8&&Game.Clock>T+3.){Shot(TEXT("ServisKese.png"));Stage++;}
+   else if(Stage==9&&Game.Clock>T+3.3){Act(Key::Give);Act(Key::Use);Stage++;}
+   if((Stage==10&&Game.Clock>T+4.)||Game.Clock>12){
+    FFileHelper::SaveStringToFile(FString::Printf(TEXT("Stage=%d Pane=%d Lift=%.1f Tongs=%d Bag=%d Stock=%d Sold=%d Cash=%d"),Stage,Game.Pane?Game.Pane->GetNumSections():0,Game.Lift,Game.Station.Tongs,Game.Station.Sack,Game.Stock,Game.Sold,Game.Cash),*(FPaths::ProjectSavedDir()/TEXT("HandsQA.txt")));
+    FPlatformMisc::RequestExit(false);
+   }
+  }
   if(Game.Ready&&FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest"))){
    static int Step=0,First=-1;
    static FVector Start;

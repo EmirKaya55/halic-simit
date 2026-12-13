@@ -33,6 +33,17 @@ struct CartSection {
   Part->SetMaterial(Section,Paint);
  }
 };
+UProceduralMeshComponent *Pane=nullptr,*Pull=nullptr;
+FVector PaneHome;
+bool OpenGlass=false;
+double Lift=0;
+void SlideGlass(double Dt){
+ if(!Pane||!Pull)return;
+ Lift=FMath::Clamp(Lift+(OpenGlass?1.:-1.)*Dt/.52,0.,1.);
+ const FVector Shift(CartOffset,66.*FMath::SmoothStep(0.,1.,Lift));
+ Pane->SetWorldLocation(PaneHome+Shift);
+ Pull->SetWorldLocation(FVector(-5844,Cart,308)+Shift);
+}
 void InitCart(UWorld* W){
  UStaticMeshComponent* Sources[3]{};
  for(TActorIterator<AStaticMeshActor> It(W);It;++It){
@@ -72,10 +83,26 @@ void InitCart(UWorld* W){
    Mesh->SetWorldTransform(Transform);
    Mesh->SetCastShadow(Source->CastShadow);
   }
+  if(Source==Sources[1]){
+   Pane=ServingStation::Part<UProceduralMeshComponent>(Body);
+   Pane->SetWorldTransform(Transform);PaneHome=Transform.GetLocation();
+   Pane->SetCastShadow(false);
+   Pull=ServingStation::Part<UProceduralMeshComponent>(Body);
+   PropMesh Rail;
+   const FColor Brass(210,148,64),Red(135,37,38);
+   Rail.Block({0,0,0},{2,192,3},Brass);
+   for(int S:{-1,1}){
+    Rail.Block({-2,14.*S,2},{6,2,4},Brass);
+    Rail.Block({0,94.*S,32},{1.5,1.5,65},Brass);
+   }
+   Rail.Block({-5,0,2},{3,31,3},Red);
+   Rail.Build(Pull,Rings[0]->FindComponentByClass<UStaticMeshComponent>()->GetMaterial(0));
+   SlideGlass(0);
+  }
   int Moved=0;
   for(int S=0;S<LOD.Sections.Num();++S){
    const auto& Section=LOD.Sections[S];
-   CartSection Still,Moving;
+   CartSection Still,Moving,Glass;
    for(uint32 T=0;T<Section.NumTriangles;T++){
     const uint32 First=Section.FirstIndex+3*T;
     FVector V[3];
@@ -88,11 +115,15 @@ void InitCart(UWorld* W){
      ++Moved;
      for(const auto& P:V)CartBounds+=P;
     }
-    for(int J=0;J<3;J++)(Inside?Moving:Still).Add(LOD,Buffer[First+J]);
+    bool Front=Inside&&Source==Sources[1];
+    if(Front)for(const auto& P:V)Front&=FMath::Abs(P.X+5841.)<4.;
+    auto& Target=Front?Glass:Inside?Moving:Still;
+    for(int J=0;J<3;J++)Target.Add(LOD,Buffer[First+J]);
    }
    auto* Paint=Source->GetMaterial(Section.MaterialIndex);
    Still.Build(Fixed,S,Paint,true);
    Moving.Build(Mobile,S,Paint,false);
+   if(!Glass.Indices.IsEmpty())Glass.Build(Pane,S,Paint,false);
   }
   if(!Moved){
    Body->Destroy();Surroundings->Destroy();CartBounds=FBox(ForceInit);
