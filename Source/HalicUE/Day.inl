@@ -53,6 +53,13 @@ bool Read(int I,Record& R)const{
   }
   if(R.Unloading>1)return false;
  }
+ // Reserved bits 5..25 store payment stage, tender, locked tip and selected sum.
+ if(R.Version==7&&((R.Reserved>>5)&3u)){
+  const int N=1+int((R.Reserved>>3)&3u),Bill=(R.Reserved>>7)&255,Sum=(R.Reserved>>18)&255;
+  if(R.Client<0||R.Count<N||R.Unloading||R.Seconds>=Duration||((R.Reserved>>15)&7)>5)return false;
+  if((Bill!=20&&Bill!=50&&Bill!=100&&Bill!=200)||Bill<=15*N||Sum>Bill||Sum%5)return false;
+  if(((R.Reserved>>5)&3u)==3&&Sum+15*N!=Bill)return false;
+ }
  if(R.Magic!=0x484C4331||R.Serial==0)return false;
  if(R.Version==2&&(((R.AtCart>>12)&3u)>2||(R.AtCart>>14)>3))return false;
  if(R.Version>=4&&((R.AtCart>>12)&3u)>2)return false;
@@ -77,6 +84,7 @@ void Save(){
  Record R{};
  R.Magic=0x484C4331;R.Version=7;R.Serial=Generation+1;
  R.Reserved=(OpenGlass?1u:0u)|(uint32((PaidBatch-BaseBatch)/StepBatch)<<1);if(Waiting>=0)R.Reserved|=uint32(Requested()-1)<<3;
+ R.Reserved|=PaymentBits();
  R.Unloading=Stocking;R.OffsetX=CartOffset.X;R.OffsetY=CartOffset.Y;
  R.Date=Day;R.Seconds=Elapsed;R.Money=Cash;R.Count=Stock;R.Sales=Sold;
  const auto P=PC->GetPawn()->GetActorLocation();
@@ -186,6 +194,7 @@ void Resume(APlayerController* PC,bool Skip){
  }
  ShowInventory();
  Station.ResetTools();
+ if(R.Version==7)RestorePayment(R.Reserved);
  if(State!=Job::Idle){
   Pose();
   for(int i=0;i<12;i++)Runner[i]->SetActorHiddenInGame(i==11&&State==Job::Returning);
@@ -207,8 +216,9 @@ void Run(APlayerController* PC,double Dt){
  }
  int OldCash=Cash,OldStock=Stock;
  Job OldState=State;
- Dt=FMath::Min(Dt,Duration-Elapsed);
- Elapsed+=Dt;
+ // Keep the last sale playable at closing time, even if the player needs a minute.
+ if(Paying())Elapsed=FMath::Min(Duration-.01,Elapsed+Dt);
+ else {Dt=FMath::Min(Dt,Duration-Elapsed);Elapsed+=Dt;}
  Tick(PC,Dt);
  UpdateSun();
  if(Elapsed>=Duration){

@@ -68,7 +68,7 @@ void Depart(int I,bool Served){
 }
 void QueueStep(double Dt){
  if(Steps.IsEmpty())return;
- if(Waiting>=0&&(Left()<=0||!Stock||Pushing||Stocking)){
+ if(Waiting>=0&&!Paying()&&(Left()<=0||!Stock||Pushing||Stocking)){
   if(Tip.Active())Say(TEXT("Süre doldu · Simit stokta kaldı"));
   Depart(Waiting,false);
  }

@@ -7,9 +7,13 @@ bool Filled()const{
  return Waiting>=0&&Tip.Buyer==Waiting&&Tip.Ready(Clock)&&Tip.Packed(Clock)==Requested();
 }
 void Sell(int I){
- if(I!=Waiting||!Filled()||Stock<Requested())return;
+ if(I<0||I!=Waiting||Stock<Requested())return;
+ if(Paying()){
+  if(Pay!=Payment::Returning||Selected+Due()!=Tender)return;
+ }else if(!Filled())return;
  const int Count=Requested();
- const int Amount=Bonus();
+ const int Amount=Paying()?LockedTip:Bonus();
+ Pay=Payment::None;Tender=Selected=LockedTip=0;
  Station.Packed[I]=true;Near[I]=true;
  for(int N=0;N<Count;N++)Rings[--Stock]->SetActorHiddenInGame(true);
  Sold+=Count;Cash+=15*Count+Amount;
@@ -64,9 +68,13 @@ void Handle(APlayerController* PC,Action Key,bool AtCart){
  if(Tip.Active()&&!Tip.Bagging&&Key==Action::Pack){
   Tip.Bagging=true;Tip.ReadyAt=FMath::Max(Clock,Tip.PickedAt+.34)+TipOrder::WrapSeconds;
  }
- if(Key==Action::Give&&CanHandOver)Sell(Waiting);
+ if(Key==Action::Give&&CanHandOver){
+  if((NoSave&&!TillTest)||Test!=0)Sell(Waiting);
+  else OfferCash();
+ }
 }
 void Serve(APlayerController* PC,bool AtCart,bool Simulate){
+ if(!Paying()){
  const bool Available=(AtCart||Simulate)&&!Stocking&&!PhoneOpen&&Stock>0&&Waiting>=0&&Elapsed<Duration;
  if(!Available&&Tip.Active()){Tip={};ShowInventory();Say(TEXT("Teslim edilmedi · Simit stokta kaldı"));}
  CanHandOver=Available&&Filled()&&(Simulate||(XY(PC->GetPawn())-XY(Buyers[Waiting])).Size()<=100.+ServiceRadius());
@@ -90,6 +98,7 @@ void Serve(APlayerController* PC,bool AtCart,bool Simulate){
   PC->GetPlayerViewPoint(Eye,View);
   Station.PoseTools(Eye,View,Tip,Clock,Tip.Active()?Rings[PickIndex]->GetComponentsBoundingBox(true).GetCenter():Eye);
  }else Station.ResetTools();
+ }
  for(int I=0;I<12;I++){
   if(Holding[I]>Clock)Hands[I]->SetActorLocationAndRotation(Arm[I]->GetActorTransform().TransformPosition(FVector(0,0,-100)),Buyers[I]->GetActorRotation());
   else if(Holding[I]>0){Hands[I]->SetActorHiddenInGame(true);Holding[I]=0;}

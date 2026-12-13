@@ -44,11 +44,14 @@ Boş vitrin için pastanede **E** ile veya telefondan sipariş verebilirsin. Her
 1. Ön cama bak ve **E** ile yukarı kaydır. Aynı tuşla kapatabilirsin. Camın konumu kaydedilir.
 2. Yan masadaki maşaya ve keseye sırayla bakıp **E** tuşuna bas. Masanın yakınında **1** ile sağ eline maşa, **2** ile sol eline kese alabilirsin. Aynı tuşlarla geri bırakabilirsin.
 3. Müşterinin başının üstünde istediği adet (1, 2 veya 3), fiyat ve kese sayacı görünür. Açık vitrine bakıp **F** ile bir simit al ve **sol tık** ile keseye koy. İstenen adede ulaşana kadar aynı keseyle tekrarla. Müşteri stoktan fazlasını istemez.
-4. Sayaç dolunca müşteriye yaklaş ve **R** ile teslim et. Eksik kese teslim edilemez. Her simit 15 TL getirir, süreye bağlı bahşiş sipariş başına bir kez eklenir. Maşa elinde kalır. Sonraki müşteri için masadan yeni bir kese al.
+4. Sayaç dolunca müşteriye yaklaş ve **R** ile teslim et. Eksik kese teslim edilemez. Her simit 15 TL getirir, süreye bağlı bahşiş sipariş başına bir kez eklenir. Bahşiş kese tesliminde sabitlenir. Müşteri para üstünü beklerken sabır süresi işlemez.
+5. Müşterinin uzattığı banknotu **E** ile al. Kese masasının karşısındaki sağ üst kasaya yaklaş, kasaya bak ve **E** ile çekmeceyi aç.
+6. Alınan nakitten satış tutarını çıkar. Ekrandaki banknotlara tıkla veya **1–5** ile sırasıyla 5, 10, 20, 50 ve 100 TL ekle. **Backspace** seçimi sıfırlar. **Enter** tutarı kontrol eder. Yanlışsa tekrar sayabilirsin.
+7. Müşteriye yaklaş ve **R** ile para üstünü ver. Satış ve bahşiş kasaya bir kez eklenir. Ödeme sırasında oyunu kapatırsan müşteri, banknot ve seçtiğin tutar korunur. Sonraki müşteri için maşa ve yeni bir kese al.
 
 Sıranın başına gelen müşteri **20 saniye** bekler. Gösterge yeşilden sarıya, sonra kırmızıya döner. Teslim anındaki bahşiş ilk 4 saniyede **5 TL** olur ve her 4 saniyede 1 TL azalır. Süre dolarsa müşteri ayrılır, simit stokta kalır ve sıradaki müşterinin kendi süresi başlar.
 
-Arabadan uzaklaşırsan veya müşteri giderse hazırlık iptal olur. Yalnızca teslim ettiğin simit stoktan düşer. Kayıt yüklenince müşteri aynı adedi ister ve kalan süresi korunur. Yarım kalan hazırlık kayıt yüklenince veya gün değişince iptal olur. Kazandığın bahşiş kasada kalır ve o günün kârına eklenir.
+Keseyi teslim etmeden arabadan uzaklaşırsan veya müşteri giderse hazırlık iptal olur. Yalnızca teslim ettiğin simit stoktan düşer. Kayıt yüklenince müşteri aynı adedi ister ve kalan süresi korunur. Yarım kalan hazırlık kayıt yüklenince veya gün değişince iptal olur. Kazandığın bahşiş kasada kalır ve o günün kârına eklenir.
 
 ## Gün döngüsü ve kayıt
 

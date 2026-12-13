@@ -92,6 +92,7 @@ struct Shop
 #include "Day.inl"
 #include "Stocking.inl"
 #include "CartMove.inl"
+#include "Cash.inl"
 #include "Service.inl"
  static FVector2D XY(AActor* A){return FVector2D(A->GetActorLocation());}
  void Start(UWorld* W,APlayerController* PC){
@@ -142,6 +143,7 @@ struct Shop
   }
   BuildPhone(Camera);
   InitCart(W);
+  BuildRegister();
   Ready=true;
  }
  void Label(int i,const FString& S){
@@ -211,7 +213,7 @@ struct Shop
 }
 void Halic::Shop::Tick(APlayerController* PC,double Dt){
  Clock+=Dt;
- MoveCart(PC,Dt);
+ if(!Paying())MoveCart(PC,Dt);
  FVector2D P=XY(PC->GetPawn());
  bool Counter=P.X>=-3685&&P.X<=-3505&&FMath::Min(FMath::Abs(P.Y-Bakery+160),FMath::Abs(P.Y-Bakery-250))<135;
  bool Close=(P-Pos).Size()<125;
@@ -219,7 +221,8 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  const bool VerifyService=NoSave&&FParse::Param(FCommandLine::Get(),TEXT("HalicKontrol"));
  const bool Simulate=VerifyService||Test==2;
  const bool QueueQA=NoSave&&FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest"));
- if(PC->WasInputKeyJustPressed(EKeys::P)&&!Pushing&&!Tip.Active())SetPhone(!PhoneOpen);
+ if(Paying())PaymentInput(PC,PC->WasInputKeyJustPressed(EKeys::E),PC->WasInputKeyJustPressed(EKeys::R));
+ else if(PC->WasInputKeyJustPressed(EKeys::P)&&!Pushing&&!Tip.Active())SetPhone(!PhoneOpen);
  else if(PhoneOpen){
   PositionPhone(PC);
   float X,Y;
@@ -227,10 +230,11 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  }else if(!Pushing&&PC->WasInputKeyJustPressed(EKeys::E))Interact(Counter,Close);
  Advance(Dt);
  if(Stocking)UpdateStocking(PC,Simulate||(FacingDisplay&&!PhoneOpen&&PC->IsInputKeyDown(EKeys::E)),Dt);
- SlideGlass(Dt);QueueStep(Dt);
+ PositionTill(Dt);SlideGlass(Dt);QueueStep(Dt);
  Serve(PC,QueueQA||(!Pushing&&(P-FVector2D(-5843,Cart)-CartOffset).Size()<235.+Wing()),Simulate);
+ ShowMoney(PC,Dt);
  const int Minutes=420+int(Elapsed*3);
- Label(0,FString::Printf(TEXT("%d. gün    %02d:%02d     |     %d TL    /    %d/%d simit    /    %d simit satıldı"),Day,Minutes/60,Minutes%60,Cash,Stock,Capacity(),Sold));
+ Label(0,FString::Printf(TEXT("%d. gün    %02d:%02d     |     %d TL    /    %d/%d simit    /    %d simit satıldı"),Day,Minutes/60,Minutes%60,Cash,Stock-(Paying()?Requested():0),Capacity(),Sold));
  Label(2,Clock<Until?Notice:FString());
  bool ShopGoal=false,CartGoal=false;
  FString Hint;
@@ -242,9 +246,10 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  else if(Counter) Hint=FString(TEXT("E   |   Sipariş ver   ·   "))+Offer();
  else if(FMath::Abs(P.Y-Bakery)<490&&P.X>-3860&&P.X<-3200)Hint=TEXT("Tezgâhtaki çalışana yaklaş");
  else {Hint=TEXT("Stok boş   |   Pastaneye git");ShopGoal=true;}
- if(Pushing)Hint=TEXT("WASD  İt   |   G  Bırak");
+ if(Paying())Hint=PaymentHint();
+ else if(Pushing)Hint=TEXT("WASD  İt   |   G  Bırak");
  else if(CanGripCart(PC))Hint+=TEXT("   |   G  Tut");
- Label(1,Hint+TEXT("     |     P  Telefon     |     Esc  Menü"));
+ Label(1,Hint+(Paying()?TEXT("     |     Esc  Menü"):TEXT("     |     P  Telefon     |     Esc  Menü")));
  FVector2D Target=ShopGoal?Route[0]:Drop+CartOffset,Diff=P-Target;
  double M=Diff.Size()/100;
  if((ShopGoal||CartGoal)&&M>3){
@@ -287,6 +292,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
  FDelegateHandle Handle,Overlay,TearDown;
 #include "DayUI.inl"
 #include "CustomerUI.inl"
+#include "CashUI.inl"
 #include "Pause.inl"
  void Finish(UWorld* W){if(Game.World.Get()==W)Game.Save();}
  void Draw(AHUD* HUD,UCanvas* Canvas){
@@ -300,7 +306,8 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   if(Page!=Panel::Hidden){DrawMenu(HUD,Canvas,W,H);return;} if(Game.Closed){Summary(HUD,Canvas,W,H);return;}
   if(auto* Font=GEngine->GetLargeFont()){
    if(Game.PhoneOpen){Game.DrawPhone(HUD,Font,W,H);return;}
-   DrawCustomerRequests(HUD,Canvas,W,H);
+   if(Game.TillOpen){DrawTill(HUD,Canvas,W,H);return;}
+   if(Game.Paying())DrawPayment(HUD,Canvas,W,H);else DrawCustomerRequests(HUD,Canvas,W,H);
   }
   const float S=FMath::Min(W/620.f,H/640.f);
   const float PadX=16.f*S,PadY=8.f*S;
@@ -329,7 +336,8 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    Game=Halic::Shop();Game.Start(W,PC);
    if(!Preview)Coast::Morning(W);
    MenuTest=FParse::Param(FCommandLine::Get(),TEXT("HalicMenuTest"));
-   if(Game.Ready)Game.Resume(PC,FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||MenuTest||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")));
+   Game.TillTest=FParse::Param(FCommandLine::Get(),TEXT("HalicCashTest"));
+   if(Game.Ready)Game.Resume(PC,Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||MenuTest||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")));
    PrevView=PC->GetControlRotation();Preferences(true);
   }
   if(Preview)Coast::Preview(W,PC);
@@ -338,6 +346,56 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   const int Balance=Game.Cash;
   if(Game.Ready){Game.Run(PC,FMath::Min(.25f,Delta));if(Game.Test)TestDay(PC);}
 
+  if(Game.Ready&&Game.TillTest){
+   using Key=Halic::Shop::Action;
+   static int Stage=0;
+   static FString Report;
+   auto Shot=[](const TCHAR* N){FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/N),false,false);};
+   auto Aim=[&](FVector P){FVector Eye;FRotator Rot;PC->GetPlayerViewPoint(Eye,Rot);PC->SetControlRotation((P-Eye).Rotation());};
+   auto Check=[&](){
+    Game.NoSave=false;Game.Save();Game.NoSave=true;
+    Halic::Shop::Record R{};
+    const uint32 Before=Game.PaymentBits();
+    if(!Game.Read(Game.Generation%2,R))return false;
+    Game.RestorePayment(R.Reserved);
+    return Game.PaymentBits()==Before;
+   };
+   if(!Stage){
+    Game.Stock=24;Game.ShowInventory();Game.OpenGlass=true;
+    Game.Prefix=FPaths::ProjectSavedDir()/TEXT("TillQA");Game.Generation=uint64(FDateTime::UtcNow().GetTicks());
+    PC->GetPawn()->TeleportTo(FVector(-6000,Halic::Cart+36,275),FRotator::ZeroRotator,false,true);
+    PC->SetControlRotation(FRotator(-5,-8,0));Stage++;
+   }else if(Stage==1&&Game.Waiting>=0){
+    Game.Requests[Game.Waiting].Quantity=2;
+    Game.Station.Tongs=Game.Station.Sack=true;
+    Game.Handle(PC,Key::Pick,true);Game.Handle(PC,Key::Pack,true);Stage++;
+   }else if(Stage==2&&Game.Tip.Ready(Game.Clock)){
+    Game.Handle(PC,Key::Pick,true);Game.Handle(PC,Key::Pack,true);Stage++;
+   }else if(Stage==3&&Game.CanHandOver){
+    Game.Handle(PC,Key::Give,true);Game.Tender=100;
+    Game.Requests[Game.Waiting].TipUntil=Game.Clock;
+    Report+=FString::Printf(TEXT("Offer=%d Save=%d "),int(Game.Pay),Check());
+    Aim(Game.Buyers[Game.Waiting]->GetActorLocation()+FVector(0,0,117));Stage++;
+   }else if(Stage>=4&&Game.Clock>Stage*1.3){
+    switch(Stage++){
+     case 4:Shot(TEXT("Nakit.png"));break;
+     case 5:Game.PaymentInput(PC,true,false);Aim(Game.TillPoint());break;
+     case 6:Shot(TEXT("SagKasa.png"));break;
+     case 7:Game.PaymentInput(PC,true,false);Game.TillButton(PC,3);Game.TillButton(PC,6);
+      Report+=FString::Printf(TEXT("Wrong=%d Cash=%d Sold=%d Save=%d "),int(Game.TillOpen&&!Game.TillError.IsEmpty()),Game.Cash,Game.Sold,Check());break;
+     case 8:Game.TillButton(PC,5);Game.TillButton(PC,3);Game.TillButton(PC,2);break;
+     case 9:Shot(TEXT("ParaUstu.png"));break;
+     case 10:Game.TillButton(PC,6);Report+=FString::Printf(TEXT("Ready=%d Save=%d "),int(Game.Pay),Check());break;
+     case 11:Game.PaymentInput(PC,false,true);break;
+     case 12:Game.PaymentInput(PC,false,true);break;
+    }
+   }
+   if(Stage==13||Game.Clock>24){
+    Report+=FString::Printf(TEXT("Stage=%d Pay=%d Stock=%d Sold=%d Cash=%d Tips=%d Profit=%d"),Stage,int(Game.Pay),Game.Stock,Game.Sold,Game.Cash,Game.TipTotal,Game.DailyProfit());
+    FFileHelper::SaveStringToFile(Report,*(FPaths::ProjectSavedDir()/TEXT("CashQA.txt")));
+    FPlatformMisc::RequestExit(false);
+   }
+  }
   if(Game.Ready&&FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))){
    using Key=Halic::Shop::Action;
    static int Stage=0,Order=0;
