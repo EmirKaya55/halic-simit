@@ -15,7 +15,7 @@ void DrawCustomerRequests(AHUD* HUD,UCanvas* Canvas,float W,float H){
   bool Visible=PC->ProjectWorldLocationToScreen(Game.Buyers[I]->GetActorLocation()+FVector(0,0,176),Point,true);
   if(!Active&&(!Visible||Point.X<0||Point.X>W||Point.Y<0||Point.Y>H))continue;
   if(!Visible||Point.Y<0||Point.Y>H||Point.X<0||Point.X>W)Point=FVector2D(W*.5,H*.29);
-  float Width=Active?314:194,Height=Active?88:38;
+  float Width=Active?314:194,Height=Active?116:38;
   float X=FMath::Clamp(float(Point.X)-Width*S/2,14*S,W-(Width+14)*S);
   float Y=FMath::Clamp(float(Point.Y)-(Height+12)*S,92*S,H-(Height+138)*S);
   auto Text=[&](FString Str,float Left,float Top,float Size,FLinearColor Color,float Align=0){
@@ -31,11 +31,24 @@ void DrawCustomerRequests(AHUD* HUD,UCanvas* Canvas,float W,float H){
   float Ratio=float(Game.Left()/Game.Patience);
   FLinearColor Green(.11f,.94f,.38f),Amber(1,.62f,.055f),Red(1,.075f,.05f);
   FLinearColor Tint=Ratio>.5f?FMath::Lerp(Amber,Green,Ratio*2-1):FMath::Lerp(Red,Amber,Ratio*2);
-  Text(Ratio>.6f?TEXT("Bir simit lütfen"):Ratio>.25f?TEXT("Bekliyorum…"):TEXT("Acele lütfen!"),14,20,16,Cream);
+  Text(FString::Printf(TEXT("%d simit %s"),R.Quantity,Ratio>.25f?TEXT("lütfen"):TEXT("· Acele lütfen!")),14,20,17,Cream);
   Text(FString::Printf(TEXT("%.1f sn"),FMath::CeilToDouble(Game.Left()*10)/10),300,20,17,Tint,1);
   HUD->DrawRect(Border,X+14*S,Y+38*S,286*S,7*S);
   HUD->DrawRect(Tint,X+14*S,Y+38*S,286*S*Ratio,7*S);
-  Text(FString::Printf(TEXT("Bahşiş  +%d TL"),Game.Bonus()),14,65,15,Tint);
-  Text(Game.FocusBuyer<0?TEXT("Servise gel"):!Game.Tip.Active()?(!Game.Station.Tongs||!Game.Station.Sack?TEXT("Maşa + kese"):Game.Lift<.99?TEXT("Camı aç"):TEXT("F   Simit al")):!Game.Tip.Bagging?TEXT("Sol tık   Koy"):Game.CanHandOver?TEXT("R   Teslim et"):Game.Tip.Ready(Game.Clock)?TEXT("Yaklaş"):TEXT("Hazırlanıyor"),300,65,14,Gold,1);
+  const int Packed=Game.Tip.Packed(Game.Clock);
+  Text(FString::Printf(TEXT("Kese   %d/%d"),Packed,R.Quantity),14,64,16,Packed==R.Quantity?Mint:Cream);
+  for(int N=0;N<R.Quantity;++N)
+   HUD->DrawRect(N<Packed?Mint:Border,X+(116+N*17)*S,Y+59*S,12*S,10*S);
+  Text(FString::Printf(TEXT("%d TL"),15*R.Quantity),300,64,16,Cream,1);
+  Text(FString::Printf(TEXT("Bahşiş  +%d TL"),Game.Bonus()),14,94,15,Tint);
+  const TCHAR* Prompt=TEXT("Servise gel");
+  if(Game.FocusBuyer>=0){
+   if(!Game.Station.Tongs||!Game.Station.Sack)Prompt=TEXT("Maşa + kese");
+   else if(Game.NeedNext())Prompt=Game.Lift<.99?TEXT("Camı aç"):TEXT("F   Simit al");
+   else if(!Game.Tip.Bagging)Prompt=TEXT("Sol tık   Koy");
+   else if(Game.Filled())Prompt=Game.CanHandOver?TEXT("R   Teslim et"):TEXT("Yaklaş");
+   else Prompt=TEXT("Hazırlanıyor");
+  }
+  Text(Prompt,300,94,14,Gold,1);
  }
 }

@@ -10,6 +10,8 @@ constexpr int TipValue=5;
 struct TipOrder
 {
  static constexpr double WrapSeconds=.65;
+ // Previous rings remain in the same bag as the current ring is picked.
+ int Previous=0;
  bool Bagging=false;
  double PickedAt=0;
  int Buyer=-1;
@@ -17,10 +19,11 @@ struct TipOrder
 
  bool Active()const{return Buyer>=0;}
  bool Ready(double Now)const{return Bagging&&Now>=ReadyAt;}
- int AvailableFor(int Index,int Count)const{
-  return Count-(Active()&&Buyer!=Index?1:0);
- }
+ int Packed(double Now)const{return Previous+int(Ready(Now));}
+ int Reserved()const{return Active()?Previous+1:0;}
  void Start(int Index,double Now,double Until){
+  Previous=Packed(Now);
+  Bagging=false;
   Buyer=Index;PickedAt=Now;Deadline=Until;
  }
 };

@@ -53,7 +53,13 @@ void PlaceWalker(int I,bool Idle){
   Walker.Part[J]->SetActorTransform(Move,false,nullptr,ETeleportType::TeleportPhysics);
  }
 }
+int Requested()const{return Waiting>=0?Requests[Waiting].Quantity:0;}
+int ChooseQuantity()const{
+ const int Roll=FMath::RandRange(1,100);
+ return FMath::Min(Stock,Roll<=45?1:Roll<=80?2:3);
+}
 void Depart(int I,bool Served){
+ if(!Served&&Tip.Active())ShowInventory();
  auto& R=Requests[I];
  R.Bought=Served;R.VisibleUntil=Clock+1.15;
  R.TipUntil=0;
@@ -79,7 +85,9 @@ void QueueStep(double Dt){
    if(I==Waiting)End=0;
    else if(Open&&End>=0&&Waiting<0){
     End=0;Waiting=I;Near[I]=false;
-    auto& R=Requests[I];R={};R.TipUntil=Clock+Patience;R.VisibleUntil=R.TipUntil;
+    auto& R=Requests[I];R={};
+    R.Quantity=NoSave?1:ChooseQuantity();
+    R.TipUntil=Clock+Patience;R.VisibleUntil=R.TipUntil;
    }
   }
   Next[I]=End>=27.?End-54.:End;

@@ -56,7 +56,9 @@ bool Read(int I,Record& R)const{
  if(R.Magic!=0x484C4331||R.Serial==0)return false;
  if(R.Version==2&&(((R.AtCart>>12)&3u)>2||(R.AtCart>>14)>3))return false;
  if(R.Version>=4&&((R.AtCart>>12)&3u)>2)return false;
- // Bit 0 holds the glass state. Older saves have zero crate steps (24).
+ // Bit 0: glass. Bits 1-2: crate tier. Bits 3-4: extra rings requested.
+ // Old saves default to one ring per customer.
+ if(R.Version==7&&R.Client>=0&&((R.Reserved>>3)&3u)>2)return false;
  const int Level=R.Version==2||R.Version>=4?int((R.AtCart>>12)&3u):0;
  const int CrateStep=R.Version>=7?int((R.Reserved>>1)&3u):0;
  if(CrateStep>Level)return false;
@@ -74,7 +76,8 @@ void Save(){
  LastWrite=Clock;
  Record R{};
  R.Magic=0x484C4331;R.Version=7;R.Serial=Generation+1;
- R.Reserved=(OpenGlass?1u:0u)|(uint32((PaidBatch-BaseBatch)/StepBatch)<<1);R.Unloading=Stocking;R.OffsetX=CartOffset.X;R.OffsetY=CartOffset.Y;
+ R.Reserved=(OpenGlass?1u:0u)|(uint32((PaidBatch-BaseBatch)/StepBatch)<<1);if(Waiting>=0)R.Reserved|=uint32(Requested()-1)<<3;
+ R.Unloading=Stocking;R.OffsetX=CartOffset.X;R.OffsetY=CartOffset.Y;
  R.Date=Day;R.Seconds=Elapsed;R.Money=Cash;R.Count=Stock;R.Sales=Sold;
  const auto P=PC->GetPawn()->GetActorLocation();
  const auto View=PC->GetControlRotation();
@@ -162,7 +165,10 @@ void Resume(APlayerController* PC,bool Skip){
   OpenGlass=(R.Reserved&1)!=0;Lift=OpenGlass?1.:0.;SlideGlass(0);
   for(int I=0;I<12;I++)Walkers[I].Phase=R.WalkPhase[I];
   Waiting=R.Client;
-  if(Waiting>=0)Requests[Waiting].VisibleUntil=Requests[Waiting].TipUntil=Clock+R.Remaining;
+  if(Waiting>=0){
+   Requests[Waiting].VisibleUntil=Requests[Waiting].TipUntil=Clock+R.Remaining;
+   Requests[Waiting].Quantity=FMath::Clamp(1+int((R.Reserved>>3)&3u),1,FMath::Max(1,R.Count));
+  }
  }
  const bool HasCartUpgrades=R.Version==2||R.Version>=4;
  PaidBatch=R.Version>=7?CapacityAt(int((R.Reserved>>1)&3u)):BaseBatch;
@@ -210,7 +216,7 @@ void Run(APlayerController* PC,double Dt){
   Tip={};FocusBuyer=-1;
   if(Stocking)UpdateStocking(PC,false,0);
   Station.ResetTools();
-  if(Stock>0)Rings[Stock-1]->SetActorHiddenInGame(false);
+  ShowInventory();
   Elapsed=Duration;SetPhone(false);Closed=true;Freeze(PC,true);Save();
  }else if(Clock-LastWrite>=1||Cash!=OldCash||Stock!=OldStock||State!=OldState)Save();
  if(WriteFailed||ReadOnly)Label(2,TEXT("Kayıt yapılamadı. Önceki dosyalar korundu."));

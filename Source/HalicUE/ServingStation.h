@@ -37,6 +37,7 @@ struct ServingStation
 {
  UProceduralMeshComponent *Bag=nullptr,*Jaw[2]{},*Parcels[12]{};
  UStaticMeshComponent* Bread=nullptr;
+ UStaticMeshComponent* InBag[2]{};
  FVector Tray,BagBase,BreadOffset;
  bool Packed[12]{};
  template<class T> static T* Part(AActor* Owner){
@@ -157,6 +158,11 @@ struct ServingStation
    }
    Jaw[I]=Part<UProceduralMeshComponent>(Owner);Tong.Build(Jaw[I],Paint);
   }
+  for(auto& Ring:InBag){
+   Ring=Part<UStaticMeshComponent>(Owner);
+   Ring->SetStaticMesh(Source->GetStaticMesh());Ring->SetMaterial(0,Paint);
+   Ring->SetCastShadow(false);
+  }
   Bread=Part<UStaticMeshComponent>(Owner);
   Bread->SetStaticMesh(Source->GetStaticMesh());Bread->SetMaterial(0,Paint);
   const auto Bounds=Source->GetStaticMesh()->GetBounds();
@@ -195,6 +201,7 @@ struct ServingStation
   Tongs=Sack=false;
   if(!Bread)return;
   Bread->SetVisibility(false);
+  for(auto* Ring:InBag)Ring->SetVisibility(false);
   for(int I=0;I<2;I++){
    Grips[I]->SetVisibility(false);
    Jaw[I]->SetWorldScale3D(FVector(1));
@@ -236,9 +243,17 @@ struct ServingStation
   Grips[0]->SetWorldScale3D(FVector(K));
   Grips[1]->SetWorldLocationAndRotation(Pivot+Aim.RotateVector(FVector(0,4,-2)*Scale),Aim*FRotator(20,90,0).Quaternion());
   Grips[1]->SetWorldScale3D(FVector(Scale));
+  for(int N=0;N<2;++N){
+   auto* Ring=InBag[N];
+   Ring->SetVisibility(N<Order.Previous);
+   if(N<Order.Previous){
+    Ring->SetWorldScale3D(FVector(BreadScale*K));
+    Ring->SetWorldLocationAndRotation(At(Base+FVector(0,0,4+N*6))-View.RotateVector(BreadOffset*K),View.Quaternion()*FlatRotation);
+   }
+  }
   Bread->SetVisibility(Order.Active());
   if(Order.Active()){
-   const FVector Location=Progress<.52?Center:At(Base+FVector(0,0,30-26*Drop));
+   const FVector Location=Progress<.52?Center:At(Base+FVector(0,0,30-(26-Order.Previous*6)*Drop));
    Bread->SetWorldScale3D(FVector(BreadScale*Scale));
    Bread->SetWorldLocationAndRotation(Location-View.RotateVector(BreadOffset*Scale),View.Quaternion()*FlatRotation);
   }

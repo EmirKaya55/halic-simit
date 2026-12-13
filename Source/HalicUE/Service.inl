@@ -1,16 +1,24 @@
 int FocusBuyer=-1;
 bool CanHandOver=false;
+bool NeedNext()const{
+ return Waiting>=0&&(!Tip.Active()||Tip.Ready(Clock))&&Tip.Packed(Clock)<Requested();
+}
+bool Filled()const{
+ return Waiting>=0&&Tip.Buyer==Waiting&&Tip.Ready(Clock)&&Tip.Packed(Clock)==Requested();
+}
 void Sell(int I){
+ if(I!=Waiting||!Filled()||Stock<Requested())return;
+ const int Count=Requested();
  const int Amount=Bonus();
  Station.Packed[I]=true;Near[I]=true;
- Rings[--Stock]->SetActorHiddenInGame(true);
- ++Sold;Cash+=15+Amount;
+ for(int N=0;N<Count;N++)Rings[--Stock]->SetActorHiddenInGame(true);
+ Sold+=Count;Cash+=15*Count+Amount;
  TipTotal+=Amount;
  Holding[I]=Clock+8;
  Hands[I]->SetActorHiddenInGame(false);
  Station.Sack=false;
  Depart(I,true);
- Say(FString::Printf(TEXT("Simit +15 TL   |   Bahşiş +%d TL"),Amount));
+ Say(FString::Printf(TEXT("%d simit  +%d TL   |   Bahşiş +%d TL"),Count,Count*15,Amount));
 }
 bool LookingGlass=false,ByTools=false,ByCart=false;
 int ToolTarget=0;
@@ -48,7 +56,7 @@ void Handle(APlayerController* PC,Action Key,bool AtCart){
   if(Key==Action::Tongs)Station.Tongs=!Station.Tongs;
   if(Key==Action::Bag)Station.Sack=!Station.Sack;
  }
- if(Key==Action::Pick&&Waiting>=0&&Stock&&Station.Sack&&Station.Tongs&&!Tip.Active()){
+ if(Key==Action::Pick&&AtCart&&NeedNext()&&Stock>=Requested()&&Station.Sack&&Station.Tongs){
   if(!LookingGlass)Say(TEXT("Ön cama bak"));
   else if(!OpenGlass||Lift<.99)Say(TEXT("Ön camı aç"));
   else {Until=0;Tip.Start(Waiting,Clock,Requests[Waiting].TipUntil);}
@@ -60,8 +68,8 @@ void Handle(APlayerController* PC,Action Key,bool AtCart){
 }
 void Serve(APlayerController* PC,bool AtCart,bool Simulate){
  const bool Available=(AtCart||Simulate)&&!Stocking&&!PhoneOpen&&Stock>0&&Waiting>=0&&Elapsed<Duration;
- if(!Available&&Tip.Active()){Tip={};Say(TEXT("Teslim edilmedi · Simit stokta kaldı"));}
- CanHandOver=Available&&Tip.Ready(Clock)&&(Simulate||(XY(PC->GetPawn())-XY(Buyers[Waiting])).Size()<=100.+ServiceRadius());
+ if(!Available&&Tip.Active()){Tip={};ShowInventory();Say(TEXT("Teslim edilmedi · Simit stokta kaldı"));}
+ CanHandOver=Available&&Filled()&&(Simulate||(XY(PC->GetPawn())-XY(Buyers[Waiting])).Size()<=100.+ServiceRadius());
  FocusBuyer=Available?Waiting:-1;
  Action Key=Action::None;
  if(PC->WasInputKeyJustPressed(EKeys::One))Key=Action::Tongs;
@@ -71,15 +79,16 @@ void Serve(APlayerController* PC,bool AtCart,bool Simulate){
  else if(PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))Key=Action::Pack;
  else if(PC->WasInputKeyJustPressed(EKeys::R))Key=Action::Give;
  if(Simulate&&Available){
-  if(!Tip.Active()){Station.Tongs=Station.Sack=true;Tip.Start(Waiting,Clock,Requests[Waiting].TipUntil);}
+  if(NeedNext()){Station.Tongs=Station.Sack=true;Tip.Start(Waiting,Clock,Requests[Waiting].TipUntil);}
   Key=CanHandOver?Action::Give:Action::Pack;
  }
  Handle(PC,Key,AtCart||Simulate);
- if(!Stocking&&Stock)Rings[Stock-1]->SetActorHiddenInGame(Tip.Active());
+ const int PickIndex=Stock-Tip.Reserved();
+ if(Tip.Active())Rings[PickIndex]->SetActorHiddenInGame(true);
  if(Station.Tongs||Station.Sack){
   FVector Eye;FRotator View;
   PC->GetPlayerViewPoint(Eye,View);
-  Station.PoseTools(Eye,View,Tip,Clock,Stock?Rings[Stock-1]->GetComponentsBoundingBox(true).GetCenter():Eye);
+  Station.PoseTools(Eye,View,Tip,Clock,Tip.Active()?Rings[PickIndex]->GetComponentsBoundingBox(true).GetCenter():Eye);
  }else Station.ResetTools();
  for(int I=0;I<12;I++){
   if(Holding[I]>Clock)Hands[I]->SetActorLocationAndRotation(Arm[I]->GetActorTransform().TransformPosition(FVector(0,0,-100)),Buyers[I]->GetActorRotation());
@@ -91,6 +100,11 @@ FString TipHint()const{
  if(Tip.Active()){
   if(!Tip.Bagging)return TEXT("Sol tık  ·  Simidi keseye koy");
   if(!Tip.Ready(Clock))return TEXT("Keseye yerleştiriliyor…");
+  if(NeedNext()){
+   if(!LookingGlass)return TEXT("Vitrinin ön camına bak");
+   if(!OpenGlass)return TEXT("E  Ön camı aç");
+   return FString::Printf(TEXT("F  ·  %d. simidi al"),Tip.Packed(Clock)+1);
+  }
   return CanHandOver?TEXT("R  ·  Keseyi teslim et"):TEXT("Müşteriye yaklaş");
  }
  if(ToolTarget==1)return Station.Tongs?TEXT("E  Maşayı bırak   |   2  Kese"):TEXT("E  Maşayı al   |   2  Kese");
