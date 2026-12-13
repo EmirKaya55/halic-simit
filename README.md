@@ -27,9 +27,17 @@ Esc ile menüyü açınca saat, şehir hareketleri, satışlar ve teslimatlar du
 
 **Ayarlar** bölümünde fareyle sürükleyerek veya sol ve sağ ok tuşlarıyla menü müziğini, oyun sesini ve fare hassasiyetini değiştir. Görüntü kalitesi için Düşük, Orta veya Yüksek seç. Tercihler otomatik olarak %LOCALAPPDATA%/HalicUE/Saved/HalicAyarlar.ini dosyasına kaydedilir.
 
-300 TL ve boş vitrinle başlarsın. Pastanedeki çalışana yaklaş ve **E** ile 240 TL karşılığında 24 simit sipariş et. Kurye arabaya gelince yanına git ve **E** ile koliyi al. Vitrine yaklaş, vitrine bak ve **E** tuşunu basılı tut. Elini tuştan çekince veya uzaklaşınca dizim durur. Kalan simitleri daha sonra dizebilirsin. 24 simidi yerleştirdiğinde servis başlar. Her simit kasaya 15 TL ekler. İlk partinin sonunda bahşiş ve yükseltme giderleri hariç bakiyen 420 TL olur.
+300 TL ve boş vitrinle başlarsın. Pastanedeki çalışana yaklaş ve **E** ile 240 TL karşılığında 24 simit sipariş et. Kurye arabaya gelince yanına git ve **E** ile koliyi al. Vitrine yaklaş, vitrine bak ve **E** tuşunu basılı tut. Elini tuştan çekince veya uzaklaşınca dizim durur. Kalan simitleri daha sonra dizebilirsin. Kolideki tüm simitleri yerleştirdiğinde servis başlar. Her simit kasaya 15 TL ekler. İlk partinin sonunda bahşiş ve yükseltme giderleri hariç bakiyen 420 TL olur.
 
-Telefonla da aynı pastaneden 24 simit sipariş edebilirsin. Teslim almak için telefonu kapat ve arabanın yanında **E** tuşuna bas. Vitrin başlangıçta 192 cm genişliğindedir. İlk yükseltme 120 TL karşılığında vitrini 240 cm’ye, ikinci yükseltme 240 TL karşılığında 288 cm’ye çıkarır. Her kademede arabanın iki yanı 24’er cm uzar ve teslim mesafesi 24 cm artar. Tezgâhtaki 24 simit yeni genişliğe yayılır. Arabayı genişletmeden önce iki ucunda boş yer bırak. Boş vitrinde yeni sipariş için 240 TL ayrılır.
+Boş vitrin için pastanede **E** ile veya telefondan sipariş verebilirsin. Her simit 10 TL tutar. İki kanalda da bütçenin ve vitrinin izin verdiği en büyük koli gösterilir. Teslim almak için telefonu kapat ve arabanın yanında **E** tuşuna bas. Vitrin başlangıçta 192 cm genişliğindedir. İlk yükseltme 120 TL karşılığında vitrini 240 cm’ye, ikinci yükseltme 240 TL karşılığında 288 cm’ye çıkarır. Her kademede arabanın iki yanı 24’er cm uzar ve teslim mesafesi 24 cm artar. Mevcut stok korunur. Yükseltmeden önce ödediğin koli aynı miktarda teslim edilir. Arabayı genişletmeden önce iki ucunda boş yer bırak. Boş vitrinde yeni sipariş için en az 240 TL ayrılır.
+
+| Kademe | Vitrin kapasitesi | Tam koli |
+| --- | ---: | ---: |
+| Başlangıç | 24 simit | 240 TL |
+| 1 | 36 simit | 360 TL |
+| 2 | 48 simit | 480 TL |
+
+Örneğin ikinci kademede 400 TL varsa 36 simitlik koli 360 TL olarak gösterilir. Bakiyen 240 TL altındaysa sipariş verilmez. Vitrine dizmeye ara verirsen kayıt, ödediğin koli miktarını ve kaç simit dizdiğini saklar.
 
 ## Hızlı servis
 

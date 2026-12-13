@@ -50,7 +50,7 @@ struct Shop
 {
  TWeakObjectPtr<UWorld> World;
  TMap<FName,AActor*> Actors;
- AActor *Runner[12]{}, *Rings[24]{}, *Hands[12]{}, *Buyers[12]{}, *Arm[12]{};
+ AActor *Runner[12]{}, *Rings[48]{}, *Hands[12]{}, *Buyers[12]{}, *Arm[12]{};
  UTextRenderComponent* Labels[4]{};
  FString Shown[4];
  bool Near[12]{};
@@ -65,6 +65,27 @@ struct Shop
  ServingStation Station;
  TipOrder Tip;
  int TipTotal=0;
+ static constexpr int UnitCost=10;
+ static constexpr int BaseBatch=24;
+ static constexpr int StepBatch=12;
+ static constexpr int CapacityAt(int Level){return BaseBatch+StepBatch*Level;}
+ int Capacity()const{return CapacityAt(CartLevel);}
+ int PaidBatch=BaseBatch;
+ bool PendingBatch()const{return Stocking||State==Job::Outbound||State==Job::Waiting;}
+ int Quote()const{
+  if(PendingBatch())return PaidBatch;
+  // Retain the affordable smaller crates for previously upgraded saves.
+  for(int L=CartLevel;L>0;--L)
+   if(Cash>=CapacityAt(L)*UnitCost)return CapacityAt(L);
+  return BaseBatch;
+ }
+ FString Offer()const{
+  const int Count=Quote();
+  return FString::Printf(TEXT("%d simit   /   %d TL"),Count,Count*UnitCost);
+ }
+ void ShowInventory(){
+  for(int I=0;I<48;++I)Rings[I]->SetActorHiddenInGame(I>=Stock);
+ }
 #include "Queue.inl"
 #include "Phone.inl"
 #include "Day.inl"
@@ -112,6 +133,12 @@ struct Shop
    }
   }
   Station.Create(W,Rings[0],Cart);
+
+  for(int I=BaseBatch;I<48;++I){
+   Rings[I]=StockingProp(Rings[0]);
+   if(!Rings[I])return;
+   Rings[I]->SetActorTransform(Rings[0]->GetActorTransform());
+  }
   BuildPhone(Camera);
   InitCart(W);
   Ready=true;
@@ -169,12 +196,14 @@ struct Shop
  void OrderBatch(){
    if(State!=Job::Idle)return Say(TEXT("Kurye görevde"));
    if(Stocking||Stock)return Say(TEXT("Önce vitrindeki simitleri sat"));
-   if(Cash<240)return Say(TEXT("Yetersiz bakiye"));
-   Cash-=240;
+   const int Count=Quote();
+   if(Cash<Count*UnitCost)return Say(TEXT("Yetersiz bakiye"));
+   PaidBatch=Count;
+   Cash-=PaidBatch*UnitCost;
    State=Job::Outbound;Dest=1;Pos=Route[0];Phase=Angle=0;
    Pose();
    for(auto* A:Runner)A->SetActorHiddenInGame(false);
-   Say(TEXT("24 simit sipariş edildi   -240 TL"));
+   Say(FString::Printf(TEXT("%d simit sipariş edildi   -%d TL"),PaidBatch,PaidBatch*UnitCost));
  }
  void Tick(APlayerController* PC,double Dt);
 };
@@ -200,16 +229,16 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  SlideGlass(Dt);QueueStep(Dt);
  Serve(PC,QueueQA||(!Pushing&&(P-FVector2D(-5843,Cart)-CartOffset).Size()<235.+Wing()),Simulate);
  const int Minutes=420+int(Elapsed*3);
- Label(0,FString::Printf(TEXT("%d. gün    %02d:%02d     |     %d TL    /    %d simit    /    %d satış"),Day,Minutes/60,Minutes%60,Cash,Stock,Sold));
+ Label(0,FString::Printf(TEXT("%d. gün    %02d:%02d     |     %d TL    /    %d/%d simit    /    %d satış"),Day,Minutes/60,Minutes%60,Cash,Stock,Capacity(),Sold));
  Label(2,Clock<Until?Notice:FString());
  bool ShopGoal=false,CartGoal=false;
  FString Hint;
  if(State==Job::Outbound){Hint=TEXT("Kurye yolda   |   Arabaya dön");CartGoal=true;}
  else if(State==Job::Waiting){Hint=Close?TEXT("E   |   Kuryeden koliyi al"):TEXT("Kurye arabada bekliyor");CartGoal=true;}
- else if(Stocking) Hint=FString::Printf(TEXT("%s   |   %d/24"),FacingDisplay?TEXT("E basılı tut · Vitrine diz"):TEXT("Vitrine yaklaş ve bak"),Stock);
+ else if(Stocking) Hint=FString::Printf(TEXT("%s   |   %d/%d"),FacingDisplay?TEXT("E basılı tut · Vitrine diz"):TEXT("Vitrine yaklaş ve bak"),Stock,PaidBatch);
  else if(Stock||LookingGlass||ByTools) Hint=TipHint();
  else if(State==Job::Returning) Hint=TEXT("Kurye pastaneye dönüyor");
- else if(Counter) Hint=TEXT("E   |   24 simit sipariş et   240 TL");
+ else if(Counter) Hint=FString(TEXT("E   |   Sipariş ver   ·   "))+Offer();
  else if(FMath::Abs(P.Y-Bakery)<490&&P.X>-3860&&P.X<-3200)Hint=TEXT("Tezgâhtaki çalışana yaklaş");
  else {Hint=TEXT("Stok boş   |   Pastaneye git");ShopGoal=true;}
  if(Pushing)Hint=TEXT("WASD  İt   |   G  Bırak");
@@ -299,7 +328,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    Game=Halic::Shop();Game.Start(W,PC);
    if(!Preview)Coast::Morning(W);
    MenuTest=FParse::Param(FCommandLine::Get(),TEXT("HalicMenuTest"));
-   if(Game.Ready)Game.Resume(PC,FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||MenuTest||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")));
+   if(Game.Ready)Game.Resume(PC,FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||MenuTest||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")));
    PrevView=PC->GetControlRotation();Preferences(true);
   }
   if(Preview)Coast::Preview(W,PC);
@@ -308,6 +337,68 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   const int Balance=Game.Cash;
   if(Game.Ready){Game.Run(PC,FMath::Min(.25f,Delta));if(Game.Test)TestDay(PC);}
 
+  if(Game.Ready&&FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))){
+   static int Stage=0;
+   static FString Report;
+   static bool Capture=false;
+   auto CheckSave=[&](){
+    Game.NoSave=false;
+    Game.Save();
+    Game.NoSave=true;
+    Halic::Shop::Record R{};
+    return Game.Read(Game.Generation%2,R)&&R.Count==Game.Stock&&R.Unloading==uint32(Game.Stocking)&&
+     int((R.Reserved>>1)&3u)==(Game.PaidBatch-24)/12&&R.Money==Game.Cash;
+   };
+   auto Visible=[&](){int N=0;for(auto* A:Game.Rings)if(!A->IsHidden())++N;return N;};
+   if(!Stage){
+    Game.Prefix=FPaths::ProjectSavedDir()/TEXT("CrateQA");
+    Game.Generation=uint64(FDateTime::UtcNow().GetTicks());
+    Game.Cash=3000;
+    PC->GetPawn()->TeleportTo(FVector(-6140,Halic::Cart,275),FRotator::ZeroRotator,false,true);
+    PC->SetControlRotation(FRotator(-1,0,0));
+    for(int I=0;I<12;I++)Game.Walkers[I].Phase=1.+I*2.;
+    Stage++;
+   }else if(Capture){
+    FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Kapasite%d.png"),Game.Capacity())),false,false);
+    Capture=false;
+   }else if(Game.Clock>.7*Stage){
+    if(Stage<=3){
+     if(Stage>1){
+      Game.Stock=0;Game.ShowInventory();Game.UpgradeCart();
+     }
+     const int Start=Game.Cash;
+     if(Stage==2){
+      Game.SetPhone(true);
+      Game.ScreenSize=FVector2D(200,400);
+      Game.ClickPhone(Game.ScreenOrigin+Game.ScreenSize*FVector2D(.25,.48));
+      Game.ClickPhone(Game.ScreenOrigin+Game.ScreenSize*FVector2D(.5,.67));
+      Game.SetPhone(false);
+     }else Game.Interact(true,false);
+     const int Price=Start-Game.Cash;
+     const bool Order=Game.State==Halic::Job::Outbound&&CheckSave();
+     Game.Advance(60);
+     Game.Interact(false,true);
+     Game.Advance(60);
+     for(int J=0;J<Game.PaidBatch-1&&Game.Stocking;J++)Game.UpdateStocking(PC,true,.421);
+     const bool Partial=Game.Stocking&&Game.Stock==Game.PaidBatch-1&&CheckSave();
+     if(Game.Stocking)Game.UpdateStocking(PC,true,.421);
+     Report+=FString::Printf(TEXT("Level=%d Cost=%d Order=%d Partial=%d Full=%d Stock=%d Visible=%d "),Game.CartLevel,Price,Order,Partial,!Game.Stocking&&CheckSave(),Game.Stock,Visible());
+     Capture=true;
+    }else{
+     const int Before=Game.Cash;
+     if(Game.Stock>0)Game.Sell(0);
+     Report+=FString::Printf(TEXT("AfterSale=%d Revenue=%d Save=%d "),Visible(),Game.Cash-Before,CheckSave());
+     Game.Stock=0;Game.ShowInventory();
+     Game.Cash=239;Game.OrderBatch();
+     Report+=FString::Printf(TEXT("Insufficient=%d "),Game.Cash==239&&Game.State==Halic::Job::Idle);
+     Game.Cash=300;const int Low=Game.Quote();Game.Cash=420;
+     Report+=FString::Printf(TEXT("Fallback=%d/%d"),Low,Game.Quote());
+     FFileHelper::SaveStringToFile(Report,*(FPaths::ProjectSavedDir()/TEXT("CrateQA.txt")));
+     FPlatformMisc::RequestExit(false);
+    }
+    Stage++;
+   }
+  }
   if(Game.Ready&&FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))){
    static int Step=0;
    static double Width[3]{};
@@ -318,7 +409,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    if(!Step){
     Game.Cash=720;Game.Stock=24;
     for(int I=0;I<12;I++)Game.Walkers[I].Phase=1.+I*2.;
-    for(auto* A:Game.Rings)A->SetActorHiddenInGame(false);
+    Game.ShowInventory();
     PC->GetPawn()->TeleportTo(FVector(-6190,Halic::Cart-40,275),FRotator::ZeroRotator,false,true);
     PC->SetControlRotation(FRotator(-2,6,0));
     Step++;
@@ -351,7 +442,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
     PC->SetControlRotation((V-Eye).Rotation());
    };
    if(Stage==0){
-    Game.Stock=24;for(auto* A:Game.Rings)A->SetActorHiddenInGame(false);
+    Game.Stock=24;Game.ShowInventory();
     PC->GetPawn()->TeleportTo(FVector(-5945,Halic::Cart-106,275),FRotator::ZeroRotator,false,true);
     Stage++;
    }else if(Stage==1&&Game.Clock>.6){Aim(Game.Station.Tray);Stage++;}
@@ -375,7 +466,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    auto Shot=[](const TCHAR* N){FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/N),false,false);};
    if(!Step){
     Game.Stock=24;Step=1;
-    for(auto* A:Game.Rings)A->SetActorHiddenInGame(false);
+    Game.ShowInventory();
     PC->SetControlRotation(FRotator(-4,25,0));
    }else if(Game.Waiting>=0){
     if(Step==1){First=Game.Waiting;Start=Game.Buyers[First]->GetActorLocation();Step=2;}

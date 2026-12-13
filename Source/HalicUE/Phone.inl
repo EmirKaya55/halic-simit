@@ -16,7 +16,7 @@ void UpgradeCart(){
  if(CartLevel>=2)return Say(TEXT("Vitrin en geniş halinde"));
  const int Price=UpgradePrice();
  if(Cash<Price)return Say(TEXT("Yükseltme için bakiye yetersiz"));
- if(Cash-Price+(Stocking?24:Stock)*15<240&&(State==Job::Idle||State==Job::Returning))
+ if(Cash-Price+(PendingBatch()?PaidBatch:Stock)*15<BaseBatch*UnitCost)
   return Say(TEXT("Yeni sipariş için 240 TL ayır"));
  auto* PC=World->GetFirstPlayerController();
  if(!CartHull||!PC||!PC->GetPawn())return Say(TEXT("Araba hazır değil"));
@@ -192,7 +192,7 @@ void DrawPhone(AHUD* HUD,UFont* Font,float W,float H){
  Type(TEXT("Kasa"),.06f,.121f,.44f,.035f,Paper);
  Type(TEXT("Vitrin"),.60f,.121f,.32f,.035f,Paper);
  Type(FString::Printf(TEXT("%d TL"),Cash),.06f,.162f,.48f,.064f,Card);
- Type(FString::Printf(TEXT("%d simit"),Stock),.60f,.162f,.35f,.062f,Card);
+ Type(FString::Printf(TEXT("%d/%d simit"),Stock,Capacity()),.60f,.162f,.35f,.062f,Card);
 
  auto Center=[&](const FString& S,float X,float Y,float Span,float Size,FLinearColor Tint){
   float TW=0,TH=0;
@@ -221,9 +221,9 @@ void DrawPhone(AHUD* HUD,UFont* Font,float W,float H){
   bool Order=Page==App::Order;
   Box(.04f,.285f,.92f,.49f,Card);
   Center(Order?TEXT("Pastane siparişi"):TEXT("Vitrin geliştirme"),.5f,.32f,.84f,.073f,Ink);
-  Center(Order?FString(TEXT("24 simit   /   240 TL")):FString::Printf(TEXT("Kademe %d/2   /   %d cm"),CartLevel,192+48*CartLevel),.5f,.425f,.84f,.059f,Ink);
-  FString Info=Order?(State==Job::Outbound?TEXT("Kurye yolda"):State==Job::Waiting?TEXT("Tezgâhta teslim al"):Stocking?TEXT("Koliyi vitrine diz"):State==Job::Returning?TEXT("Kurye dönüyor"):Stock?TEXT("Vitrini boşalt"):TEXT("Siparişe hazır")):
-   (CartLevel==2?FString(TEXT("En yüksek kademe")):FString::Printf(TEXT("%d TL   /   %d cm → %d cm"),UpgradePrice(),192+48*CartLevel,240+48*CartLevel));
+  Center(Order?Offer():FString::Printf(TEXT("Kademe %d/2   /   %d cm   /   %d simit"),CartLevel,192+48*CartLevel,Capacity()),.5f,.425f,.84f,.059f,Ink);
+  FString Info=Order?(State==Job::Outbound?TEXT("Kurye yolda"):State==Job::Waiting?TEXT("Tezgâhta teslim al"):Stocking?TEXT("Koliyi vitrine diz"):State==Job::Returning?TEXT("Kurye dönüyor"):Stock?TEXT("Vitrini boşalt"):Cash<BaseBatch*UnitCost?TEXT("Yetersiz bakiye"):Quote()<Capacity()?TEXT("Bakiyene uygun koli"):TEXT("Tam kapasite")):
+   (CartLevel==2?FString(TEXT("En yüksek kademe")):FString::Printf(TEXT("%d TL   /   %d cm   /   %d simit"),UpgradePrice(),240+48*CartLevel,CapacityAt(CartLevel+1)));
   Center(Info,.5f,.512f,.84f,.052f,Muted);
   Box(.07f,.61f,.86f,.127f,Hover==5?Ink:Teal);
   Center(Order?TEXT("Sipariş ver"):CartLevel==2?TEXT("Tamamlandı"):TEXT("Vitrini genişlet"),.5f,.641f,.8f,.062f,Card);

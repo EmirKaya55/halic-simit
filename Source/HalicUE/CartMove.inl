@@ -53,7 +53,24 @@ struct StretchPanel {
 };
 TArray<StretchPanel> Panels;
 UBoxComponent* CartHull=nullptr;
-double RingY[24]{};
+FTransform ShelfPose[3];
+FBox ShelfBounds[3];
+void ArrangeInventory(){
+ // Keep each mesh on its shelf, centered over the same depth and baseline.
+ const int Columns=Capacity()/3;
+ const double Pitch=(184.+2.*Wing())/Columns;
+ for(int I=0;I<Capacity();++I){
+  const int Row=I/Columns;
+  const auto& Box=ShelfBounds[Row];
+  const double Scale=FMath::Min(1.,(Pitch-.6)/FMath::Max(1.,Box.GetSize().Y));
+  FTransform Pose=ShelfPose[Row];
+  const FVector Center=Box.GetCenter();
+  const FVector Destination(Center.X,Cart+(I%Columns-(Columns-1)*.5)*Pitch,Box.Min.Z+Box.GetExtent().Z*Scale);
+  Pose.SetScale3D(Pose.GetScale3D()*Scale);
+  Pose.SetLocation(Destination+FVector(CartOffset,0)+(Pose.GetLocation()-Center)*Scale);
+  Rings[I]->SetActorTransform(Pose);
+ }
+}
 double AppliedWing=0;
 static constexpr double WingStep=24.;
 double Wing()const{return WingStep*CartLevel;}
@@ -87,8 +104,7 @@ void FitCart(){
  }
  const double Change=Wing()-AppliedWing;
  CartHull->SetBoxExtent({54,107+Wing(),96});
- for(int I=0;I<24;I++)
-  Rings[I]->AddActorWorldOffset(FVector(0,RingY[I]*Change/96.,0));
+ ArrangeInventory();
  for(auto& Rail:DisplayRails)if(Rail.IsValid()){
   FVector Scale=Rail->GetRelativeScale3D();
   Scale.Y*= (96.+Wing())/(96.+AppliedWing);
@@ -204,9 +220,11 @@ void InitCart(UWorld* W){
  Hull->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
  Hull->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
  CartParts.Add(Body);
- for(int I=0;I<24;I++){
-  auto* Ring=Rings[I];
-  RingY[I]=Ring->GetComponentsBoundingBox(true).GetCenter().Y-Cart;
+ for(int Row=0;Row<3;++Row){
+  ShelfPose[Row]=Rings[Row*8]->GetActorTransform();
+  ShelfBounds[Row]=Rings[Row*8]->GetComponentsBoundingBox(true);
+ }
+ for(auto* Ring:Rings){
   Ring->GetRootComponent()->SetMobility(EComponentMobility::Movable);
   CartParts.Add(Ring);
  }

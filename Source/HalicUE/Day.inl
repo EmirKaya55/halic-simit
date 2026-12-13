@@ -56,7 +56,11 @@ bool Read(int I,Record& R)const{
  if(R.Magic!=0x484C4331||R.Serial==0)return false;
  if(R.Version==2&&(((R.AtCart>>12)&3u)>2||(R.AtCart>>14)>3))return false;
  if(R.Version>=4&&((R.AtCart>>12)&3u)>2)return false;
- if(R.Date<1||R.Date>1000000||R.Money<0||R.Count<0||R.Count>(R.Unloading?23:24)||R.Sales<0||R.Sales>10000||R.Order<0||R.Order>3||R.Waypoint<0||R.Waypoint>4)return false;
+ // Bit 0 holds the glass state. Older saves have zero crate steps (24).
+ const int Level=R.Version==2||R.Version>=4?int((R.AtCart>>12)&3u):0;
+ const int CrateStep=R.Version>=7?int((R.Reserved>>1)&3u):0;
+ if(CrateStep>Level)return false;
+ if(R.Date<1||R.Date>1000000||R.Money<0||R.Count<0||R.Count>(R.Unloading?CapacityAt(CrateStep)-1:CapacityAt(Level))||R.Sales<0||R.Sales>10000||R.Order<0||R.Order>3||R.Waypoint<0||R.Waypoint>4)return false;
  if(R.Version>=3&&(R.AtCart>>16)>uint32(R.Sales))return false;
  for(double V:{R.Seconds,R.PlayerX,R.PlayerY,R.PlayerZ,R.Yaw,R.Pitch,R.CourierX,R.CourierY,R.Theta,R.Stride,R.Timeline,R.OffsetX,R.OffsetY})
   if(!FMath::IsFinite(V)||FMath::Abs(V)>1.e6)return false;
@@ -70,7 +74,7 @@ void Save(){
  LastWrite=Clock;
  Record R{};
  R.Magic=0x484C4331;R.Version=7;R.Serial=Generation+1;
- R.Reserved=OpenGlass?1:0;R.Unloading=Stocking;R.OffsetX=CartOffset.X;R.OffsetY=CartOffset.Y;
+ R.Reserved=(OpenGlass?1u:0u)|(uint32((PaidBatch-BaseBatch)/StepBatch)<<1);R.Unloading=Stocking;R.OffsetX=CartOffset.X;R.OffsetY=CartOffset.Y;
  R.Date=Day;R.Seconds=Elapsed;R.Money=Cash;R.Count=Stock;R.Sales=Sold;
  const auto P=PC->GetPawn()->GetActorLocation();
  const auto View=PC->GetControlRotation();
@@ -161,6 +165,7 @@ void Resume(APlayerController* PC,bool Skip){
   if(Waiting>=0)Requests[Waiting].VisibleUntil=Requests[Waiting].TipUntil=Clock+R.Remaining;
  }
  const bool HasCartUpgrades=R.Version==2||R.Version>=4;
+ PaidBatch=R.Version>=7?CapacityAt(int((R.Reserved>>1)&3u)):BaseBatch;
  CartLevel=HasCartUpgrades?int((R.AtCart>>12)&3u):0;
  UpgradeSpend=HasCartUpgrades?120*int((R.AtCart>>14)&3u):0;
  PlaceCart(FVector2D(R.OffsetX,R.OffsetY));
@@ -173,7 +178,7 @@ void Resume(APlayerController* PC,bool Skip){
   Near[i]=(R.AtCart&(1u<<i))!=0;Holding[i]=R.HandTime[i];
   Hands[i]->SetActorHiddenInGame(Holding[i]<=0);
  }
- for(int i=0;i<24;i++)Rings[i]->SetActorHiddenInGame(i>=Stock);
+ ShowInventory();
  Station.ResetTools();
  if(State!=Job::Idle){
   Pose();

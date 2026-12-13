@@ -32,7 +32,9 @@ bool AtDisplay(APlayerController* PC)const{
  FVector Eye;
  FRotator View;
  PC->GetPlayerViewPoint(Eye,View);
- const FVector ToDisplay=(Rings[0]->GetActorLocation()+Rings[23]->GetActorLocation())*.5-Eye;
+ FVector Target=(-Eye+FVector(-5800,Cart,336)+FVector(CartOffset,0));
+ Target.Y-=FMath::Clamp(Target.Y,-Wing(),Wing());
+ const FVector ToDisplay=Target;
  return ToDisplay.Size()<=175.&&FVector::DotProduct(View.Vector(),ToDisplay.GetSafeNormal())>.65;
 }
 
@@ -52,7 +54,7 @@ void UpdateStocking(APlayerController* PC,bool Placing,double Dt){
   if(PlacementTime>=Interval){
    PlacementTime-=Interval;
    Rings[Stock++]->SetActorHiddenInGame(false);
-   if(Stock==24){
+   if(Stock==PaidBatch){
     Stocking=false;
     StockingComplete=true;
     Say(TEXT("Vitrin hazır"));
