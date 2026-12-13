@@ -18,13 +18,16 @@ void Sell(int I){
  Pay=Payment::None;Tender=Selected=LockedTip=0;
  Station.Packed[I]=true;Near[I]=true;
  for(int N=0;N<Count;N++)Rings[--Stock]->SetActorHiddenInGame(true);
- Sold+=Count;Cash+=15*Count+Amount;
+ const int Revenue=Due(),Before=Goods.Points;
+ const FString Receipt=Basket();
+ if(Extra()){--Goods.Units[Extra()];++Goods.Today[Extra()];}
+ Sold+=Count;Cash+=Revenue+Amount;Earn(Revenue);
  TipTotal+=Amount;
  Holding[I]=Clock+8;
  Hands[I]->SetActorHiddenInGame(false);
  Station.Sack=false;
  Depart(I,true);
- Say(FString::Printf(TEXT("%s   ·   %d simit  +%d TL   |   Bahşiş +%d TL"),CardPaid?TEXT("Kart onaylandı"):TEXT("Nakit"),Count,Count*15,Amount));
+ Say(FString::Printf(TEXT("%s   ·   %s  +%d TL   |   Bahşiş +%d TL%s"),CardPaid?TEXT("Kart onaylandı"):TEXT("Nakit"),*Receipt,Revenue,Amount,Goods.Points>Before?TEXT("   ·   +1 seviye puanı"):TEXT("")));
 }
 bool LookingGlass=false,ByTools=false,ByCart=false;
 int ToolTarget=0;

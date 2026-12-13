@@ -15,7 +15,7 @@ void DrawCustomerRequests(AHUD* HUD,UCanvas* Canvas,float W,float H){
   bool Visible=PC->ProjectWorldLocationToScreen(Game.Buyers[I]->GetActorLocation()+FVector(0,0,176),Point,true);
   if(!Active&&(!Visible||Point.X<0||Point.X>W||Point.Y<0||Point.Y>H))continue;
   if(!Visible||Point.Y<0||Point.Y>H||Point.X<0||Point.X>W)Point=FVector2D(W*.5,H*.29);
-  float Width=Active?314:194,Height=Active?116:38;
+  float Width=Active?314:194,Height=Active?116+(Game.Extra()?27:0):38;
   float X=FMath::Clamp(float(Point.X)-Width*S/2,14*S,W-(Width+14)*S);
   float Y=FMath::Clamp(float(Point.Y)-(Height+12)*S,92*S,H-(Height+138)*S);
   auto Text=[&](FString Str,float Left,float Top,float Size,FLinearColor Color,float Align=0){
@@ -28,6 +28,10 @@ void DrawCustomerRequests(AHUD* HUD,UCanvas* Canvas,float W,float H){
    Text(R.Bought?TEXT("Teşekkürler!"):TEXT("Vaktim kalmadı!"),97,19,15,R.Bought?Mint:Gold,.5);
    continue;
   }
+  if(Game.Extra()){
+   Text(FString::Printf(TEXT("+ 1 %s"),Game.Item(Game.Extra()).Name),14,20,16,Gold);
+   Y+=27*S;
+  }
   float Ratio=float(Game.Left()/Game.Patience);
   FLinearColor Green(.11f,.94f,.38f),Amber(1,.62f,.055f),Red(1,.075f,.05f);
   FLinearColor Tint=Ratio>.5f?FMath::Lerp(Amber,Green,Ratio*2-1):FMath::Lerp(Red,Amber,Ratio*2);
@@ -39,7 +43,7 @@ void DrawCustomerRequests(AHUD* HUD,UCanvas* Canvas,float W,float H){
   Text(FString::Printf(TEXT("Kese   %d/%d"),Packed,R.Quantity),14,64,16,Packed==R.Quantity?Mint:Cream);
   for(int N=0;N<R.Quantity;++N)
    HUD->DrawRect(N<Packed?Mint:Border,X+(116+N*17)*S,Y+59*S,12*S,10*S);
-  Text(FString::Printf(TEXT("%d TL"),15*R.Quantity),300,64,16,Cream,1);
+  Text(FString::Printf(TEXT("%d TL"),Game.Due()),300,64,16,Cream,1);
   Text(FString::Printf(TEXT("Bahşiş  +%d TL"),Game.Bonus()),14,94,15,Tint);
   const TCHAR* Prompt=TEXT("Servise gel");
   if(Game.FocusBuyer>=0){

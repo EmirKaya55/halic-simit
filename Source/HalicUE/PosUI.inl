@@ -12,7 +12,7 @@ void DrawPos(AHUD* HUD,UCanvas* Canvas,float W,float H){
  Text(TEXT("Haliç   /   POS"),30,36,22,188,Cream,0);
  Text(TEXT("Kartlı ödeme"),390,36,15,150,Mint,1);
  Box(30,65,360,102,FLinearColor(.021,.134,.127));
- Text(FString::Printf(TEXT("%d simit   ×   15 TL"),Game.Requested()),49,90,15,150,Muted,0);
+ Text(Game.Basket(),49,90,15,150,Muted,0);
  Text(FString::Printf(TEXT("Satış   %d TL"),Game.Due()),371,90,15,150,Cream,1);
  Text(TEXT("Girilen tutar"),49,133,16,137,Cream,0);
  Text(FString::Printf(TEXT("%d TL"),Game.Selected),371,130,30,175,Mint,1);

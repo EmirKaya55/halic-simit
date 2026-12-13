@@ -22,6 +22,8 @@ struct Record {
  uint32 Reserved,V6Checksum;
  double WalkPhase[12],Remaining;
  int32 Client,Tips;
+ uint32 V7Checksum,Padding;
+ ShopGoods Items;
  uint32 Checksum;
 };
 static uint32 Digest(const Record& R){
@@ -34,7 +36,8 @@ bool Read(int I,Record& R)const{
  const int32 LegacyPayload=STRUCT_OFFSET(Record,Unloading);
  const int32 LegacySize=LegacyPayload+sizeof(uint32);
  const int64 Size=IFileManager::Get().FileSize(*Slot(I));
- const int32 Size6=STRUCT_OFFSET(Record,WalkPhase); if((Size!=Size6&&Size!=LegacySize&&Size!=int64(sizeof(Record)))||!FFileHelper::LoadFileToArray(Bytes,*Slot(I))||Bytes.Num()!=Size)return false;
+ const int32 Size7=STRUCT_OFFSET(Record,Items);
+ const int32 Size6=STRUCT_OFFSET(Record,WalkPhase); if((Size!=Size7&&Size!=Size6&&Size!=LegacySize&&Size!=int64(sizeof(Record)))||!FFileHelper::LoadFileToArray(Bytes,*Slot(I))||Bytes.Num()!=Size)return false;
  if(Size==LegacySize){
   uint32 LegacyCRC;
   FMemory::Memcpy(&LegacyCRC,Bytes.GetData()+LegacyPayload,sizeof(LegacyCRC));
@@ -48,21 +51,33 @@ bool Read(int I,Record& R)const{
   if(Size==Size6){
    if(R.V6Checksum!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,V6Checksum))||R.Version!=6)return false;
   }else{
-   if(R.Version!=7||R.Checksum!=Digest(R)||R.Client< -1||R.Client>=12||R.Tips<0||R.Tips>50000||!(R.Remaining>=0&&R.Remaining<=20.001))return false;
+   if(Size==Size7){
+    if(R.Version!=7||R.V7Checksum!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,V7Checksum)))return false;
+   }else{
+    if(R.Version!=8||R.Checksum!=Digest(R))return false;
+    const auto& G=R.Items;
+    if(G.Points<0||G.Points>10000000||G.Progress<0||G.Progress>=500||(G.Unlocked&~62))return false;
+    if(G.Extra<0||G.Extra>5||G.Delivery<0||G.Delivery>5)return false;
+    if(G.Extra&&(R.Client<0||G.Units[G.Extra]<1))return false;
+    if(G.Delivery&&(!(G.Unlocked&(1<<G.Delivery))||G.Units[G.Delivery]>PackSize||(R.Order!=1&&R.Order!=2)))return false;
+    for(int I=1;I<=5;++I)if(G.Units[I]<0||G.Units[I]>12||G.Today[I]<0||G.Today[I]>10000||(G.Units[I]&&!(G.Unlocked&(1<<I))))return false;
+   }
+   if(R.Client< -1||R.Client>=12||R.Tips<0||R.Tips>50000||!(R.Remaining>=0&&R.Remaining<=20.001))return false;
    for(double T:R.WalkPhase)if(!(T>=-27&&T<=27))return false;
   }
   if(R.Unloading>1)return false;
  }
  // Reserved bit 26 selects card. Bits 5..25 store payment stage, tender, locked tip and selected sum.
- if(R.Version==7&&((R.Reserved>>5)&3u)){
+ if(R.Version>=7&&((R.Reserved>>5)&3u)){
   const int N=1+int((R.Reserved>>3)&3u),Bill=(R.Reserved>>7)&255,Sum=(R.Reserved>>18)&255;
+  const int Price=15*N+(R.Items.Extra?Item(R.Items.Extra).Price:0);
   if(R.Client<0||R.Count<N||R.Unloading||R.Seconds>=Duration||((R.Reserved>>15)&7)>5)return false;
   if(R.Reserved&(1u<<26)){
    const uint32 PhaseCode=(R.Reserved>>5)&3u;
-   if(PhaseCode==1||Bill||Sum>99||(PhaseCode==3&&Sum!=15*N))return false;
+   if(PhaseCode==1||Bill||Sum>99||(PhaseCode==3&&Sum!=Price))return false;
   }else{
-  if((Bill!=20&&Bill!=50&&Bill!=100&&Bill!=200)||Bill<=15*N||Sum>Bill||Sum%5)return false;
-  if(((R.Reserved>>5)&3u)==3&&Sum+15*N!=Bill)return false;
+  if((Bill!=20&&Bill!=50&&Bill!=100&&Bill!=200)||Bill<=Price||Sum>Bill||Sum%5)return false;
+  if(((R.Reserved>>5)&3u)==3&&Sum+Price!=Bill)return false;
   }
  }
  if(R.Magic!=0x484C4331||R.Serial==0)return false;
@@ -70,7 +85,7 @@ bool Read(int I,Record& R)const{
  if(R.Version>=4&&((R.AtCart>>12)&3u)>2)return false;
  // Bit 0: glass. Bits 1-2: crate tier. Bits 3-4: extra rings requested.
  // Old saves default to one ring per customer.
- if(R.Version==7&&R.Client>=0&&((R.Reserved>>3)&3u)>2)return false;
+ if(R.Version>=7&&R.Client>=0&&((R.Reserved>>3)&3u)>2)return false;
  const int Level=R.Version==2||R.Version>=4?int((R.AtCart>>12)&3u):0;
  const int CrateStep=R.Version>=7?int((R.Reserved>>1)&3u):0;
  if(CrateStep>Level)return false;
@@ -87,7 +102,7 @@ void Save(){
  if(!PC||!PC->GetPawn())return;
  LastWrite=Clock;
  Record R{};
- R.Magic=0x484C4331;R.Version=7;R.Serial=Generation+1;
+ R.Magic=0x484C4331;R.Version=8;R.Items=Goods;R.Serial=Generation+1;
  R.Reserved=(OpenGlass?1u:0u)|(uint32((PaidBatch-BaseBatch)/StepBatch)<<1);if(Waiting>=0)R.Reserved|=uint32(Requested()-1)<<3;
  R.Reserved|=PaymentBits();
  R.Unloading=Stocking;R.OffsetX=CartOffset.X;R.OffsetY=CartOffset.Y;
@@ -127,6 +142,7 @@ void Freeze(APlayerController* PC,bool Stop){
 void BeginDay(APlayerController* PC){
  Freeze(PC,false);
  UpgradeSpend=0;TipTotal=0;if(Waiting>=0)Depart(Waiting,false);Tip={};FocusBuyer=-1;
+ for(auto& Total:Goods.Today)Total=0;
  ++Day;Elapsed=0;Sold=0;Closed=false;Until=0;
  for(auto& Request:Requests)Request={};
  PC->GetPawn()->TeleportTo(Home,HomeView,false,true);
@@ -172,9 +188,11 @@ void Resume(APlayerController* PC,bool Skip){
   return;
  }
  const Record& R=GoodA&&(!GoodB||A.Serial>B.Serial)?A:B;
+ Goods=R.Items;
+ if(R.Version<8)Earn(R.Sales*15);
  Generation=R.Serial;Day=R.Date;Elapsed=R.Seconds;Closed=Elapsed>=Duration;
- TipTotal=R.Version==7?R.Tips:(R.Version>=3?int(R.AtCart>>16)*5:0);
- if(R.Version==7){
+ TipTotal=R.Version>=7?R.Tips:(R.Version>=3?int(R.AtCart>>16)*5:0);
+ if(R.Version>=7){
   OpenGlass=(R.Reserved&1)!=0;Lift=OpenGlass?1.:0.;SlideGlass(0);
   for(int I=0;I<12;I++)Walkers[I].Phase=R.WalkPhase[I];
   Waiting=R.Client;
@@ -199,7 +217,7 @@ void Resume(APlayerController* PC,bool Skip){
  }
  ShowInventory();
  Station.ResetTools();
- if(R.Version==7)RestorePayment(R.Reserved);
+ if(R.Version>=7)RestorePayment(R.Reserved);
  if(State!=Job::Idle){
   Pose();
   for(int i=0;i<12;i++)Runner[i]->SetActorHiddenInGame(i==11&&State==Job::Returning);
@@ -212,7 +230,7 @@ void Resume(APlayerController* PC,bool Skip){
  UpdateSun();
  Say((ExistsA&&!GoodA)||(ExistsB&&!GoodB)?TEXT("Yedek kayıt yüklendi"):TEXT("Kayıttan devam ediliyor"));
 }
-int DailyProfit()const{return Sold*5+TipTotal-UpgradeSpend;}
+int DailyProfit()const{return Sold*5+ExtraTotal(false)-ExtraTotal(true)+TipTotal-UpgradeSpend;}
 void Run(APlayerController* PC,double Dt){
  if(NoSave){Tick(PC,Dt);return;}
  if(Closed){

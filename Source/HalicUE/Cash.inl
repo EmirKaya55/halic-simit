@@ -8,7 +8,7 @@ UProceduralMeshComponent *Register=nullptr,*Drawer=nullptr,*Note=nullptr;
 double Slide=0;
 static constexpr int Bills[5]={5,10,20,50,100};
 bool Paying()const{return Pay!=Payment::None;}
-int Due()const{return Requested()*15;}
+int Due()const{return Requested()*15+AddOnPrice();}
 FVector TillPoint()const{return FVector(-5865,Cart+96+Wing(),318)+FVector(CartOffset,0);}
 void BuildRegister(){
  auto* Owner=Station.Bag->GetOwner();
@@ -95,6 +95,7 @@ void OfferPayment(){
  if(Roll>90)Tender=200;
  else if(Roll>65)Tender=100;
  else if(Roll>35)Tender=50;
+ if(Tender<=Due())Tender=Due()<50?50:100;
  if(CardOrder()){Pay=Payment::Counting;Tender=0;TapTime=0;}
  LockedTip=Bonus();Selected=0;
  Station.Packed[Waiting]=true;Holding[Waiting]=Clock+8;

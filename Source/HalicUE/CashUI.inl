@@ -11,7 +11,7 @@ void DrawTill(AHUD* HUD,UCanvas* Canvas,float W,float H){
  HUD->DrawRect(FLinearColor(.003,.007,.01,.62),0,0,W,H);
  Box(0,0,570,408,Ink);Box(0,0,570,4,Gold);
  Text(TEXT("Haliç   /   Kasa"),25,34,22,230,Cream,0);
- Text(FString::Printf(TEXT("%d simit   ×   15 TL"),Game.Requested()),545,34,15,245,Muted,1);
+ Text(Game.Basket(),545,34,15,245,Muted,1);
  const TCHAR* Labels[]={TEXT("Satış tutarı"),TEXT("Alınan nakit"),TEXT("Seçtiğin para üstü")};
  const int Values[]={Game.Due(),Game.Tender,Game.Selected};
  for(int I=0;I<3;++I){
@@ -55,7 +55,7 @@ void DrawPayment(AHUD* HUD,UCanvas* Canvas,float W,float H){
  };
  if(Card){
   Line(Till?TEXT("POS   /   Kartlı ödeme"):Game.TapTime<.94?TEXT("Kart okunuyor…"):TEXT("Onaylandı"),19,Mint);
-  Line(FString::Printf(TEXT("%d simit   /   %d TL"),Game.Requested(),Game.Due()),46,Cream);
+  Line(FString::Printf(TEXT("%s   /   %d TL"),*Game.Basket(),Game.Due()),46,Cream);
  }else{
  Line(Till?TEXT("KASA"):Game.Pay==Halic::Shop::Payment::Offered?TEXT("Nakit ödeme"):TEXT("Para üstü bekliyorum"),19,Gold);
  Line(FString::Printf(TEXT("Tutar %d TL   /   Nakit %d TL"),Game.Due(),Game.Tender),46,Cream);

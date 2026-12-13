@@ -272,6 +272,7 @@ bool CartPathClear(AActor* Pawn,FVector Delta,double Extra=0)const{
   return Block;
  };
  if(Blocked(Center+FVector(0,0,7),{56,110+Extension,139})||
+    (Goods.Unlocked&&Blocked(FVector(-5879,Cart,401)+FVector(CartOffset,0),{27,87,21}))||
     Blocked(Center+FVector(0,0,145),{83,132+Extension,8})||
     (Station.Bag&&Blocked(Shelf,{38,25,62})))return false;
  auto Supported=[&](FVector P){

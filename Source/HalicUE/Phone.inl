@@ -125,12 +125,19 @@ void PositionPhone(APlayerController* PC){
  PhoneRoot->SetRelativeScale3D(FVector(Scale));
  PhoneRoot->SetRelativeLocation({30,(W*.96-A.X)/Unit-7.6*Scale,(A.Y-H*.955)/Unit+12*Scale});
 }
+int SelectedRow=0;
+int CatalogHit(FVector2D P)const{
+ if(P.X<.04||P.X>.96)return 0;
+ if(P.Y>=.2&&P.Y<.74)return 10+int((P.Y-.2)/.09);
+ if(P.Y>=.78&&P.Y<.875)return 5;
+ return 0;
+}
 int PhoneHit(FVector2D Pixel)const{
  if(!PhoneOpen||ScreenSize.X<=0||ScreenSize.Y<=0)return 0;
  const FVector2D P=(Pixel-ScreenOrigin)/ScreenSize;
  if(P.X<0||P.X>1||P.Y>1)return 0;
  if(P.Y>=.90)return Page!=App::Home&&P.X<.5?4:3;
- if(Page!=App::Home)return P.X>=.07&&P.X<=.93&&P.Y>=.61&&P.Y<=.737?5:0;
+ if(Page!=App::Home)return CatalogHit(P);
  if(P.Y<.34||P.Y>.65)return 0;
  if(P.X>=.04&&P.X<=.47)return 1;
  if(P.X>=.53&&P.X<=.96)return 2;
@@ -152,11 +159,19 @@ void SetPhone(bool Open){
  }
 }
 void ClickPhone(FVector2D Pixel){
- switch(PhoneHit(Pixel)){
+ const int Hit=PhoneHit(Pixel);
+ if(Hit>=10&&Hit<=15){SelectedRow=Hit-10;Until=0;return;}
+ if((Hit==1||Hit==2)&&PhoneRoot.IsValid()){PhoneRoot->SetVisibility(false,true);SelectedRow=0;Until=0;}
+ switch(Hit){
   case 1:Page=App::Order;break;
   case 2:Page=App::Upgrade;break;
-  case 4:Page=App::Home;break;
-  case 5:if(Page==App::Order)OrderBatch();else if(Page==App::Upgrade)UpgradeCart();break;
+  case 4:Page=App::Home;if(PhoneRoot.IsValid())PhoneRoot->SetVisibility(true,true);break;
+  case 5:
+   if(!SelectedRow){if(Page==App::Order)OrderBatch();else UpgradeCart();}
+   else if(Page==App::Order&&Has(SelectedRow))OrderGoods(SelectedRow);
+   else if(Page==App::Upgrade&&!Has(SelectedRow))Unlock(SelectedRow);
+   else {Page=Page==App::Order?App::Upgrade:App::Order;Until=0;}
+   break;
   case 3:SetPhone(false);break;
  }
 }
@@ -217,16 +232,6 @@ void DrawPhone(AHUD* HUD,UFont* Font,float W,float H){
    Center(Id==1?TEXT("Sipariş"):TEXT("Geliştirme"),X,.564f,.39f,.061f,Ink);
   }
   Center(State==Job::Outbound?TEXT("Kurye yolda"):State==Job::Waiting?TEXT("Kurye tezgâhta"):TEXT("Haliç Simit"),.5f,.697f,.88f,.05f,Muted);
- }else{
-  bool Order=Page==App::Order;
-  Box(.04f,.285f,.92f,.49f,Card);
-  Center(Order?TEXT("Pastane siparişi"):TEXT("Vitrin geliştirme"),.5f,.32f,.84f,.073f,Ink);
-  Center(Order?Offer():FString::Printf(TEXT("Kademe %d/2   /   %d cm   /   %d simit"),CartLevel,192+48*CartLevel,Capacity()),.5f,.425f,.84f,.059f,Ink);
-  FString Info=Order?(State==Job::Outbound?TEXT("Kurye yolda"):State==Job::Waiting?TEXT("Tezgâhta teslim al"):Stocking?TEXT("Koliyi vitrine diz"):State==Job::Returning?TEXT("Kurye dönüyor"):Stock?TEXT("Vitrini boşalt"):Cash<BaseBatch*UnitCost?TEXT("Yetersiz bakiye"):Quote()<Capacity()?TEXT("Bakiyene uygun koli"):TEXT("Tam kapasite")):
-   (CartLevel==2?FString(TEXT("En yüksek kademe")):FString::Printf(TEXT("%d TL   /   %d cm   /   %d simit"),UpgradePrice(),240+48*CartLevel,CapacityAt(CartLevel+1)));
-  Center(Info,.5f,.512f,.84f,.052f,Muted);
-  Box(.07f,.61f,.86f,.127f,Hover==5?Ink:Teal);
-  Center(Order?TEXT("Sipariş ver"):CartLevel==2?TEXT("Tamamlandı"):TEXT("Vitrini genişlet"),.5f,.641f,.8f,.062f,Card);
  }
  if(WriteFailed||ReadOnly)Center(TEXT("Kayıt yapılamadı"),.5f,.806f,.93f,.052f,Ink);
  else if(Clock<Until)Center(Notice,.5f,.806f,.93f,.052f,Ink);

@@ -39,6 +39,22 @@ Boş vitrin için pastanede **E** ile veya telefondan sipariş verebilirsin. Her
 
 Örneğin ikinci kademede 400 TL varsa 36 simitlik koli 360 TL olarak gösterilir. Bakiyen 240 TL altındaysa sipariş verilmez. Vitrine dizmeye ara verirsen kayıt, ödediğin koli miktarını ve kaç simit dizdiğini saklar.
 
+## Seviye puanları ve ürünler
+
+Her 500 TL tamamlanmış satış için 1 puan kazanırsın. Bahşişler hariç tutulur. Harcamalar ve gün değişimi ilerlemeyi düşürmez. Eski kayıtlarda geçerli günün simit satışları hesaba katılır.
+
+**P → Geliştirme** ekranından istediğin ürünü seçip 1 puanla aç. **P → Sipariş** ekranında açık bir ürün seçip altılı paket sipariş et. Kuryenin yanındayken **E** ile teslim alınca üst rafa dizilir. Her ürün için raf kapasitesi 12 adettir.
+
+| Ürün | 6 adet alış | Tek satış |
+| --- | ---: | ---: |
+| Poğaça | 72 TL | 20 TL |
+| Ayran | 48 TL | 15 TL |
+| Su | 24 TL | 10 TL |
+| Meyve suyu | 72 TL | 20 TL |
+| Kola | 90 TL | 25 TL |
+
+Bazı müşteriler simit yanında stoktaki bir üründen bir adet ister. Siparişte görünen ek ürün **R** ile kese tesliminde otomatik verilir. Kasa ve POS toplamı ek ürünü içerir.
+
 ## Hızlı servis
 
 1. Ön cama bak ve **E** ile yukarı kaydır. Aynı tuşla kapatabilirsin. Camın konumu kaydedilir.
