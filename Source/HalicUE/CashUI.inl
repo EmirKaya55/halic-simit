@@ -42,7 +42,8 @@ void DrawPayment(AHUD* HUD,UCanvas* Canvas,float W,float H){
  const float S=FMath::Min(W/560.f,H/680.f);
  auto* PC=HUD->GetOwningPlayerController();
  const bool Till=Game.Pay==Halic::Shop::Payment::Counting;
- const FVector Target=Till?Game.TillPoint()+FVector(0,0,40):Game.Buyers[Game.Waiting]->GetActorLocation()+FVector(0,0,177);
+ const bool Card=Game.CardOrder();
+ const FVector Target=Card?Game.PosPoint()+FVector(0,0,38):Till?Game.TillPoint()+FVector(0,0,40):Game.Buyers[Game.Waiting]->GetActorLocation()+FVector(0,0,177);
  FVector2D Pt;
  if(!PC->ProjectWorldLocationToScreen(Target,Pt,true))Pt={W*.5,H*.22};
  const float X=FMath::Clamp(float(Pt.X)-124*S,10*S,W-258*S);
@@ -52,7 +53,12 @@ void DrawPayment(AHUD* HUD,UCanvas* Canvas,float W,float H){
   FTextItem Item(Str,16*S,true,C);auto B=Item.Fit(Canvas,224*S);
   Canvas->DrawItem(Item,X+124*S-B.X*.5,Y+T*S-B.Y*.5);
  };
+ if(Card){
+  Line(Till?TEXT("POS   /   Kartlı ödeme"):Game.TapTime<.94?TEXT("Kart okunuyor…"):TEXT("Onaylandı"),19,Mint);
+  Line(FString::Printf(TEXT("%d simit   /   %d TL"),Game.Requested(),Game.Due()),46,Cream);
+ }else{
  Line(Till?TEXT("KASA"):Game.Pay==Halic::Shop::Payment::Offered?TEXT("Nakit ödeme"):TEXT("Para üstü bekliyorum"),19,Gold);
  Line(FString::Printf(TEXT("Tutar %d TL   /   Nakit %d TL"),Game.Due(),Game.Tender),46,Cream);
+ }
  HUD->DrawRect(Game.AtTill?Gold:Cream,W*.5-2,H*.5-2,4,4);
 }

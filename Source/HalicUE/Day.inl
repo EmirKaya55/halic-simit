@@ -53,12 +53,17 @@ bool Read(int I,Record& R)const{
   }
   if(R.Unloading>1)return false;
  }
- // Reserved bits 5..25 store payment stage, tender, locked tip and selected sum.
+ // Reserved bit 26 selects card. Bits 5..25 store payment stage, tender, locked tip and selected sum.
  if(R.Version==7&&((R.Reserved>>5)&3u)){
   const int N=1+int((R.Reserved>>3)&3u),Bill=(R.Reserved>>7)&255,Sum=(R.Reserved>>18)&255;
   if(R.Client<0||R.Count<N||R.Unloading||R.Seconds>=Duration||((R.Reserved>>15)&7)>5)return false;
+  if(R.Reserved&(1u<<26)){
+   const uint32 PhaseCode=(R.Reserved>>5)&3u;
+   if(PhaseCode==1||Bill||Sum>99||(PhaseCode==3&&Sum!=15*N))return false;
+  }else{
   if((Bill!=20&&Bill!=50&&Bill!=100&&Bill!=200)||Bill<=15*N||Sum>Bill||Sum%5)return false;
   if(((R.Reserved>>5)&3u)==3&&Sum+15*N!=Bill)return false;
+  }
  }
  if(R.Magic!=0x484C4331||R.Serial==0)return false;
  if(R.Version==2&&(((R.AtCart>>12)&3u)>2||(R.AtCart>>14)>3))return false;

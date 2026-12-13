@@ -60,7 +60,8 @@ void BuildRegister(){
  PositionTill(0);
 }
 void PositionTill(double Dt){
- Slide=FMath::Clamp(Slide+(TillOpen?1.:-1.)*Dt*5.,0.,1.);
+ Slide=FMath::Clamp(Slide+(TillOpen&&!CardOrder()?1.:-1.)*Dt*5.,0.,1.);
+ Terminal->SetWorldLocation(PosPoint());Light->SetWorldLocation(PosPoint()+FVector(0,0,3));
  Register->SetWorldLocation(TillPoint());
  Drawer->SetWorldLocation(TillPoint()-FVector(18*Slide,0,0));
 }
@@ -75,9 +76,10 @@ void SetTill(APlayerController* PC,bool Open){
  }else PC->SetInputMode(FInputModeGameOnly());
 }
 uint32 PaymentBits()const{
- return Paying()?(uint32(Pay)<<5)|(uint32(Tender)<<7)|(uint32(LockedTip)<<15)|(uint32(Selected)<<18):0u;
+ return (CardOrder()?(1u<<26):0u)|(Paying()?(uint32(Pay)<<5)|(uint32(Tender)<<7)|(uint32(LockedTip)<<15)|(uint32(Selected)<<18):0u);
 }
 void RestorePayment(uint32 Bits){
+ if(Waiting>=0)Requests[Waiting].Card=(Bits&(1u<<26))!=0;
  Pay=Payment((Bits>>5)&3);
  if(!Paying())return;
  Tender=(Bits>>7)&255;LockedTip=(Bits>>15)&7;Selected=(Bits>>18)&255;
@@ -85,7 +87,7 @@ void RestorePayment(uint32 Bits){
  Holding[Waiting]=Clock+8;
  for(int I=0;I<Requested();I++)Rings[Stock-1-I]->SetActorHiddenInGame(true);
 }
-void OfferCash(){
+void OfferPayment(){
  if(!Filled()||Paying())return;
  Pay=Payment::Offered;
  Tender=Due()==15?20:50;
@@ -93,6 +95,7 @@ void OfferCash(){
  if(Roll>90)Tender=200;
  else if(Roll>65)Tender=100;
  else if(Roll>35)Tender=50;
+ if(CardOrder()){Pay=Payment::Counting;Tender=0;TapTime=0;}
  LockedTip=Bonus();Selected=0;
  Station.Packed[Waiting]=true;Holding[Waiting]=Clock+8;
  Station.ResetTools();Tip={};CanHandOver=false;Until=0;
@@ -131,18 +134,19 @@ int TillHit(APlayerController* PC)const{
 }
 void PaymentInput(APlayerController* PC,bool Use,bool Give){
  FVector Eye;FRotator View;PC->GetPlayerViewPoint(Eye,View);
- const FVector To=TillPoint()-Eye;
+ const FVector To=(CardOrder()?PosPoint():TillPoint())-Eye;
  AtTill=To.Size()<178&&View.Vector().Dot(To.GetSafeNormal())>.85;
  ByBuyer=(XY(PC->GetPawn())-XY(Buyers[Waiting])).Size()<100.+ServiceRadius();
  if(TillOpen){
   if(Use){SetTill(PC,false);return;}
+  if(CardOrder()){PosInput(PC);return;}
   const FKey Keys[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::BackSpace,EKeys::Enter};
   for(int I=0;I<7;I++)if(PC->WasInputKeyJustPressed(Keys[I])){TillButton(PC,I);return;}
   if(PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))TillButton(PC,TillHit(PC));
  }else if(Pay==Payment::Offered&&ByBuyer&&Use){
   Pay=Payment::Counting;Save();
  }else if(Pay==Payment::Counting&&AtTill&&Use)SetTill(PC,true);
- else if(Pay==Payment::Returning&&ByBuyer&&Give)Sell(Waiting);
+ else if(!CardOrder()&&Pay==Payment::Returning&&ByBuyer&&Give)Sell(Waiting);
 }
 int Printed=0;
 UProceduralMeshComponent* Numerals=nullptr;
@@ -167,6 +171,12 @@ void PrintAmount(int Amount){
 }
 double ArmReach=0;
 void ShowMoney(APlayerController* PC,double Dt){
+ BankCard->SetVisibility(Paying()&&CardOrder());
+ if(Paying()&&CardOrder()){
+  Note->SetVisibility(false);
+  if(Numerals)Numerals->SetVisibility(false);
+  TapCard(Dt);return;
+ }
  Note->SetVisibility(Paying()&&!TillOpen);
  if(Numerals)Numerals->SetVisibility(Paying()&&!TillOpen);
  if(!Paying()){ArmReach=0;return;}
@@ -195,6 +205,10 @@ void ShowMoney(APlayerController* PC,double Dt){
  Numerals->SetWorldTransform(Note->GetComponentTransform());
 }
 FString PaymentHint()const{
+ if(CardOrder()){
+  if(Pay==Payment::Returning)return TapTime<.94?TEXT("Müşteri kartını okutuyor…"):TEXT("Ödeme onaylandı");
+  return AtTill?TEXT("E   ·   POS cihazına tutar gir"):TEXT("Kasanın yanındaki POS cihazına yaklaş ve bak");
+ }
  if(Pay!=Payment::Counting&&!ByBuyer)return TEXT("Para alışverişi için müşteriye yaklaş");
  if(Pay==Payment::Offered)return FString::Printf(TEXT("E   ·   Müşteriden %d TL al"),Tender);
  if(Pay==Payment::Counting)return AtTill?TEXT("E   ·   Kasayı aç"):TEXT("Sağdaki kasaya yaklaş ve bak");

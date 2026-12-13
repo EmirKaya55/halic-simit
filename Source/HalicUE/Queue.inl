@@ -87,6 +87,7 @@ void QueueStep(double Dt){
     End=0;Waiting=I;Near[I]=false;
     auto& R=Requests[I];R={};
     R.Quantity=NoSave?1:ChooseQuantity();
+    R.Card=NoSave?CardTest:FMath::RandBool();
     R.TipUntil=Clock+Patience;R.VisibleUntil=R.TipUntil;
    }
   }

@@ -31,7 +31,7 @@ void DrawCustomerRequests(AHUD* HUD,UCanvas* Canvas,float W,float H){
   float Ratio=float(Game.Left()/Game.Patience);
   FLinearColor Green(.11f,.94f,.38f),Amber(1,.62f,.055f),Red(1,.075f,.05f);
   FLinearColor Tint=Ratio>.5f?FMath::Lerp(Amber,Green,Ratio*2-1):FMath::Lerp(Red,Amber,Ratio*2);
-  Text(FString::Printf(TEXT("%d simit %s"),R.Quantity,Ratio>.25f?TEXT("lütfen"):TEXT("· Acele lütfen!")),14,20,17,Cream);
+  Text(FString::Printf(TEXT("%d simit   ·   %s"),R.Quantity,R.Card?TEXT("Kart"):TEXT("Nakit")),14,20,17,Cream);
   Text(FString::Printf(TEXT("%.1f sn"),FMath::CeilToDouble(Game.Left()*10)/10),300,20,17,Tint,1);
   HUD->DrawRect(Border,X+14*S,Y+38*S,286*S,7*S);
   HUD->DrawRect(Tint,X+14*S,Y+38*S,286*S*Ratio,7*S);

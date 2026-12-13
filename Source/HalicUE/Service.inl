@@ -9,8 +9,10 @@ bool Filled()const{
 void Sell(int I){
  if(I<0||I!=Waiting||Stock<Requested())return;
  if(Paying()){
-  if(Pay!=Payment::Returning||Selected+Due()!=Tender)return;
+  if(Pay!=Payment::Returning)return;
+  if(CardOrder()?(Selected!=Due()||TapTime<2.35):(Selected+Due()!=Tender))return;
  }else if(!Filled())return;
+ const bool CardPaid=CardOrder();
  const int Count=Requested();
  const int Amount=Paying()?LockedTip:Bonus();
  Pay=Payment::None;Tender=Selected=LockedTip=0;
@@ -22,7 +24,7 @@ void Sell(int I){
  Hands[I]->SetActorHiddenInGame(false);
  Station.Sack=false;
  Depart(I,true);
- Say(FString::Printf(TEXT("%d simit  +%d TL   |   Bahşiş +%d TL"),Count,Count*15,Amount));
+ Say(FString::Printf(TEXT("%s   ·   %d simit  +%d TL   |   Bahşiş +%d TL"),CardPaid?TEXT("Kart onaylandı"):TEXT("Nakit"),Count,Count*15,Amount));
 }
 bool LookingGlass=false,ByTools=false,ByCart=false;
 int ToolTarget=0;
@@ -70,7 +72,7 @@ void Handle(APlayerController* PC,Action Key,bool AtCart){
  }
  if(Key==Action::Give&&CanHandOver){
   if((NoSave&&!TillTest)||Test!=0)Sell(Waiting);
-  else OfferCash();
+  else OfferPayment();
  }
 }
 void Serve(APlayerController* PC,bool AtCart,bool Simulate){
