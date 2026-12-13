@@ -64,7 +64,8 @@ struct Shop
  bool Ready=false;
  ServingStation Station;
  TipOrder Tip;
- int TipCount=0;
+ int TipTotal=0;
+#include "Queue.inl"
 #include "Phone.inl"
 #include "Day.inl"
 #include "Stocking.inl"
@@ -187,6 +188,7 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  const bool FacingDisplay=Stocking&&AtDisplay(PC);
  const bool VerifyService=NoSave&&FParse::Param(FCommandLine::Get(),TEXT("HalicKontrol"));
  const bool Simulate=VerifyService||Test==2;
+ const bool QueueQA=NoSave&&FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest"));
  if(PC->WasInputKeyJustPressed(EKeys::P)&&!Pushing&&!Tip.Active())SetPhone(!PhoneOpen);
  else if(PhoneOpen){
   PositionPhone(PC);
@@ -195,7 +197,7 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  }else if(!Pushing&&PC->WasInputKeyJustPressed(EKeys::E))Interact(Counter,Close);
  Advance(Dt);
  if(Stocking)UpdateStocking(PC,Simulate||(FacingDisplay&&!PhoneOpen&&PC->IsInputKeyDown(EKeys::E)),Dt);
- Serve(PC,!Pushing&&(P-SalesCounter-CartOffset).Size()<150.,Simulate);
+ QueueStep(Dt);Serve(PC,QueueQA||(!Pushing&&(P-SalesCounter-CartOffset).Size()<150.),Simulate);
  if(!Stocking){
   const double Progress=Tip.Active()?FMath::Clamp(1.-(Tip.ReadyAt-Clock)/TipOrder::WrapSeconds,0.,1.):0.;
   Station.Update(Rings[0],Stock,Tip.Active(),Progress);
@@ -271,7 +273,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   if(Page!=Panel::Hidden){DrawMenu(HUD,Canvas,W,H);return;} if(Game.Closed){Summary(HUD,Canvas,W,H);return;}
   if(auto* Font=GEngine->GetLargeFont()){
    if(Game.PhoneOpen){Game.DrawPhone(HUD,Font,W,H);return;}
-   DrawCustomerRequests(HUD,Font,W,H);
+   DrawCustomerRequests(HUD,Canvas,W,H);
   }
   const float S=FMath::Min(W/620.f,H/640.f);
   const float PadX=16.f*S,PadY=8.f*S;
@@ -300,7 +302,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    Game=Halic::Shop();Game.Start(W,PC);
    if(!Preview)Coast::Morning(W);
    MenuTest=FParse::Param(FCommandLine::Get(),TEXT("HalicMenuTest"));
-   if(Game.Ready)Game.Resume(PC,Preview||bVerify||MenuTest);
+   if(Game.Ready)Game.Resume(PC,Preview||bVerify||MenuTest||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")));
    PrevView=PC->GetControlRotation();Preferences(true);
   }
   if(Preview)Coast::Preview(W,PC);
@@ -309,6 +311,29 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   const int Balance=Game.Cash;
   if(Game.Ready){Game.Run(PC,FMath::Min(.25f,Delta));if(Game.Test)TestDay(PC);}
 
+  if(Game.Ready&&FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest"))){
+   static int Step=0,First=-1;
+   static FVector Start;
+   static double Drift=0;
+   auto Shot=[](const TCHAR* N){FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/N),false,false);};
+   if(!Step){
+    Game.Stock=24;Step=1;
+    for(auto* A:Game.Rings)A->SetActorHiddenInGame(false);
+    PC->SetControlRotation(FRotator(-4,25,0));
+   }else if(Game.Waiting>=0){
+    if(Step==1){First=Game.Waiting;Start=Game.Buyers[First]->GetActorLocation();Step=2;}
+    if(First==Game.Waiting)Drift=FMath::Max(Drift,FVector::Distance(Start,Game.Buyers[First]->GetActorLocation()));
+    if(Step==2&&Game.Left()<18){Shot(TEXT("Sabir.png"));Step=3;}
+    if(Step==3&&Game.Left()<3){Shot(TEXT("SabirSon.png"));Step=4;}
+    if(Step==4&&Game.Waiting!=First&&Game.Sold==0&&Game.Stock==24)Step=5;
+    if(Step==5&&Game.Left()<19){Game.Serve(PC,true,true);if(Game.Sold)Step=6;}
+    if(Step==6&&Game.Left()<6){Game.Serve(PC,true,true);if(Game.Sold==2)Step=7;}
+   }
+   if(Step==7||Game.Clock>55){
+    FFileHelper::SaveStringToFile(FString::Printf(TEXT("Stage=%d Drift=%.2f Stock=%d Sold=%d Tips=%d Cash=%d Profit=%d"),Step,Drift,Game.Stock,Game.Sold,Game.TipTotal,Game.Cash,Game.DailyProfit()),*(FPaths::ProjectSavedDir()/TEXT("QueueQA.txt")));
+    FPlatformMisc::RequestExit(false);
+   }
+  }
   if(Game.Cash!=Balance)Audio(true); if(bVerify){
    static int Stage=0;
 #if !UE_BUILD_SHIPPING

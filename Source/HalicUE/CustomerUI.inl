@@ -1,61 +1,37 @@
-void DrawCustomerRequests(AHUD* HUD,UFont* Font,float W,float H){
+void DrawCustomerRequests(AHUD* HUD,UCanvas* Canvas,float W,float H){
+ using namespace HalicUI;
  auto* PC=HUD->GetOwningPlayerController();
- if(!PC||!PC->GetPawn()||(Halic::Shop::XY(PC->GetPawn())-Halic::SalesCounter-Game.CartOffset).SizeSquared()>FMath::Square(750.))return;
-
- struct Bubble {
-  FBox2D Box;
-  FVector2D Anchor;
-  FString Message;
-  FLinearColor Color;
-  float Scale;
- };
- TArray<Bubble,TInlineAllocator<12>> Bubbles;
- const TCHAR* OrderLines[]={TEXT("Bir simit alabilir miyim?"),TEXT("Bir simit lütfen."),TEXT("Bana bir simit verir misiniz?")};
- const FLinearColor Ink(.009f,.025f,.036f,.96f),Cream(1,.95f,.83f),Gold(1,.69f,.28f),Mint(.48f,1,.68f);
- const float Unit=FMath::Clamp(H/800.f,.65f,1.65f);
- const float Padding=8*Unit,Margin=12*Unit;
-
- for(int Slot=0;Slot<12;Slot++){
-  const int i=(Slot+FMath::Max(0,Game.FocusBuyer))%12;
-  const bool Selected=i==Game.FocusBuyer;
-  const auto& Request=Game.Requests[i];
-  if(Request.VisibleUntil<=Game.Clock)continue;
-  const AActor* Buyer=Game.Buyers[i];
-  if(!IsValid(Buyer)||Buyer->IsHidden())continue;
-  FVector2D Anchor;
-  if(!PC->ProjectWorldLocationToScreen(Buyer->GetActorLocation()+FVector(0,0,180),Anchor,true)
-     ||Anchor.X<0||Anchor.X>W||Anchor.Y<0||Anchor.Y>H*.82f)continue;
-
-  const bool Empty=Game.Tip.AvailableFor(i,Game.Stock)==0&&!Request.Bought;
-  FString Message=Request.Bought?TEXT("Teşekkürler!"):Empty?TEXT("1 simit · Stok yok"):OrderLines[i%UE_ARRAY_COUNT(OrderLines)];
-  if(Selected)Message=!Game.Tip.Active()?TEXT("F · Maşayla al"):
-   !Game.Tip.Ready(Game.Clock)?TEXT("Paketleniyor…"):
-   !Game.CanHandOver?TEXT("Kese hazır"):TEXT("R · Keseyi ver");
-  float TextW=0,TextH=0;
-  HUD->GetTextSize(Message,TextW,TextH,Font,1.f);
-  const float Scale=FMath::Min(20*Unit/FMath::Max(1.f,TextH),(W-2*(Margin+Padding))/FMath::Max(1.f,TextW));
-  if(Scale<=0)continue;
-
-  const FVector2D Size(TextW*Scale+2*Padding,TextH*Scale+2*Padding);
-  const double X=FMath::Clamp(Anchor.X-Size.X*.5,double(Margin),W-Margin-Size.X);
-  const double Y=Anchor.Y-Size.Y-Margin;
-  for(int Lane=0;Lane<3;Lane++){
-   const FVector2D Top(X,Y-Lane*(Size.Y+Margin));
-   if(Top.Y<H*.115f)break;
-   const FBox2D Box(Top,Top+Size);
-   if(Bubbles.ContainsByPredicate([&Box,Padding](const Bubble& Other){return Other.Box.ExpandBy(Padding).Intersect(Box);}))continue;
-   Bubbles.Add({Box,Anchor,MoveTemp(Message),Request.Bought?Mint:(Selected||Empty)?Gold:Cream,Scale});
-   break;
+ if(!PC||!PC->GetPawn()||(Halic::Shop::XY(PC->GetPawn())-Halic::SalesCounter-Game.CartOffset).Size()>750)return;
+ const float S=FMath::Min(W/570.f,H/780.f);
+ for(int I=0;I<12;I++){
+  const auto& R=Game.Requests[I];
+  if(R.VisibleUntil<=Game.Clock)continue;
+  bool Active=I==Game.Waiting;
+  FVector2D Point;
+  bool Visible=PC->ProjectWorldLocationToScreen(Game.Buyers[I]->GetActorLocation()+FVector(0,0,176),Point,true);
+  if(!Active&&(!Visible||Point.X<0||Point.X>W||Point.Y<0||Point.Y>H))continue;
+  if(!Visible||Point.Y<0||Point.Y>H||Point.X<0||Point.X>W)Point=FVector2D(W*.5,H*.29);
+  float Width=Active?314:194,Height=Active?88:38;
+  float X=FMath::Clamp(float(Point.X)-Width*S/2,14*S,W-(Width+14)*S);
+  float Y=FMath::Clamp(float(Point.Y)-(Height+12)*S,92*S,H-(Height+138)*S);
+  auto Text=[&](FString Str,float Left,float Top,float Size,FLinearColor Color,float Align=0){
+   FTextItem Item(Str,Size*S,true,Color);
+   auto B=Item.Fit(Canvas,(Width-24)*S);
+   Canvas->DrawItem(Item,X+Left*S-Align*B.X,Y+Top*S-B.Y*.5);
+  };
+  HUD->DrawRect(Ink,X,Y,Width*S,Height*S);
+  if(!Active){
+   Text(R.Bought?TEXT("Teşekkürler!"):TEXT("Vaktim kalmadı!"),97,19,15,R.Bought?Mint:Gold,.5);
+   continue;
   }
- }
- for(const Bubble& Entry:Bubbles){
-  const auto& Box=Entry.Box;
-  const float PointerX=FMath::Clamp(Entry.Anchor.X,Box.Min.X+Padding,Box.Max.X-Padding);
-  HUD->DrawLine(PointerX,Box.Max.Y,Entry.Anchor.X,Entry.Anchor.Y,Ink,3*Unit);
- }
- for(const Bubble& Entry:Bubbles){
-  const auto& Box=Entry.Box;
-  HUD->DrawRect(Ink,Box.Min.X,Box.Min.Y,Box.GetSize().X,Box.GetSize().Y);
-  HUD->DrawText(Entry.Message,Entry.Color,Box.Min.X+Padding,Box.Min.Y+Padding,Font,Entry.Scale);
+  float Ratio=float(Game.Left()/Game.Patience);
+  FLinearColor Green(.11f,.94f,.38f),Amber(1,.62f,.055f),Red(1,.075f,.05f);
+  FLinearColor Tint=Ratio>.5f?FMath::Lerp(Amber,Green,Ratio*2-1):FMath::Lerp(Red,Amber,Ratio*2);
+  Text(Ratio>.6f?TEXT("Bir simit lütfen"):Ratio>.25f?TEXT("Bekliyorum…"):TEXT("Acele lütfen!"),14,20,16,Cream);
+  Text(FString::Printf(TEXT("%.1f sn"),FMath::CeilToDouble(Game.Left()*10)/10),300,20,17,Tint,1);
+  HUD->DrawRect(Border,X+14*S,Y+38*S,286*S,7*S);
+  HUD->DrawRect(Tint,X+14*S,Y+38*S,286*S*Ratio,7*S);
+  Text(FString::Printf(TEXT("Bahşiş  +%d TL"),Game.Bonus()),14,65,15,Tint);
+  Text(Game.FocusBuyer<0?TEXT("Servise gel"):!Game.Tip.Active()?TEXT("F   Hazırla"):Game.CanHandOver?TEXT("R   Teslim et"):Game.Tip.Ready(Game.Clock)?TEXT("Yaklaş"):TEXT("Hazırlanıyor"),300,65,14,Gold,1);
  }
 }

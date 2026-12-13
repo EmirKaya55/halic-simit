@@ -33,7 +33,7 @@ Telefonla da aynı pastaneden 24 simit sipariş edebilirsin. Teslim almak için 
 
 ## Hızlı servis
 
-Arabanın müşteri tarafında, servis noktasının 1,5 metre yakınında bekle. Arabanın yanındaki küçük sehpada maşa, simit tepsisi ve kese kâğıtları bulunur. Altın renkli sipariş balonunu görünce **F** ile maşayı kullan. Maşa tepsideki simidi alıp keseye bırakır. Paketleme 0,4 saniye sürer. Müşteriye yaklaş ve teslim uyarısını görünce **R** ile keseyi müşteriye ver. Maşa yerine döner, yeni kese ücretsiz açılır. İstekten itibaren 3 saniye içinde, müşteri uzaklaşmadan teslim edersen 15 TL satış gelirine **5 TL bahşiş** eklenir. Üç saniyeden sonra müşteri hâlâ yakındaysa **R** ile 15 TL karşılığında teslim edebilirsin.
+Arabanın müşteri tarafında, servis noktasının 1,5 metre yakınında bekle. Arabanın yanındaki küçük sehpada maşa, simit tepsisi ve kese kâğıtları bulunur. Müşterinin başında sayaç belirdiğinde **F** ile maşayı kullan. Maşa tepsideki simidi alıp keseye bırakır. Paketleme 0,4 saniye sürer. Müşteriye yaklaş ve teslim uyarısını görünce **R** ile keseyi müşteriye ver. Maşa yerine döner, yeni kese ücretsiz açılır. Sıranın başına gelen müşteri **20 saniye** bekler. Gösterge yeşilden sarıya, sonra kırmızıya döner. Teslim anındaki bahşiş ilk 4 saniyede **5 TL** olur ve her 4 saniyede 1 TL azalır. Süre dolarsa müşteri ayrılır, simit stokta kalır ve sıradaki müşterinin kendi süresi başlar.
 
 Arabadan uzaklaşırsan veya müşteri giderse hazırlık iptal olur. Yalnızca teslim ettiğin simit stoktan düşer. Yarım kalan hazırlık kayıt yüklenince veya gün değişince iptal olur. Kazandığın bahşiş kasada kalır ve o günün kârına eklenir.
 

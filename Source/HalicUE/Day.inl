@@ -1,4 +1,4 @@
-﻿// Included in Shop. All times are active game seconds.
+// Included in Shop. All times are active game seconds.
 static constexpr double Duration=240.;
 int Day=1;
 double Elapsed=0,LastWrite=0,LastSun=-1;
@@ -19,7 +19,10 @@ struct Record {
  double HandTime[12];
  uint32 AtCart,Unloading;
  double OffsetX,OffsetY;
- uint32 Reserved,Checksum;
+ uint32 Reserved,V6Checksum;
+ double WalkPhase[12],Remaining;
+ int32 Client,Tips;
+ uint32 Checksum;
 };
 static uint32 Digest(const Record& R){
  return FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,Checksum));
@@ -31,7 +34,7 @@ bool Read(int I,Record& R)const{
  const int32 LegacyPayload=STRUCT_OFFSET(Record,Unloading);
  const int32 LegacySize=LegacyPayload+sizeof(uint32);
  const int64 Size=IFileManager::Get().FileSize(*Slot(I));
- if((Size!=LegacySize&&Size!=int64(sizeof(Record)))||!FFileHelper::LoadFileToArray(Bytes,*Slot(I))||Bytes.Num()!=Size)return false;
+ const int32 Size6=STRUCT_OFFSET(Record,WalkPhase); if((Size!=Size6&&Size!=LegacySize&&Size!=int64(sizeof(Record)))||!FFileHelper::LoadFileToArray(Bytes,*Slot(I))||Bytes.Num()!=Size)return false;
  if(Size==LegacySize){
   uint32 LegacyCRC;
   FMemory::Memcpy(&LegacyCRC,Bytes.GetData()+LegacyPayload,sizeof(LegacyCRC));
@@ -41,8 +44,14 @@ bool Read(int I,Record& R)const{
   if(R.Version<1||R.Version>5)return false;
   R.Unloading=R.Version==5;
  }else{
-  FMemory::Memcpy(&R,Bytes.GetData(),sizeof(R));
-  if(R.Version!=6||R.Checksum!=Digest(R)||R.Unloading>1)return false;
+  R={};FMemory::Memcpy(&R,Bytes.GetData(),Size);
+  if(Size==Size6){
+   if(R.V6Checksum!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,V6Checksum))||R.Version!=6)return false;
+  }else{
+   if(R.Version!=7||R.Checksum!=Digest(R)||R.Client< -1||R.Client>=12||R.Tips<0||R.Tips>50000||!(R.Remaining>=0&&R.Remaining<=20.001))return false;
+   for(double T:R.WalkPhase)if(!(T>=-27&&T<=27))return false;
+  }
+  if(R.Unloading>1)return false;
  }
  if(R.Magic!=0x484C4331||R.Serial==0)return false;
  if(R.Version==2&&(((R.AtCart>>12)&3u)>2||(R.AtCart>>14)>3))return false;
@@ -60,15 +69,17 @@ void Save(){
  if(!PC||!PC->GetPawn())return;
  LastWrite=Clock;
  Record R{};
- R.Magic=0x484C4331;R.Version=6;R.Serial=Generation+1;
+ R.Magic=0x484C4331;R.Version=7;R.Serial=Generation+1;
  R.Unloading=Stocking;R.OffsetX=CartOffset.X;R.OffsetY=CartOffset.Y;
  R.Date=Day;R.Seconds=Elapsed;R.Money=Cash;R.Count=Stock;R.Sales=Sold;
  const auto P=PC->GetPawn()->GetActorLocation();
  const auto View=PC->GetControlRotation();
  R.PlayerX=P.X;R.PlayerY=P.Y;R.PlayerZ=P.Z;R.Yaw=View.Yaw;R.Pitch=View.Pitch;
  R.Order=int(State);R.Waypoint=Dest;R.CourierX=Pos.X;R.CourierY=Pos.Y;R.Stride=Phase;R.Theta=Angle;
- // Bits 0–11 track customers. Bits 12–15 hold cart level and daily spend; the upper 16 hold tipped sales.
- R.AtCart=(uint32(CartLevel)<<12)|(uint32(UpgradeSpend/120)<<14)|(uint32(TipCount)<<16);
+ // Bits 0–11 track customers. Bits 12–15 hold cart level and daily spend; the upper 16 hold legacy tip counts.
+ R.AtCart=(uint32(CartLevel)<<12)|(uint32(UpgradeSpend/120)<<14);
+ R.Tips=TipTotal;R.Client=Waiting;R.Remaining=Left();
+ for(int I=0;I<12;I++)R.WalkPhase[I]=Walkers[I].Phase;
  if(City.IsValid())R.Timeline=City->GetCurrentTime().AsSeconds();
  for(int i=0;i<12;i++){
   if(Near[i])R.AtCart|=1u<<i;
@@ -95,7 +106,7 @@ void Freeze(APlayerController* PC,bool Stop){
 }
 void BeginDay(APlayerController* PC){
  Freeze(PC,false);
- UpgradeSpend=0;TipCount=0;Tip={};FocusBuyer=-1;
+ UpgradeSpend=0;TipTotal=0;if(Waiting>=0)Depart(Waiting,false);Tip={};FocusBuyer=-1;
  ++Day;Elapsed=0;Sold=0;Closed=false;Until=0;
  for(auto& Request:Requests)Request={};
  PC->GetPawn()->TeleportTo(Home,HomeView,false,true);
@@ -126,7 +137,7 @@ void Resume(APlayerController* PC,bool Skip){
   }
   if(auto* S=It->FindComponentByClass<USkyLightComponent>())Sky=S;
  }
- NoSave=Skip;
+ SetupWalkers();NoSave=Skip;
  if(Skip)return;
  FParse::Value(FCommandLine::Get(),TEXT("HalicGunTest="),Test);
  const FString Dir=FPaths::ProjectSavedDir()/TEXT("SaveGames");
@@ -142,7 +153,12 @@ void Resume(APlayerController* PC,bool Skip){
  }
  const Record& R=GoodA&&(!GoodB||A.Serial>B.Serial)?A:B;
  Generation=R.Serial;Day=R.Date;Elapsed=R.Seconds;Closed=Elapsed>=Duration;
- TipCount=R.Version>=3?int(R.AtCart>>16):0;
+ TipTotal=R.Version==7?R.Tips:(R.Version>=3?int(R.AtCart>>16)*5:0);
+ if(R.Version==7){
+  for(int I=0;I<12;I++)Walkers[I].Phase=R.WalkPhase[I];
+  Waiting=R.Client;
+  if(Waiting>=0)Requests[Waiting].VisibleUntil=Requests[Waiting].TipUntil=Clock+R.Remaining;
+ }
  const bool HasCartUpgrades=R.Version==2||R.Version>=4;
  CartLevel=HasCartUpgrades?int((R.AtCart>>12)&3u):0;
  UpgradeSpend=HasCartUpgrades?120*int((R.AtCart>>14)&3u):0;
@@ -170,7 +186,7 @@ void Resume(APlayerController* PC,bool Skip){
  UpdateSun();
  Say((ExistsA&&!GoodA)||(ExistsB&&!GoodB)?TEXT("Yedek kayıt yüklendi"):TEXT("Kayıttan devam ediliyor"));
 }
-int DailyProfit()const{return Sold*5+TipCount*TipValue-UpgradeSpend;}
+int DailyProfit()const{return Sold*5+TipTotal-UpgradeSpend;}
 void Run(APlayerController* PC,double Dt){
  if(NoSave){Tick(PC,Dt);return;}
  if(Closed){

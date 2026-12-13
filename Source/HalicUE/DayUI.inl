@@ -27,7 +27,7 @@ void Summary(AHUD* HUD,UCanvas* Canvas,float W,float H){
  Row(TEXT("Satılan simit"),Game.Sold,135,TEXT("adet"));
  Row(TEXT("Satış geliri"),Game.Sold*15,166,TEXT("TL"));
  Row(Game.UpgradeSpend?TEXT("Simit maliyeti + vitrin gideri"):TEXT("Satılan simitlerin maliyeti"),Game.Sold*10+Game.UpgradeSpend,197,TEXT("TL"));
- Row(TEXT("Bahşiş"),Game.TipCount*Halic::TipValue,228,TEXT("TL"));
+ Row(TEXT("Bahşiş"),Game.TipTotal,228,TEXT("TL"));
  Box(24,253,480,62,FLinearColor(.017f,.082f,.079f));
  Box(24,253,3,62,Mint);
  Text(TEXT("Günlük kâr"),40,284,17,Mint,0.f,true);

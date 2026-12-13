@@ -1,0 +1,93 @@
+// The city sequence drives traffic. Each pedestrian samples its own 54-second
+// walking loop, so stopping one customer never pauses another vehicle.
+struct Walker {
+ AActor* Part[11]{};
+ double Phase=0;
+};
+Walker Walkers[12];
+TArray<uint8> Steps;
+int Waiting=-1;
+static constexpr double Patience=20.;
+double Left()const{return Waiting<0?0.:FMath::Max(0.,Requests[Waiting].TipUntil-Clock);}
+int Bonus()const{return FMath::Clamp(FMath::CeilToInt(Left()/4.),0,5);}
+void SetupWalkers(){
+ if(!FFileHelper::LoadFileToArray(Steps,*(FPaths::ProjectContentDir()/TEXT("Halic/Walk.bin")))||Steps.Num()!=3084048){
+  Steps.Reset();return;
+ }
+ for(int I=0;I<12;I++){
+  auto& Walker=Walkers[I];
+  Walker.Phase=FMath::UnwindDegrees((2.25+4.5*I)*360./54.)*54./360.;
+  for(int J=0;J<11;J++){
+   Walker.Part[J]=Actors.FindRef(FName(*FString::Printf(TEXT("Yaya_%d_%d"),I,J)));
+   if(!Walker.Part[J]){Steps.Reset();return;}
+  }
+ }
+}
+void PlaceWalker(int I,bool Idle){
+ auto& Walker=Walkers[I];
+ const double Time=Walker.Phase;
+ const double Frame=(Time<0?Time+54.:Time)*12;
+ int A=FMath::FloorToInt(Frame)%648,B=(A+1)%648;
+ const double Alpha=Frame-FMath::FloorToDouble(Frame);
+ auto Sample=[&](int F,int J){
+  const float* V=reinterpret_cast<const float*>(Steps.GetData())+((I*649+F)*11+J)*9;
+  return FTransform(FRotator(V[4],V[5],V[3]),FVector(V[0],V[1],V[2]),FVector(V[6],V[7],V[8]));
+ };
+ const FVector Delta=FVector(CartOffset,0)*(1.-FMath::SmoothStep(3.,12.,FMath::Abs(Time)));
+ const double Stand=Idle?1.:1.-FMath::SmoothStep(0.,.28,FMath::Abs(Time));
+ for(int J=0;J<11;J++){
+  FTransform Move;
+  Move.Blend(Sample(A,J),Sample(B,J),Alpha);
+  if(Stand>0.){
+   FTransform Still=Sample(648,J);
+   if(Time<-.3){
+    const FRotator Turn(0,90,0);
+    const FVector OriginPoint=Sample(A,0).GetLocation();
+    const FVector Anchor(OriginPoint.X,OriginPoint.Y,180);
+    Still.SetLocation(Anchor+Turn.RotateVector(Still.GetLocation()-FVector(SalesCounter,180)));
+    Still.SetRotation(Turn.Quaternion()*Still.GetRotation());
+   }
+   FTransform Mixed;Mixed.Blend(Move,Still,Stand);Move=Mixed;
+  }
+  Move.AddToTranslation(Delta);
+  Walker.Part[J]->SetActorTransform(Move,false,nullptr,ETeleportType::TeleportPhysics);
+ }
+}
+void Depart(int I,bool Served){
+ auto& R=Requests[I];
+ R.Bought=Served;R.VisibleUntil=Clock+1.15;
+ R.TipUntil=0;
+ Walkers[I].Phase=.001;
+ Waiting=-1;FocusBuyer=-1;Tip={};CanHandOver=false;
+}
+void QueueStep(double Dt){
+ if(Steps.IsEmpty())return;
+ if(Waiting>=0&&(Left()<=0||!Stock||Pushing||Stocking)){
+  if(Tip.Active())Say(TEXT("Süre doldu · Simit stokta kaldı"));
+  Depart(Waiting,false);
+ }
+ const bool Open=Stock>0&&!Stocking&&!Pushing;
+ double Next[12];
+ for(int I=0;I<12;I++){
+  double T=Walkers[I].Phase;
+  double End=T+Dt;
+  if(T<=0){
+   for(int J=0;J<12;J++){
+    double Ahead=Walkers[J].Phase;
+    if(Ahead>T&&Ahead<=0)End=FMath::Min(End,FMath::Max(T,Ahead-1.05));
+   }
+   if(I==Waiting)End=0;
+   else if(Open&&End>=0&&Waiting<0){
+    End=0;Waiting=I;Near[I]=false;
+    auto& R=Requests[I];R={};R.TipUntil=Clock+Patience;R.VisibleUntil=R.TipUntil;
+   }
+  }
+  Next[I]=End>=27.?End-54.:End;
+ }
+ for(int I=0;I<12;I++){
+  const bool Idle=Next[I]==Walkers[I].Phase;
+  Walkers[I].Phase=Next[I];
+  PlaceWalker(I,Idle);
+  if(Next[I]<-10)Near[I]=false;
+ }
+}
