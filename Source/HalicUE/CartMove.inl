@@ -44,6 +44,64 @@ void SlideGlass(double Dt){
  Pane->SetWorldLocation(PaneHome+Shift);
  Pull->SetWorldLocation(FVector(-5844,Cart,308)+Shift);
 }
+// Rebuild only the movable faces from their original positions. The two
+// ends translate outwards while the wheels and central sign stay rigid.
+struct StretchPanel {
+ UProceduralMeshComponent* Mesh;
+ int32 Section;
+ TArray<FVector> Original,Travel;
+};
+TArray<StretchPanel> Panels;
+UBoxComponent* CartHull=nullptr;
+double RingY[24]{};
+double AppliedWing=0;
+static constexpr double WingStep=24.;
+double Wing()const{return WingStep*CartLevel;}
+void RegisterPanel(UProceduralMeshComponent* Mesh,int32 Section,bool Handle=false){
+ const auto* Source=Mesh->GetProcMeshSection(Section);
+ if(!Source||Source->ProcVertexBuffer.IsEmpty())return;
+ auto& Panel=Panels.AddDefaulted_GetRef();
+ Panel.Mesh=Mesh;Panel.Section=Section;
+ const FTransform Transform=Mesh->GetComponentTransform();
+ for(const auto& Vertex:Source->ProcVertexBuffer){
+  const FVector P=Transform.TransformPosition(Vertex.Position);
+  const double D=P.Y-Cart;
+  double Weight=FMath::Clamp(D/96.,-1.,1.);
+  if(P.Z<300)Weight=(P.Z<216||FMath::Abs(D)>71.)?FMath::Sign(D):0.;
+  if(Handle)Weight=FMath::Abs(D)>80?FMath::Sign(D):0.;
+  Panel.Original.Add(Vertex.Position);
+  Panel.Travel.Add(Transform.InverseTransformVector(FVector(0,Weight,0)));
+ }
+}
+void FitCart(){
+ if(!CartHull||AppliedWing==Wing())return;
+ for(auto& Panel:Panels){
+  auto Data=*Panel.Mesh->GetProcMeshSection(Panel.Section);
+  Data.SectionLocalBox.Init();
+  for(int I=0;I<Data.ProcVertexBuffer.Num();++I){
+   auto& Point=Data.ProcVertexBuffer[I].Position;
+   Point=Panel.Original[I]+Panel.Travel[I]*Wing();
+   Data.SectionLocalBox+=Point;
+  }
+  Panel.Mesh->SetProcMeshSection(Panel.Section,Data);
+ }
+ const double Change=Wing()-AppliedWing;
+ CartHull->SetBoxExtent({54,107+Wing(),96});
+ for(int I=0;I<24;I++)
+  Rings[I]->AddActorWorldOffset(FVector(0,RingY[I]*Change/96.,0));
+ for(auto& Rail:DisplayRails)if(Rail.IsValid()){
+  FVector Scale=Rail->GetRelativeScale3D();
+  Scale.Y*= (96.+Wing())/(96.+AppliedWing);
+  Rail->SetRelativeScale3D(Scale);
+ }
+ if(Station.Bag){
+  const FVector Shift(0,-Change,0);
+  Station.Bag->GetOwner()->AddActorWorldOffset(Shift);
+  Station.Tray+=Shift;Station.BagBase+=Shift;
+ }
+ AppliedWing=Wing();
+ SlideGlass(0);
+}
 void InitCart(UWorld* W){
  UStaticMeshComponent* Sources[3]{};
  for(TActorIterator<AStaticMeshActor> It(W);It;++It){
@@ -97,7 +155,7 @@ void InitCart(UWorld* W){
    }
    Rail.Block({-5,0,2},{3,31,3},Red);
    Rail.Build(Pull,Rings[0]->FindComponentByClass<UStaticMeshComponent>()->GetMaterial(0));
-   SlideGlass(0);
+   SlideGlass(0);RegisterPanel(Pull,0,true);
   }
   int Moved=0;
   for(int S=0;S<LOD.Sections.Num();++S){
@@ -123,7 +181,11 @@ void InitCart(UWorld* W){
    auto* Paint=Source->GetMaterial(Section.MaterialIndex);
    Still.Build(Fixed,S,Paint,true);
    Moving.Build(Mobile,S,Paint,false);
-   if(!Glass.Indices.IsEmpty())Glass.Build(Pane,S,Paint,false);
+   if(!Moving.Indices.IsEmpty())RegisterPanel(Mobile,S);
+   if(!Glass.Indices.IsEmpty()){
+    Glass.Build(Pane,S,Paint,false);
+    RegisterPanel(Pane,S);
+   }
   }
   if(!Moved){
    Body->Destroy();Surroundings->Destroy();CartBounds=FBox(ForceInit);
@@ -135,13 +197,16 @@ void InitCart(UWorld* W){
   Source->SetCollisionEnabled(ECollisionEnabled::NoCollision);
  }
  auto* Hull=ServingStation::Part<UBoxComponent>(Body);
+ CartHull=Hull;
  Hull->SetBoxExtent({54,107,96});
  Hull->SetWorldLocation({-5800,Cart,278});
  Hull->SetCollisionResponseToAllChannels(ECR_Ignore);
  Hull->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
  Hull->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
  CartParts.Add(Body);
- for(auto* Ring:Rings){
+ for(int I=0;I<24;I++){
+  auto* Ring=Rings[I];
+  RingY[I]=Ring->GetComponentsBoundingBox(true).GetCenter().Y-Cart;
   Ring->GetRootComponent()->SetMobility(EComponentMobility::Movable);
   CartParts.Add(Ring);
  }
@@ -168,27 +233,28 @@ bool CanGripCart(APlayerController* PC)const{
  const FVector2D D=FVector2D(P)-FVector2D(CartBounds.GetCenter())-CartOffset;
  // Grip either broad face or an end, without reaching through the display.
  const double X=FMath::Abs(D.X),Y=FMath::Abs(D.Y);
- return FMath::Abs(P.Z-275.)<42.&&((X>=68&&X<=178&&Y<115)||(X<=90&&Y>=133&&Y<=224));
+ return FMath::Abs(P.Z-275.)<42.&&((X>=68&&X<=178&&Y<115+Wing())||(X<=90&&Y>=133+Wing()&&Y<=224+Wing()));
 }
 void ReleaseCart(){
  if(CartDriver.IsValid())CartDriver->SetIgnoreMoveInput(false);
  CartDriver.Reset();
  Pushing=false;
 }
-bool CartPathClear(AActor* Pawn,FVector Delta)const{
+bool CartPathClear(AActor* Pawn,FVector Delta,double Extra=0)const{
+ const double Extension=Wing()+Extra;
  FCollisionQueryParams Query(SCENE_QUERY_STAT(HalicPush),false,Pawn);
  for(const auto& Part:CartParts)if(Part.IsValid())Query.AddIgnoredActor(Part.Get());
  for(auto* Piece:Runner)Query.AddIgnoredActor(Piece);
  const FVector Center=CartBounds.GetCenter()+FVector(CartOffset,0);
- const FVector Shelf=Station.Tray+FVector(17,-7,-40);
+ const FVector Shelf=Station.Tray+FVector(17,-7-Extra,-40);
  auto Blocked=[&](FVector P,FVector Half){
   FHitResult Hit;
   const bool Block=World->SweepSingleByChannel(Hit,P,P+Delta,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeBox(Half),Query);
   if(Block&&NoSave)UE_LOG(LogTemp,Display,TEXT("PushBlock %s %s %s"),*GetNameSafe(Hit.GetActor()),*GetNameSafe(Hit.GetComponent()),*Hit.ImpactPoint.ToString());
   return Block;
  };
- if(Blocked(Center+FVector(0,0,7),{56,110,139})||
-    Blocked(Center+FVector(0,0,145),{83,132,8})||
+ if(Blocked(Center+FVector(0,0,7),{56,110+Extension,139})||
+    Blocked(Center+FVector(0,0,145),{83,132+Extension,8})||
     (Station.Bag&&Blocked(Shelf,{38,25,62})))return false;
  auto Supported=[&](FVector P){
   P.Z=203;
@@ -199,7 +265,7 @@ bool CartPathClear(AActor* Pawn,FVector Delta)const{
   return Floor;
  };
  for(int X:{-45,45})for(int Y:{-90,90})
-  if(!Supported(Center+Delta+FVector(X,Y,0)))return false;
+  if(!Supported(Center+Delta+FVector(X,Y+FMath::Sign(Y)*Extension,0)))return false;
  return !Station.Bag||Supported(Shelf+Delta);
 }
 

@@ -198,7 +198,7 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  Advance(Dt);
  if(Stocking)UpdateStocking(PC,Simulate||(FacingDisplay&&!PhoneOpen&&PC->IsInputKeyDown(EKeys::E)),Dt);
  SlideGlass(Dt);QueueStep(Dt);
- Serve(PC,QueueQA||(!Pushing&&(P-FVector2D(-5843,Cart)-CartOffset).Size()<235.),Simulate);
+ Serve(PC,QueueQA||(!Pushing&&(P-FVector2D(-5843,Cart)-CartOffset).Size()<235.+Wing()),Simulate);
  const int Minutes=420+int(Elapsed*3);
  Label(0,FString::Printf(TEXT("%d. gün    %02d:%02d     |     %d TL    /    %d simit    /    %d satış"),Day,Minutes/60,Minutes%60,Cash,Stock,Sold));
  Label(2,Clock<Until?Notice:FString());
@@ -299,7 +299,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    Game=Halic::Shop();Game.Start(W,PC);
    if(!Preview)Coast::Morning(W);
    MenuTest=FParse::Param(FCommandLine::Get(),TEXT("HalicMenuTest"));
-   if(Game.Ready)Game.Resume(PC,FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||MenuTest||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")));
+   if(Game.Ready)Game.Resume(PC,FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||MenuTest||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")));
    PrevView=PC->GetControlRotation();Preferences(true);
   }
   if(Preview)Coast::Preview(W,PC);
@@ -308,6 +308,38 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   const int Balance=Game.Cash;
   if(Game.Ready){Game.Run(PC,FMath::Min(.25f,Delta));if(Game.Test)TestDay(PC);}
 
+  if(Game.Ready&&FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))){
+   static int Step=0;
+   static double Width[3]{};
+   auto Shot=[&](int I){
+    Width[I]=Game.Pane->Bounds.BoxExtent.Y*2.;
+    FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Kademe%d.png"),I)),false,false);
+   };
+   if(!Step){
+    Game.Cash=720;Game.Stock=24;
+    for(int I=0;I<12;I++)Game.Walkers[I].Phase=1.+I*2.;
+    for(auto* A:Game.Rings)A->SetActorHiddenInGame(false);
+    PC->GetPawn()->TeleportTo(FVector(-6190,Halic::Cart-40,275),FRotator::ZeroRotator,false,true);
+    PC->SetControlRotation(FRotator(-2,6,0));
+    Step++;
+   }else if(Game.Clock>Step*.6){
+    switch(Step++){
+     case 1:Shot(0);break;
+     case 2:case 6:Game.SetPhone(true);break;
+     case 3:case 7:
+      Game.ClickPhone(Game.ScreenOrigin+Game.ScreenSize*FVector2D(.75,.48));
+      Game.ClickPhone(Game.ScreenOrigin+Game.ScreenSize*FVector2D(.5,.67));break;
+     case 4:case 8:Game.SetPhone(false);break;
+     case 5:Shot(1);break;
+     case 9:Shot(2);break;
+     case 10:Game.UpgradeCart();Game.OpenGlass=true;Game.PlaceCart({0,12});Game.UpdateDisplay();break;
+     case 11:
+      FFileHelper::SaveStringToFile(FString::Printf(TEXT("Level=%d Cash=%d Width=%.1f/%.1f/%.1f Hull=%.1f Tray=%.1f Lift=%.1f Notice=%s"),
+       Game.CartLevel,Game.Cash,Width[0],Width[1],Width[2],Game.CartHull->GetUnscaledBoxExtent().Y,Game.Station.Tray.Y-Halic::Cart,Game.Lift,*Game.Notice),*(FPaths::ProjectSavedDir()/TEXT("WidthQA.txt")));
+      FPlatformMisc::RequestExit(false);break;
+    }
+   }
+  }
   if(Game.Ready&&FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))){
    using Key=Halic::Shop::Action;
    static int Stage=0;

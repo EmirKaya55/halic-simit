@@ -22,7 +22,7 @@ void Handle(APlayerController* PC,Action Key,bool AtCart){
  const FVector Local=Eye-FVector(CartOffset,0);
  const double Dist=Ray.X>.05?(-5843.-Local.X)/Ray.X:-1.;
  const FVector Hit=Local+Ray*Dist;
- LookingGlass=Dist>0&&Dist<205&&FMath::Abs(Hit.Y-Cart)<104&&Hit.Z>288&&Hit.Z<387;
+ LookingGlass=Dist>0&&Dist<205&&FMath::Abs(Hit.Y-Cart)<104+Wing()&&Hit.Z>288&&Hit.Z<387;
  ByTools=FVector::Dist(Eye,Station.Tray+FVector(17,0,8))<172;
  ByCart=AtCart;
  ToolTarget=0;

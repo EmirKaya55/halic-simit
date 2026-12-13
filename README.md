@@ -29,7 +29,7 @@ Esc ile menüyü açınca saat, şehir hareketleri, satışlar ve teslimatlar du
 
 300 TL ve boş vitrinle başlarsın. Pastanedeki çalışana yaklaş ve **E** ile 240 TL karşılığında 24 simit sipariş et. Kurye arabaya gelince yanına git ve **E** ile koliyi al. Vitrine yaklaş, vitrine bak ve **E** tuşunu basılı tut. Elini tuştan çekince veya uzaklaşınca dizim durur. Kalan simitleri daha sonra dizebilirsin. 24 simidi yerleştirdiğinde servis başlar. Her simit kasaya 15 TL ekler. İlk partinin sonunda bahşiş ve yükseltme giderleri hariç bakiyen 420 TL olur.
 
-Telefonla da aynı pastaneden 24 simit sipariş edebilirsin. Teslim almak için telefonu kapat ve arabanın yanında **E** tuşuna bas. Vitrin genişletmeleri 120 ve 240 TL tutar. Her kademe, müşteriye satış yapılabilen mesafeyi 24 cm artırır. Boş vitrinde yeni sipariş için 240 TL ayrılır.
+Telefonla da aynı pastaneden 24 simit sipariş edebilirsin. Teslim almak için telefonu kapat ve arabanın yanında **E** tuşuna bas. Vitrin başlangıçta 192 cm genişliğindedir. İlk yükseltme 120 TL karşılığında vitrini 240 cm’ye, ikinci yükseltme 240 TL karşılığında 288 cm’ye çıkarır. Her kademede arabanın iki yanı 24’er cm uzar ve teslim mesafesi 24 cm artar. Tezgâhtaki 24 simit yeni genişliğe yayılır. Arabayı genişletmeden önce iki ucunda boş yer bırak. Boş vitrinde yeni sipariş için 240 TL ayrılır.
 
 ## Hızlı servis
 

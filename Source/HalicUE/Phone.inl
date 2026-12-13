@@ -8,6 +8,7 @@ int ServiceRadius()const{return 58+24*CartLevel;}
 int UpgradePrice()const{return 120*(CartLevel+1);}
 
 void UpdateDisplay(){
+ FitCart();
  for(int i=0;i<2;++i)
   if(DisplayRails[i].IsValid())DisplayRails[i]->SetVisibility(i<CartLevel);
 }
@@ -17,11 +18,18 @@ void UpgradeCart(){
  if(Cash<Price)return Say(TEXT("Yükseltme için bakiye yetersiz"));
  if(Cash-Price+(Stocking?24:Stock)*15<240&&(State==Job::Idle||State==Job::Returning))
   return Say(TEXT("Yeni sipariş için 240 TL ayır"));
+ auto* PC=World->GetFirstPlayerController();
+ if(!CartHull||!PC||!PC->GetPawn())return Say(TEXT("Araba hazır değil"));
+ const FVector2D Local=XY(PC->GetPawn())-FVector2D(-5800,Cart)-CartOffset;
+ if(FMath::Abs(Local.X)<90&&FMath::Abs(Local.Y)<107+Wing()+WingStep+36)
+  return Say(TEXT("Arabanın ucundan biraz uzaklaş"));
+ if(!CartPathClear(PC->GetPawn(),FVector(0,0,.1),WingStep))
+  return Say(TEXT("Genişletmek için boş alana geç"));
  Cash-=Price;
  UpgradeSpend+=Price;
  ++CartLevel;
  UpdateDisplay();
- Say(TEXT("Vitrin genişletildi"));
+ Say(FString::Printf(TEXT("Yeni vitrin genişliği: %d cm"),192+48*CartLevel));
 }
 void BuildPhone(UCameraComponent* Camera){
  if(!Camera)return;
@@ -213,12 +221,12 @@ void DrawPhone(AHUD* HUD,UFont* Font,float W,float H){
   bool Order=Page==App::Order;
   Box(.04f,.285f,.92f,.49f,Card);
   Center(Order?TEXT("Pastane siparişi"):TEXT("Vitrin geliştirme"),.5f,.32f,.84f,.073f,Ink);
-  Center(Order?FString(TEXT("24 simit   /   240 TL")):FString::Printf(TEXT("Kademe %d/2   /   %d cm"),CartLevel,ServiceRadius()),.5f,.425f,.84f,.059f,Ink);
+  Center(Order?FString(TEXT("24 simit   /   240 TL")):FString::Printf(TEXT("Kademe %d/2   /   %d cm"),CartLevel,192+48*CartLevel),.5f,.425f,.84f,.059f,Ink);
   FString Info=Order?(State==Job::Outbound?TEXT("Kurye yolda"):State==Job::Waiting?TEXT("Tezgâhta teslim al"):Stocking?TEXT("Koliyi vitrine diz"):State==Job::Returning?TEXT("Kurye dönüyor"):Stock?TEXT("Vitrini boşalt"):TEXT("Siparişe hazır")):
-   (CartLevel==2?FString(TEXT("En yüksek kademe")):FString::Printf(TEXT("%d TL   /   +24 cm"),UpgradePrice()));
+   (CartLevel==2?FString(TEXT("En yüksek kademe")):FString::Printf(TEXT("%d TL   /   %d cm → %d cm"),UpgradePrice(),192+48*CartLevel,240+48*CartLevel));
   Center(Info,.5f,.512f,.84f,.052f,Muted);
   Box(.07f,.61f,.86f,.127f,Hover==5?Ink:Teal);
-  Center(Order?TEXT("Sipariş ver"):TEXT("Vitrini genişlet"),.5f,.641f,.8f,.062f,Card);
+  Center(Order?TEXT("Sipariş ver"):CartLevel==2?TEXT("Tamamlandı"):TEXT("Vitrini genişlet"),.5f,.641f,.8f,.062f,Card);
  }
  if(WriteFailed||ReadOnly)Center(TEXT("Kayıt yapılamadı"),.5f,.806f,.93f,.052f,Ink);
  else if(Clock<Until)Center(Notice,.5f,.806f,.93f,.052f,Ink);
