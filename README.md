@@ -1,40 +1,50 @@
 # Haliç Simit
 
-Haliç kıyısında geçen, birinci şahıs kameralı simitçilik oyunu. Pastaneden sipariş ver, kuryeden kolileri al ve meydandaki müşterilere simit sat.
+Haliç kıyısında simit arabanı işlet. Tek başına veya arkadaşlarınla simit ve içecek sat, çalışan işe al ve kendi pastaneni aç. Oyun birinci şahıs kamerasıyla oynanır ve en fazla dört oyuncuyu destekler.
+
+**[Windows x64 için indir · v0.20.0](https://github.com/EmirKaya55/halic-simit/releases/download/v0.20.0/Halic-Simit-Windows-x64-v0.20.0.zip)** · [Sürüm notları ve SHA-256](https://github.com/EmirKaya55/halic-simit/releases/tag/v0.20.0)
 
 ![Haliç meydanı](docs/Halic-Meydan.png)
 
 Meydanda kediler ve köpekler dolaşır, güvercinler yem arar. Martılar kıyı boyunca süzülür. Hayvanlar şehir animasyonuyla birlikte hareket eder ve oyuncunun yolunu kapatmaz.
 
-## Şubeler ve üretim
-
-**P → İşletme → Şubeler, maaşlar ve pastane** üzerinden araba satın al, çalışan işe al ve İskele, Meydan ya da Sahil tezgâhını aç. Her şube için bir araba ve bir çalışan gerekir. Şubeler mesai boyunca satış yapar. Kira, elektrik ve ödenmemiş maaşlar gün sonunda kasadan düşer. Yetersiz bakiye borç olarak devreder.
-
-Pastaneyi açtıktan sonra vitrin boşken 144 TL karşılığında 24 simit üretip vitrinde **E** ile diz.
-
 ## Windows'ta oyna
 
-[Releases](../../releases) bölümünden Windows x64 ZIP dosyasını indir. Arşivin tamamını çıkar ve HalicSimit klasöründeki **HalicUE.exe** dosyasını çalıştır. Engine ve HalicUE klasörlerini uygulamayla birlikte tut. Oynamak için Unreal Editor gerekmez.
+ZIP arşivinin tamamını çıkar ve **HalicSimit/HalicUE.exe** dosyasını çalıştır. Engine ve HalicUE klasörlerini uygulamayla birlikte tut. Oynamak için Unreal Editor gerekmez.
 
 Açılışta ana menü gelir. **Devam Et** son sağlam kaydın gününü, saatini ve bakiyeni gösterir. Kayıt yoksa **Yeni Oyun** seçilidir. Mevcut kaydın üzerine yazmadan önce onay istenir. **Ayarlar** ve **Çıkış** ana menüden de kullanılabilir.
 
-**Online** menüsünden dört kişilik Steam lobisi kurup oyunda **F7** ile arkadaşını davet et. Misafir Steam davetini kabul ettikten sonra **Steam davetine katıl** seçeneğini kullanır. Yerel ağda **Yerel oda oluştur** davet kodunu panoya kopyalar. Arkadaşın kodu kopyalayıp **Kodla katıl** seçeneğini kullanabilir. Ev sahibinin kaydı kullanılır.
+## İlk satış
+
+1. **P → Sipariş** üzerinden simit siparişi ver. Kurye geldiğinde **E** ile koliyi al.
+2. Vitrine yaklaş ve simitleri dizmek için **E** tuşunu basılı tut. Hazır olduğunda **B** ile mesaiyi başlat.
+3. Ön camı **E** ile aç. Yan masadan **1** ile maşayı, **2** ile keseyi al.
+4. Her simidi **F** ile alıp **sol tık** ile keseye koy. İçecek istenmişse açık alt dolaba bakıp **F** ile içeceği al.
+5. **R** ile siparişi teslim et. Ödemeyi [kartla](#kartla-ödeme) veya [nakit](#nakit-ödeme) tamamla.
+
+## Kontroller
 
 | Tuş | İşlev |
 | --- | --- |
 | WASD ve fare | Yürü ve etrafa bak |
 | Space | Zıpla |
-| E | Pastanede sipariş ver veya arabanın yanında teslim al |
+| E | Camı veya dolabı açıp kapat, kuryeden koli al ya da kasayı kullan |
+| E basılı | Simit kolisini vitrine diz |
+| 1 / 2 | Yan masadan maşa / kese al veya geri bırak |
+| F | Simit al, dolaba bir içecek diz veya siparişteki içeceği al |
+| Sol tık | Simidi keseye koy veya telefonda seçim yap |
+| R | Siparişi teslim et veya para üstünü ver |
 | P | Telefonu aç veya kapat |
-| Sol tık | Sağ alttaki telefonda Sipariş veya Geliştirme uygulamasını aç. İşlem düğmesine tıkla. Alt çubuktan geri dön veya kapat. |
-| G | Arabanın önüne veya arkasına yaklaşarak tut. WASD ile it, tekrar G ile bırak. |
-| F / R | Arabada müşteri için simit hazırla / teslim et |
+| G | Arabayı tut veya bırak. Tutarken WASD ile it. |
+
 | B | Tezgâhta mesaiyi başlat veya 19.00’da günü kapat |
 | Enter | Gün sonu ekranından ertesi sabaha geç |
 | Esc | Duraklat, alt menüden geri dön veya oyuna devam et |
 | Yön tuşları ve Enter | Menüde gezin, ayarları değiştir ve seçimi onayla |
 
 ## Arkadaşlarla oyna (2–4 kişi)
+
+Ana menüde **Online** bölümünden Steam davetine katılabilir veya yerel ağ koduyla oda açıp arkadaşlarını davet edebilirsin.
 
 ### Steam test lobisi
 
@@ -48,16 +58,21 @@ Steam oturumu Steam Networking Messages kullanır. Yerel ağ kodu veya Tailscale
 
 ### Yerel ağ seçeneği
 
-Herkes aynı Windows sürümünü açsın. Aynı yerel ağa bağlanın veya farklı evlerden oynarken Tailscale gibi ortak bir özel IPv4 ağı kullanın. Steam hesabı gerekmez. Oda UDP 27841 kullanır. Daveti yalnızca güvendiğin kişilerle paylaş. Yerel ağdaki oyun paketleri şifrelenmez.
+Herkes oyunun aynı Windows sürümünü açsın. Aynı yerel ağa bağlanın veya farklı evlerden oynarken Tailscale gibi ortak bir özel IPv4 ağı kullanın. Steam hesabı gerekmez. Oda UDP 27841 kullanır. Daveti yalnızca güvendiğin kişilerle paylaş. Yerel ağdaki oyun paketleri şifrelenmez.
 
 1. Meydandayken **F10** ile oda aç. Panoya kopyalanan HALIC20 kodunu arkadaşlarına özel mesajla gönder.
 2. Birden çok ağ varsa **F9** sonraki adresle yeni bir kod kopyalar. Ortak ağdaki adresi kullan. **F10** aynı daveti tekrar kopyalar.
 3. Arkadaşların davet metnini kopyalayıp kendi oyunlarında **F11** tuşuna bassın. Ekranda bağlı oyuncu sayısı görünür.
 4. Ev sahibi **F8** ile odayı kapatır ve tek başına devam eder. Misafir **F8** ile kendi kaydına döner. Bağlantı kurulurken aynı tuş denemeyi iptal eder. Oda kapanırsa veya bağlantı 10 saniye boyunca kesilirse misafirler kendi oyunlarına döner.
 
-Ortak gün, kasa, stok ve yükseltmeler ev sahibinin kaydında kalır. Misafirin kendi kaydı ayrıdır. Telefon, ürün siparişleri, tezgâh taşıma, yükseltmeler ve ertesi güne geçme ev sahibindedir. Ev sahibi menüyü açınca servis durur.
+### Ortak servis
 
-Misafirler pastane tezgâhında **E** ile simit siparişi verebilir. Kuryede **E** ile teslim alıp vitrinde **E** tuşunu basılı tutarak simitleri diz. Tezgâhta **E** camı açıp kapatır. Misafir de ev sahibi gibi tezgâhın yanında **1** ile maşayı, **2** ile keseyi alır. Nesneye bakıp **E** de kullanabilirsin. İkisi de elinde olmadan **F** ile simit alamazsın. İlk simidi alan oyuncu paketi hazırlar ve **R** ile teslim eder. Ödemeyi aynı oyuncu veya başka biri alabilir. Kasa ya da POS’a yaklaşıp **E** ile işlemi üstlen. Nakit ödemede müşteriden **E** ile parayı alıp kasayı açmak da mümkün. İşlemi başlatan kişi tutarı onaylar ve nakitte **R** ile para üstünü verir. Diğer oyuncuların eline ürün veya para geçmez. Servis yapan misafir ayrılırsa teslim edilmemiş simitler vitrinde kalır, ödemeyi alan misafir ayrılırsa tamamlanmamış ödeme diğer oyunculara açılır. Tüm oyuncular aynı sürümü kullanmalı. **F** ile al, **sol tık** ile paketle ve adet tamamlanınca **R** ile ver. Nakit için **E** ile parayı al. Kasa yanında üst sıra rakamlarıyla para üstünü veya POS tutarını yazıp **Enter** ile onayla. **Backspace** son rakamı siler. Nakit para üstünü **R** ile ver.
+Herkes aynı oyun sürümünü kullanmalı. Gün, kasa, dolap, stok ve şubeler ev sahibinin kaydında tutulur. Misafirlerin kişisel kayıtları ayrı kalır.
+
+- **Ev sahibi** telefonu, yatırımları, tezgâhın yerini ve gün geçişini yönetir. Menüyü açtığında servis durur.
+- **Tüm oyuncular** pastaneden simit siparişi verebilir, kuryeden koli alabilir, vitrini ve içecek dolabını doldurabilir.
+- **İlk simidi alan oyuncu** keseyi hazırlar, varsa içeceği alır ve siparişi teslim eder. Teslimden önce ayrılırsa ürünler stokta kalır.
+- **Ödemeyi başka bir oyuncu devralabilir.** Kasa veya POS yanında **E** ile işlemi üstlen. Ödemeyi alan oyuncu ayrılırsa kalan işlemi bir başkası tamamlayabilir.
 
 ## Duraklatma ve ayarlar
 
@@ -81,9 +96,9 @@ Boş vitrin için pastanede **E** ile veya telefondan sipariş verebilirsin. Her
 
 Her 500 TL tamamlanmış satış için 1 puan kazanırsın. Bahşişler hariç tutulur. Harcamalar ve gün değişimi ilerlemeyi düşürmez. Eski kayıtlarda geçerli günün simit satışları hesaba katılır.
 
-**P → Geliştirme** ekranından istediğin ürünü seçip 1 puanla aç. **P → Sipariş** ekranında açık bir ürün seçip altılı paket sipariş et. Kuryenin yanındayken **E** ile koliyi al. Poğaça üst rafa yerleşir. Ayran, su, meyve suyu ve kola için arabanın alt dolabına bak. **E** ile sürgülü kapağı aç veya kapat. Kapak açıkken her **F** basışında koliden bir içecek yerleştir. Kalan koli kaydedilir. Her ürün için raf kapasitesi 12 adettir.
+**P → Geliştirme** ekranında 1 seviye puanıyla bir ürün aç. **P → Sipariş** üzerinden altılı paket sipariş et. Kurye geldiğinde **E** ile koliyi al. Poğaça üst rafa yerleşir. Her ek üründen en fazla 12 adet saklayabilirsin.
 
-| Ürün | 6 adet alış | Tek satış |
+| Ürün | 6 adet alış | Başlangıç satış fiyatı |
 | --- | ---: | ---: |
 | Poğaça | 72 TL | 20 TL |
 | Ayran | 48 TL | 15 TL |
@@ -91,7 +106,32 @@ Her 500 TL tamamlanmış satış için 1 puan kazanırsın. Bahşişler hariç t
 | Meyve suyu | 72 TL | 20 TL |
 | Kola | 90 TL | 25 TL |
 
-Bazı müşteriler simit yanında stoktaki bir üründen bir adet ister. Simitleri paketledikten sonra içecek istenmişse açık dolaba bakıp **F** ile istenen içeceği al. **R** ile müşteriye keseyi ve içeceği birlikte ver. Poğaça keseyle birlikte verilir. Kasa ve POS toplamı ek ürünü içerir.
+### İçecek dolabı
+
+| Kapalı | Açık |
+| --- | --- |
+| ![Arabanın altındaki sürgülü kapak](docs/Dolap-Kapali.png) | ![Üst rafta meyve suyu ve kola, alt rafta ayran ve su](docs/Dolap-Acik.png) |
+
+1. Arabanın servis tarafında aşağı bak. **E** ile kapağı aç.
+2. Her **F** basışında koliden bir içeceği rafa yerleştir. Yeni bir içecek kolisi sipariş etmeden önce elindekini bitir.
+3. Müşteri içecek isterse önce simitleri paketle. Açık dolaba bakıp **F** ile istenen içeceği al. **R** ile kese ve içeceği birlikte teslim et. Poğaça keseyle birlikte verilir.
+4. **E** ile kapağı kapat. Kapak konumu ve kolide kalan içecek sayısı kaydedilir.
+
+## Şubeler ve üretim
+
+**P → İşletme → Şubeler, maaşlar ve pastane** ekranından bir araba satın al, çalışan işe al ve şubeni seç. İskele, Meydan ve Sahil tezgâhlarının her biri için bir araba ve bir çalışan gerekir. Açılan şubeler mesai boyunca otomatik satış yapar.
+
+| Kalem | Tek seferlik ödeme | Günlük gider |
+| --- | ---: | ---: |
+| Ana tezgâh | — | 15 TL kira + 5 TL elektrik |
+| Ek simit arabası | 240 TL | — |
+| Çalışan başına | — | 35 TL maaş |
+| Açık şube başına | — | 10 TL kira + 5 TL elektrik |
+| Pastane | 600 TL | 20 TL kira + 10 TL elektrik |
+
+Maaşları gün içinde ödeyebilirsin. Gün sonunda kira, elektrik ve kalan maaşlar kasadan düşer. Kasadaki para yetmezse borç ertesi güne devreder.
+
+**Kendi simidini üretmek için** pastaneyi aç, vitrini boşalt ve teslimatın tamamlanmasını bekle. **24 simit üret** seçeneğiyle 144 TL karşılığında bir koli hazırla. Vitrinde **E** tuşunu basılı tutarak simitleri diz. Pastane açıldığında şubelerin simit maliyeti de adet başına 10 TL’den 6 TL’ye düşer.
 
 ## Telefon uygulamaları
 
@@ -102,7 +142,7 @@ Bazı müşteriler simit yanında stoktaki bir üründen bir adet ister. Simitle
 - **Hava durumu** oyun içi sıcaklığı ve günün dört tahminini gösterir. Bulutluluk meydandaki ışığı değiştirir.
 - **Görevler** ekranında 8 simit sat, 5 müşteriye hizmet ver ve 15 TL bahşiş kazan. Tamamlanan her görevden gün bitmeden bir kez 1 seviye puanı alabilirsin.
 - **Fiyatlar** ile açılmış ürünlerin fiyatını 5 TL adımlarla değiştir. Simit 15–20 TL, su 5–35 TL ve diğer ek ürünler 10–35 TL aralığındadır. Bekleyen müşterinin hesabı değişmez.
-- **İşletme** günlük tahsilat, alım ve yükseltme harcamaları, net kâr, stok ve satış adetlerini gösterir. Kârda yalnızca satılan ürünlerin maliyeti düşülür. Eski kayıtlarda alım takibi güncellemeden itibaren başlar.
+- **İşletme** ekranında satışları, bahşişleri, giderleri, günlük net kârı ve ana tezgâhtaki ürün adetlerini incele. Şube satışlarını görmek için **Şubeler, maaşlar ve pastane** bölümünü aç.
 
 ## Tezgâh animasyonları ve sesler
 
@@ -120,7 +160,8 @@ Tezgâha veya etkileşimli bir nesneye yaklaştığında hafif altın renkli bir
 1. Vitrine yaklaş ve **E** ile yukarı kaydır. Aynı tuşla kapatabilirsin. Camın konumu kaydedilir.
 2. Yan masadaki maşaya ve keseye sırayla bakıp **E** tuşuna bas. Masanın yakınında **1** ile sağ eline maşa, **2** ile sol eline kese alabilirsin. Aynı tuşlarla geri bırakabilirsin.
 3. Müşterinin başının üstünde istediği adet (1, 2 veya 3), ödeme yöntemi, fiyat ve kese sayacı görünür. Açık vitrinin yanında **F** ile bir simit al ve **sol tık** ile keseye koy. İstenen adede ulaşana kadar aynı keseyle tekrarla. Müşteri stoktan fazlasını istemez.
-4. Sayaç dolunca müşteriye yaklaş ve **R** ile teslim et. Eksik kese teslim edilemez. Başlangıçta her simit 15 TL getirir, süreye bağlı bahşiş sipariş başına bir kez eklenir. Bahşiş kese tesliminde sabitlenir. Ödeme sırasında müşteri beklerken sabır süresi işlemez.
+4. Sayaç dolunca siparişteki içeceği açık dolaptan **F** ile al. İçecek yoksa bu adımı atla.
+5. Müşteriye yaklaş ve **R** ile teslim et. Eksik kese teslim edilemez. Başlangıçta her simit 15 TL getirir, süreye bağlı bahşiş sipariş başına bir kez eklenir. Bahşiş kese tesliminde sabitlenir. Ödeme sırasında müşteri beklerken sabır süresi işlemez.
 
 ### Kartla ödeme
 
@@ -134,13 +175,13 @@ Müşteri kartla ödeyecekse kasanın yanındaki POS cihazına yaklaşıp **E** 
 
 Sıranın başına gelen müşteri **20 saniye** bekler. Gösterge yeşilden sarıya, sonra kırmızıya döner. Teslim anındaki bahşiş ilk 4 saniyede **5 TL** olur ve her 4 saniyede 1 TL azalır. Süre dolarsa müşteri ayrılır, simit stokta kalır ve sıradaki müşterinin kendi süresi başlar.
 
-Keseyi teslim etmeden arabadan uzaklaşırsan veya müşteri giderse hazırlık iptal olur. Yalnızca teslim ettiğin simit stoktan düşer. Kayıt yüklenince müşteri aynı adedi ister ve kalan süresi korunur. Yarım kalan hazırlık kayıt yüklenince veya gün değişince iptal olur. Kazandığın bahşiş kasada kalır ve o günün kârına eklenir.
+Keseyi teslim etmeden arabadan uzaklaşırsan veya müşteri giderse hazırlık iptal olur. Ödeme tamamlandığında simit ve varsa ek ürün stoktan düşer. Kayıt yüklenince müşteri aynı adedi ister ve kalan süresi korunur. Yarım kalan hazırlık kayıt yüklenince veya gün değişince iptal olur. Kazandığın bahşiş kasada kalır ve o günün kârına eklenir.
 
 ## Gün döngüsü ve kayıt
 
 ![Gün sonu raporu](docs/Gun-Sonu.png)
 
-Hazırlık sırasında saat 07.00’de bekler. Tezgâhta **B** ile mesaiyi başlat. 10 dakikalık aktif oyun süresinin ardından saat 19.00’da durur. Son müşteriyi tamamla ve tezgâhta tekrar **B** ile raporu aç. Çevrim içi oyunda mesaiyi ev sahibi yönetir. Müşteriler arasında 15–30 saniyelik beklemeden sonra ilk uygun yaya alışveriş yapar. Güneş gün boyunca yön ve renk değiştirir. Akşam satışlar durur. Raporda satılan adet, ciro, satılan ürünlerin maliyeti, günlük kâr, kasa ve kalan stok görünür. Her simidin başlangıç satış fiyatı 15 TL, maliyeti 10 TL’dir. Koli ücreti siparişte kasadan düşer. Kâr hesabına o gün satılan simitlerin maliyeti ve o gün yapılan vitrin harcaması girer.
+Hazırlık sırasında saat 07.00’de bekler. Tezgâhta **B** ile mesaiyi başlat. 10 dakikalık aktif oyun süresinin ardından saat 19.00’da durur. Son müşteriyi tamamla ve tezgâhta tekrar **B** ile raporu aç. Çevrim içi oyunda mesaiyi ev sahibi yönetir. Müşteriler arasında 15–30 saniyelik beklemeden sonra ilk uygun yaya alışveriş yapar. Güneş gün boyunca yön ve renk değiştirir. Akşam satışlar durur. Raporda satılan adet, ciro, satılan ürünlerin maliyeti, günlük kâr, kasa ve kalan stok görünür. Simidin başlangıç satış fiyatı 15 TL’dir. Koli ücreti siparişte kasadan düşer. Günlük net kâr hesaplanırken satış ve bahşiş toplamından satılan ürünlerin maliyeti, yatırımlar, vitrin yükseltmeleri, kira, elektrik ve maaşlar çıkarılır.
 
 Enter ile ertesi sabah arabaya dönersin. Günlük satış sayacı sıfırlanır. Kasa, stok, vitrin kademesi ve ödenmiş siparişler korunur. Gün sonu ekranından çıkarsan tekrar açtığında aynı rapora dönersin.
 
