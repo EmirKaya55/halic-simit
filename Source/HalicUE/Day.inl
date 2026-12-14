@@ -25,6 +25,7 @@ FRotator HomeView;
 TWeakObjectPtr<ULevelSequencePlayer> City;
 TWeakObjectPtr<UDirectionalLightComponent> Sun;
 TWeakObjectPtr<USkyLightComponent> Sky;
+#include "Enterprise.inl"
 struct Record {
  uint32 Magic,Version;
  uint64 Serial;
@@ -40,7 +41,7 @@ struct Record {
  ShopGoods Items;
  uint32 V8Checksum;
  Ledger Accounts;
- uint32 Checksum;
+ uint32 OldCRC; Enterprise Business; uint32 Checksum;
 };
 // Preview only until the player explicitly starts or continues.
 Record PreviewSave{};
@@ -55,9 +56,9 @@ bool Read(int I,Record& R)const{
  const int32 LegacyPayload=STRUCT_OFFSET(Record,Unloading);
  const int32 LegacySize=LegacyPayload+sizeof(uint32);
  const int64 Size=IFileManager::Get().FileSize(*Slot(I));
- const int32 Size8=STRUCT_OFFSET(Record,Accounts);
+ const int32 Size9=STRUCT_OFFSET(Record,Business); const int32 Size8=STRUCT_OFFSET(Record,Accounts);
  const int32 Size7=STRUCT_OFFSET(Record,Items);
- const int32 Size6=STRUCT_OFFSET(Record,WalkPhase); if((Size!=Size8&&Size!=Size7&&Size!=Size6&&Size!=LegacySize&&Size!=int64(sizeof(Record)))||!FFileHelper::LoadFileToArray(Bytes,*Slot(I))||Bytes.Num()!=Size)return false;
+ const int32 Size6=STRUCT_OFFSET(Record,WalkPhase); if((Size!=Size9&&Size!=Size8&&Size!=Size7&&Size!=Size6&&Size!=LegacySize&&Size!=int64(sizeof(Record)))||!FFileHelper::LoadFileToArray(Bytes,*Slot(I))||Bytes.Num()!=Size)return false;
  if(Size==LegacySize){
   uint32 LegacyCRC;
   FMemory::Memcpy(&LegacyCRC,Bytes.GetData()+LegacyPayload,sizeof(LegacyCRC));
@@ -74,9 +75,12 @@ bool Read(int I,Record& R)const{
    if(Size==Size7){
     if(R.Version!=7||R.V7Checksum!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,V7Checksum)))return false;
    }else{
-    if(Size==Size8){
+    if(Size==Size9){
+     if(R.Version!=9||R.OldCRC!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,OldCRC)))return false;
+     R.Version=10;R.Checksum=Digest(R);
+    }else if(Size==Size8){
      if(R.Version!=8||R.V8Checksum!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,V8Checksum)))return false;
-     R.Version=9;R.Accounts=Ledger{};
+     R.Version=10;R.Accounts=Ledger{};
      R.Accounts.Legacy=1;
      R.Checksum=Digest(R);
     }
@@ -95,7 +99,7 @@ bool ValidQueue(const Record& R)const{
 }
 bool ValidRecord(const Record& R)const{
  if(R.Unloading>1)return false;
- if(R.Version!=9||!ValidLedger(R.Accounts)||R.Checksum!=Digest(R))return false;
+ if(R.Version!=10||!R.Business.Valid()||R.Business.BakedSales>R.Sales||!ValidLedger(R.Accounts)||R.Checksum!=Digest(R))return false;
  const auto& G=R.Items;
  if(G.Points<0||G.Points>10000000||G.Progress<0||G.Progress>=500||(G.Unlocked&~62))return false;
  if(G.Extra<0||G.Extra>5||G.Delivery<0||G.Delivery>5)return false;
@@ -136,7 +140,7 @@ bool ValidCommon(const Record& R)const{
  return R.Seconds>=0&&R.Seconds<=Duration&&R.Timeline>=0&&R.Timeline<=55;
 }
 void Snapshot(Record& R,APlayerController* PC)const{
- R.Magic=0x484C4331;R.Version=9;R.Accounts=Book;R.Items=Goods;R.Serial=Generation+1;
+ R.Magic=0x484C4331;R.Version=10;R.Business=Firm;R.Accounts=Book;R.Items=Goods;R.Serial=Generation+1;
  R.Reserved=(OpenGlass?1u:0u)|(uint32((PaidBatch-BaseBatch)/StepBatch)<<1);if(Waiting>=0)R.Reserved|=uint32(Requested()-1)<<3;
  R.Reserved|=PaymentBits();
  if(!OnDuty)R.Reserved|=Preparing;
@@ -185,7 +189,7 @@ void Freeze(APlayerController* PC,bool Stop){
  if(Stop)Label(3,TEXT(""));
 }
 void BeginDay(APlayerController* PC){
- ArchiveDay();
+ ArchiveDay();Firm.ResetDay();
  Freeze(PC,false);
  UpgradeSpend=0;TipTotal=0;if(Waiting>=0)Depart(Waiting,false);ServiceOwner=-1;Tip={};FocusBuyer=-1;
  for(auto& Total:Goods.Today)Total=0;
@@ -243,7 +247,7 @@ void Resume(APlayerController* PC,bool Skip,bool ProbeMenu){
 }
 void RestoreDay(APlayerController* PC){
  const Record& R=PreviewSave;
- Goods=R.Items;Book=R.Accounts;
+ Goods=R.Items;Book=R.Accounts;Firm=R.Business;SyncOutlets();
  if(R.Version<9||Book.Legacy==1){
   Book.Revenue=R.Sales*15+ExtraTotal(false);
   Book.Legacy=2;
@@ -292,7 +296,7 @@ void RestoreDay(APlayerController* PC){
  UpdateSun();
  Say(UsedBackup?TEXT("Yedek kayıt yüklendi"):TEXT("Kayıttan devam ediliyor"));
 }
-int DailyProfit()const{return Book.Revenue-Sold*10-ExtraTotal(true)+TipTotal-UpgradeSpend;}
+int DailyProfit()const{return Book.Revenue+TipTotal-Expenses();}
 void Run(APlayerController* PC,double Dt,bool TestClose=false){
  if(NoSave){Tick(PC,Dt);return;}
  if(Closed){
@@ -306,7 +310,7 @@ void Run(APlayerController* PC,double Dt,bool TestClose=false){
  if(Press&&!Counter)Say(TEXT("Tezgâha yaklaş"));
  if(Counter&&!OnDuty){OnDuty=true;NextBuyer=Clock+4;Save();}
  const bool Finish=Counter&&Elapsed>=Duration&&Waiting<0&&!Paying();
- AdvanceShift(Dt);
+ AdvanceShift(Dt);BranchTrade();
  Tick(PC,Dt);
  UpdateSun();
  if(Finish){
@@ -315,7 +319,7 @@ void Run(APlayerController* PC,double Dt,bool TestClose=false){
   if(Stocking)UpdateStocking(PC,false,0);
   Station.ResetTools();
   ShowInventory();
-  Elapsed=Duration;SetPhone(false);Closed=true;Freeze(PC,true);Save();
+  Settle();Elapsed=Duration;SetPhone(false);Closed=true;Freeze(PC,true);Save();
  }else if(Clock-LastWrite>=1||Cash!=OldCash||Stock!=OldStock||State!=OldState)Save();
  if(WriteFailed||ReadOnly)Label(2,TEXT("Kayıt yapılamadı. Önceki dosyalar korundu."));
 }

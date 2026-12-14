@@ -187,7 +187,7 @@ struct FHalicRoom {
  }
  void Apply(Shop& G,APlayerController* PC,const Frame& F,double Now){
   const auto& R=F.Data;
-  if(F.H.Seq<=LastFrame||F.Slot<1||F.Slot>3||R.Version!=9||!G.ValidRecord(R)||R.Unloading>1)return;
+  if(F.H.Seq<=LastFrame||F.Slot<1||F.Slot>3||R.Version!=10||!G.ValidRecord(R)||R.Unloading>1)return;
   for(auto& B:F.All)if(!B.Valid())return;
   if(F.Owner< -1||F.Owner>3||F.Picked<0||F.Picked>3||F.Picked>R.Count||!(F.Remaining>=0&&F.Remaining<=1)||!(F.Tap>=0&&F.Tap<2.35))return;
   if(!Joined){
@@ -203,7 +203,7 @@ struct FHalicRoom {
   if(Pending.Id<=F.Ack)Pending.Command=0;
   for(int I=0;I<4;I++)Players[I].Where=F.All[I];
   G.OnDuty=!(R.Reserved&Shop::Preparing);
-  G.Day=R.Date;G.Elapsed=R.Seconds;G.Cash=R.Money;G.Goods=R.Items;G.Book=R.Accounts;G.Sold=R.Sales;G.Stock=R.Count;G.TipTotal=R.Tips;
+  G.Day=R.Date;G.Elapsed=R.Seconds;G.Cash=R.Money;G.Goods=R.Items;G.Book=R.Accounts;G.Firm=R.Business;G.SyncOutlets();G.Sold=R.Sales;G.Stock=R.Count;G.TipTotal=R.Tips;
   G.UpgradeSpend=120*((R.AtCart>>14)&3);G.PaidBatch=G.CapacityAt((R.Reserved>>1)&3);
   G.Stocking=R.Unloading!=0;G.CartLevel=(R.AtCart>>12)&3;
   if(G.CartOffset!=FVector2D(R.OffsetX,R.OffsetY))G.PlaceCart({R.OffsetX,R.OffsetY});
@@ -424,6 +424,8 @@ struct FHalicRoom {
     if(G.Trading()){G.AdvanceShift(1.1);if(!G.Trading()&&!G.Closed)Isolation|=8;}
    }
    G.Elapsed=0;
+   G.Firm.Carts=G.Firm.Staff=G.Firm.Paid=2;G.Firm.Open=5;G.Firm.Oven=1;G.SyncOutlets();
+   G.Elapsed=20;G.BranchTrade();
    Initial=G.Cash;G.Walkers[0].Phase=-.1;G.OpenGlass=false;G.Stock=24;G.ShowInventory();
    for(auto& R:C){R.QA=true;if(!R.Start(false,Invite())){FPlatformMisc::RequestExit(false);return;}}
   }
@@ -483,10 +485,15 @@ struct FHalicRoom {
    auto& R=C[1];
    if(G.ServiceOwner==-1&&G.Sold==1&&G.Stock==23&&G.Cash-Initial==20)Isolation|=4;
    if(G.Waiting<0&&G.NextBuyer>G.Clock)Isolation|=32;
+   G.Firm={};G.SyncOutlets();
    R.Apply(G,PC,Latest,FPlatformTime::Seconds());
    if(R.Joined)R.Guest(G,PC,.016,false);
    FString Result=FString::Printf(TEXT("Mask=%d Clients=%d Full=%d Once=%d Joined=%d Stock=%d NoSave=%d Sold=%d Income=%d"),Mask,Seen,Full,Glass&&G.OpenGlass,R.Joined,G.Stock,G.NoSave,G.Sold,G.Cash-Initial);
    Result+=FString::Printf(TEXT(" Isolation=%d"),Isolation);
+   G.Expand(70);
+   bool Synced=G.Firm.Carts==2&&G.Firm.Staff==2&&G.Firm.Paid==2&&G.Firm.Oven==1&&G.Firm.Open==5&&G.Firm.Remote()==4&&G.Firm.Cost==24;
+   for(int I=0;I<3;++I)Synced&=G.Outlets[I].IsValid()&&G.Outlets[I]->IsHidden()==(I==1);
+   Result+=FString::Printf(TEXT(" Enterprise=%d"),int(Synced));
    FFileHelper::SaveStringToFile(Result,*(FPaths::ProjectSavedDir()/TEXT("RoomQA.txt")));
    for(auto& Client:C)Client.Close();
    Close();Backing=true;FPlatformMisc::RequestExit(false);

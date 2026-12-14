@@ -103,6 +103,7 @@ bool MyService()const{return ServiceOwner<0||ServiceOwner==LocalSlot;}
 #include "Day.inl"
 #include "Stocking.inl"
 #include "CartMove.inl"
+#include "Outlets.inl"
 #include "Cash.inl"
 #include "Pos.inl"
 #include "Service.inl"
@@ -390,7 +391,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    Game.CardTest=FParse::Param(FCommandLine::Get(),TEXT("HalicPosTest"));
    Game.TillTest=Game.CardTest||FParse::Param(FCommandLine::Get(),TEXT("HalicCashTest"));
    LifeTest=FParse::Param(FCommandLine::Get(),TEXT("HalicLifeTest"));
-   if(Game.Ready)Game.Resume(PC,WildTest||FParse::Param(FCommandLine::Get(),TEXT("HalicAppsTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGroundTest"))||LifeTest||Room.Testing||FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")),MenuTest);
+   if(Game.Ready)Game.Resume(PC,FParse::Param(FCommandLine::Get(),TEXT("HalicOutletShots"))||FParse::Param(FCommandLine::Get(),TEXT("HalicFirmTest"))||WildTest||FParse::Param(FCommandLine::Get(),TEXT("HalicAppsTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGroundTest"))||LifeTest||Room.Testing||FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")),MenuTest);
    if(Game.Ready)Life.Init(Game,PC);
    PrevView=PC->GetControlRotation();Preferences(true);
    if(Game.Ready&&Game.AtTitle){
@@ -489,6 +490,37 @@ class FHalicModule final : public FDefaultGameModuleImpl {
     }
    }}
 
+  if(Game.Ready&&FParse::Param(FCommandLine::Get(),TEXT("HalicOutletShots"))){
+   static int Step=0;
+   if(Game.Clock>1.+Step*1.3){
+    if(!Step){
+     Game.Cash=3000;
+     for(int I=0;I<3;++I){Game.Expand(70);Game.Expand(71);Game.Expand(73+I);}
+     Game.Expand(76);Game.SetPhone(true);Game.ScreenOrigin={0,0};Game.ScreenSize={486,620};
+     Game.ClickPhone({350,450});Game.ClickPhone({230,492});
+    }else if(Step%2){
+     FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Outlet%d.png"),Step/2)),false,false);
+    }else if(Step<=6){
+     Game.SetPhone(false);
+     if(auto* Stand=Game.Outlets[Step/2-1].Get()){
+      const auto Center=Stand->FindComponentByClass<UBoxComponent>()->GetComponentLocation();
+      PC->GetPawn()->TeleportTo(Center+FVector(-353,-290,0),FRotator::ZeroRotator,false,true);
+      PC->SetControlRotation(FRotator(-1,39,0));
+     }
+    }else FPlatformMisc::RequestExit(false);
+    ++Step;
+   }
+   return;
+  }
+  if(Game.Ready&&FParse::Param(FCommandLine::Get(),TEXT("HalicFirmTest"))){
+   static bool Done=false;
+   if(!Done){
+    Done=true;
+#include "EnterpriseTest.inl"
+    FPlatformMisc::RequestExit(false);
+   }
+   return;
+  }
   if(Game.Ready&&FParse::Param(FCommandLine::Get(),TEXT("HalicAppsTest"))){
    static int Step=0;static FString Report;
    auto Tap=[&](double X,double Y){Game.ClickPhone(Game.ScreenOrigin+Game.ScreenSize*FVector2D(X,Y));};

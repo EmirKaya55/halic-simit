@@ -24,14 +24,15 @@ void Summary(AHUD* HUD,UCanvas* Canvas,float W,float H){
   Text(Title,32,CenterY,16,Muted,0.f,false,316.f);
   Text(FString::Printf(TEXT("%d %s"),Amount,Unit),496,CenterY,17,Cream,1.f,true,132.f);
  };
- Row(TEXT("Satılan simit"),Game.Sold,135,TEXT("adet"));
+ Row(TEXT("Satılan simit"),Game.Sold+Game.Firm.Remote(),135,TEXT("adet"));
  Row(TEXT("Satış geliri"),Game.Book.Revenue,166,TEXT("TL"));
- Row(Game.UpgradeSpend?TEXT("Ürün maliyeti + vitrin gideri"):TEXT("Satılan ürünlerin maliyeti"),Game.Sold*10+Game.ExtraTotal(true)+Game.UpgradeSpend,197,TEXT("TL"));
+ Row(TEXT("Maliyet ve tüm giderler"),Game.Expenses(),197,TEXT("TL"));
  Row(TEXT("Bahşiş"),Game.TipTotal,228,TEXT("TL"));
  Box(24,253,480,62,FLinearColor(.017f,.082f,.079f));
  Box(24,253,3,62,Mint);
  Text(TEXT("Günlük kâr"),40,284,17,Mint,0.f,true);
  Text(FString::Printf(TEXT("%d TL"),Game.DailyProfit()),488,284,24,Mint,1.f,true,216.f);
+ Text(FString::Printf(TEXT("Kira %d   Elektrik %d   Maaş %d   Borç %d TL"),Game.Firm.Rent(),Game.Firm.Power(),Game.Firm.Wages(),Game.Firm.Debt),264,324,13,Gold,.5f,true,460.f);
  Row(TEXT("Kasadaki para"),Game.Cash,346,TEXT("TL"));
  Row(TEXT("Kalan simit"),Game.Stock,385,TEXT("adet"));
  Box(32,408,464,1,Border);

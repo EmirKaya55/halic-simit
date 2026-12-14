@@ -20,13 +20,30 @@ void DrawBusiness(AHUD* HUD,UCanvas* Canvas,float W,float H){
  const FLinearColor Coral(.98,.38,.25),Ocean(.018,.126,.125);
  HUD->DrawRect(FLinearColor(.002,.007,.009,.63),0,0,W,H);
  Box(0,0,486,620,Ink);Box(0,0,486,4,Gold);
- const TCHAR* Titles[]={TEXT("Banka"),TEXT("Yorumlar"),TEXT("Hava durumu"),TEXT("Günlük görevler"),TEXT("Fiyatlar"),TEXT("İşletme")};
+ const TCHAR* Titles[]={TEXT("Banka"),TEXT("Yorumlar"),TEXT("Hava durumu"),TEXT("Günlük görevler"),TEXT("Fiyatlar"),TEXT("İşletme"),TEXT("Şubeler ve üretim")};
  Txt(Titles[int(PageId)-3],22,40,24,295,Cream);
  Txt(FString::Printf(TEXT("%d. gün"),Game.Day),462,40,16,130,Gold,1);
  auto Pair=[&](FString A,FString V,float T){
   Txt(A,33,T,16,255,Muted);Txt(V,453,T,18,150,Cream,1);
  };
- if(PageId==App::Bank){
+ if(PageId==App::Branches){
+  const auto& F=Game.Firm;
+  Box(20,65,446,70,Ocean);
+  Txt(FString::Printf(TEXT("Kasa %d TL   •   %d araba   •   %d çalışan   •   %d şube"),Game.Cash,F.Carts,F.Staff,F.Count()),32,85,16,420,Cream);
+  Txt(FString::Printf(TEXT("Gün sonu   /   Kira %d   Elektrik %d   Kalan maaş %d TL"),F.Rent(),F.Power(),F.Wages()-35*F.Paid),32,114,14,420,Mint);
+  auto Action=[&](int I,FString V,bool Active){Button(70+I,V,20,143+42*I,446,37,Active);};
+  Action(0,TEXT("Simit arabası satın al   /   240 TL"),F.Carts<3);
+  Action(1,TEXT("Çalışan işe al   /   Günlük 35 TL"),F.Staff<F.Carts);
+  Action(2,FString::Printf(TEXT("Maaşları şimdi öde   /   %d TL"),35*(F.Staff-F.Paid)),F.Paid<F.Staff);
+  const TCHAR* Sites[]={TEXT("İskele"),TEXT("Meydan"),TEXT("Sahil")};
+  for(int I=0;I<3;++I){
+   bool Active=F.Open&(1<<I);
+   Action(3+I,Active?FString::Printf(TEXT("%s   •   Açık   /   Bugün %d simit satıldı"),Sites[I],F.Units[I]):FString::Printf(TEXT("%s tezgâhını aç   /   15 TL günlük gider"),Sites[I]),!Active&&F.Count()<F.Staff);
+  }
+  Action(6,F.Oven?TEXT("Pastane açık   •   Şubelere üretim 6 TL/adet"):TEXT("Pastane aç   /   600 TL + günlük 30 TL"),!F.Oven);
+  Action(7,TEXT("24 simit üret   /   144 TL"),F.Oven&&!Game.Stock&&!Game.Stocking);
+  Action(8,FString::Printf(TEXT("Devreden borcu öde   /   %d TL"),F.Debt),F.Debt>0);
+ }else if(PageId==App::Bank){
   Box(20,77,446,111,Ocean);
   Pair(TEXT("Banka bakiyesi"),Money(B.Bank),110);Pair(TEXT("Kasadaki nakit"),Money(Game.Cash),156);
   Button(30,TEXT("50 TL yatır"),20,204,216,47);
@@ -98,17 +115,17 @@ void DrawBusiness(AHUD* HUD,UCanvas* Canvas,float W,float H){
   }
  }else{
   Pair(TEXT("Satış + bahşiş"),Money(B.Revenue+Game.TipTotal),88);
-  Pair(TEXT("Alım + yükseltme"),Money(B.Purchases+Game.UpgradeSpend),127);
+  Pair(TEXT("Maliyet ve tüm giderler"),Money(Game.Expenses()),127);
   Pair(TEXT("Günlük net kâr"),Money(Game.DailyProfit()),166);
   Box(20,200,446,39,Ocean);
   Txt(TEXT("Ürün"),32,219,14,184,Mint);Txt(TEXT("Stok"),310,219,14,80,Mint,1);Txt(TEXT("Satılan"),447,219,14,105,Mint,1);
   for(int I=0;I<6;I++){
-   float T=266+42*I;
+   float T=258+34*I;
    Txt(Game.Item(I).Name,32,T,16,190,Cream);
    Txt(I&&!Game.Has(I)?TEXT("Kilitli"):FString::FromInt(I?Game.Goods.Units[I]:Game.Stock),310,T,16,86,Gold,1);
    Txt(FString::FromInt(I?Game.Goods.Today[I]:Game.Sold),447,T,16,91,Cream,1);
   }
-  if(B.Legacy)Txt(TEXT("Alım takibi güncellemeden itibaren"),25,506,13,435,Muted);
+  Button(26,TEXT("Şubeler, maaşlar ve pastane   ›"),20,474,446,48);
  }
  if(Game.Clock<Game.Until)Txt(Game.Notice,243,538,14,442,Gold,.5);
  Button(4,TEXT("‹   Geri"),0,558,241,62);

@@ -250,6 +250,7 @@ void InitCart(UWorld* W){
  Hull->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
  Hull->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
  CartParts.Add(Body);
+ BuildOutlets(Body);
  for(int Row=0;Row<3;++Row){
   ShelfPose[Row]=Rings[Row*8]->GetActorTransform();
   ShelfBounds[Row]=Rings[Row*8]->GetComponentsBoundingBox(true);

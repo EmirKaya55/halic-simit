@@ -22,6 +22,8 @@ void Sell(int I){
  const FString Receipt=Basket();
  if(Extra()){--Goods.Units[Extra()];++Goods.Today[Extra()];}
  Book.Revenue+=Revenue;++Book.Customers;Feedback(FMath::Clamp(Amount+1,2,5));
+ if(Firm.Homemade)Firm.BakedSales+=Count;
+ if(!Stock)Firm.Homemade=0;
  Sold+=Count;Cash+=Revenue+Amount;Earn(Revenue);
  TipTotal+=Amount;
  Holding[I]=Clock+8;

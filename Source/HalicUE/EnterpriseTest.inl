@@ -1,0 +1,41 @@
+// Run with -game -HalicFirmTest. Never write the player's slots.
+FString Results;
+auto CheckFirm=[&](bool Ok,const TCHAR* Name){
+ Results+=FString::Printf(TEXT("%s %s\n"),Ok?TEXT("PASS"):TEXT("FAIL"),Name);
+};
+Game.NoSave=true;Game.PhoneOpen=true;
+Game.ScreenOrigin={0,0};Game.ScreenSize={486,620};
+Game.Page=Halic::Shop::App::Report;
+Game.ClickPhone({200,490});
+auto TapFirm=[&](int I){Game.ClickPhone({240.,160.+42.*I});};
+TapFirm(1);TapFirm(3);TapFirm(6);
+CheckFirm(!Game.Firm.Staff&&!Game.Firm.Open&&!Game.Firm.Oven&&Game.Cash==300,TEXT("Requirements"));
+for(auto& Site:Game.Outlets)CheckFirm(Site.IsValid()&&Site->IsHidden(),TEXT("Clear stand site"));
+Game.Cash=2000;
+for(int I=0;I<3;I++){TapFirm(0);TapFirm(1);TapFirm(3+I);}
+TapFirm(0);TapFirm(1);TapFirm(2);TapFirm(2);
+for(auto& Site:Game.Outlets)CheckFirm(Site.IsValid()&&!Site->IsHidden()&&Site->GetActorEnableCollision()&&Site->GetComponentsBoundingBox(true).GetSize().Z>240,TEXT("Visible staffed stand"));
+CheckFirm(Game.Cash==1175&&Game.Firm.Open==7&&Game.Firm.Paid==3,TEXT("Three stands and payroll"));
+TapFirm(6);TapFirm(6);TapFirm(7);TapFirm(7);
+CheckFirm(Game.Cash==431&&Game.Stocking&&Game.Firm.Homemade&&Game.PaidBatch==24,TEXT("Bakery and duplicate order"));
+Game.Elapsed=240;Game.BranchTrade();Game.BranchTrade();
+CheckFirm(Game.Cash==971&&Game.Firm.Remote()==60&&Game.Book.Revenue==900,TEXT("Shift sales once"));
+Game.Prefix=FPaths::ProjectSavedDir()/TEXT("EnterpriseQA");
+Game.Generation=uint64(FDateTime::UtcNow().GetTicks());
+Game.NoSave=false;Game.Save();Game.NoSave=true;
+Halic::Shop::Record Saved{};
+CheckFirm(Game.Read(Game.Generation%2,Saved)&&Saved.Business.Remote()==60&&Saved.Business.Paid==3&&Saved.Unloading,TEXT("Save roundtrip"));
+Game.Settle();
+CheckFirm(Game.Cash==876&&Game.DailyProfit()==-980,TEXT("Settlement and profit"));
+Saved.Version=9;
+Saved.OldCRC=FCrc::MemCrc32(&Saved,STRUCT_OFFSET(Halic::Shop::Record,OldCRC));
+TArray<uint8> LegacyBytes;
+LegacyBytes.Append(reinterpret_cast<const uint8*>(&Saved),STRUCT_OFFSET(Halic::Shop::Record,Business));
+Halic::Shop::Record Migrated{};
+CheckFirm(FFileHelper::SaveArrayToFile(LegacyBytes,*Game.Slot(2))&&Game.Read(2,Migrated)&&Migrated.Money==971&&!Migrated.Business.Carts,TEXT("Version 9 migration"));
+Game.ArchiveDay();Game.Firm.ResetDay();
+Game.Cash=10;Game.Settle();
+CheckFirm(Game.Cash==0&&Game.Firm.Debt==190&&!Game.Firm.Remote()&&Game.Book.Profits[0]==-980,TEXT("Next day and arrears"));
+Game.Cash=200;TapFirm(8);
+CheckFirm(!Game.Firm.Debt&&Game.Cash==10,TEXT("Debt payment"));
+FFileHelper::SaveStringToFile(Results,*(FPaths::ProjectSavedDir()/TEXT("EnterpriseQA.txt")));
