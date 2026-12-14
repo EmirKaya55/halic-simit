@@ -4,6 +4,8 @@ Haliç kıyısında geçen, birinci şahıs kameralı simitçilik oyunu. Pastane
 
 ![Haliç meydanı](docs/Halic-Meydan.png)
 
+Meydanda kediler ve köpekler dolaşır, güvercinler yem arar. Martılar kıyı boyunca süzülür. Hayvanlar şehir animasyonuyla birlikte hareket eder ve oyuncunun yolunu kapatmaz.
+
 ## Windows'ta oyna
 
 [Releases](../../releases) bölümünden Windows x64 ZIP dosyasını indir. Arşivin tamamını çıkar ve HalicSimit klasöründeki **HalicUE.exe** dosyasını çalıştır. Engine ve HalicUE klasörlerini uygulamayla birlikte tut. Oynamak için Unreal Editor gerekmez.

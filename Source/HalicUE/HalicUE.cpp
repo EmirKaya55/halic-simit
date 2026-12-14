@@ -379,6 +379,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   APlayerController* PC=W->GetFirstPlayerController();
   if(!PC||!PC->GetPawn())return;
 
+  static const bool WildTest=FParse::Param(FCommandLine::Get(),TEXT("HalicWildTest"));
   static const bool Preview=FParse::Param(FCommandLine::Get(),TEXT("HalicIsikTest"));
   static const bool bVerify=FParse::Param(FCommandLine::Get(),TEXT("HalicKontrol"));
   if(Game.World.Get()!=W){
@@ -389,7 +390,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    Game.CardTest=FParse::Param(FCommandLine::Get(),TEXT("HalicPosTest"));
    Game.TillTest=Game.CardTest||FParse::Param(FCommandLine::Get(),TEXT("HalicCashTest"));
    LifeTest=FParse::Param(FCommandLine::Get(),TEXT("HalicLifeTest"));
-   if(Game.Ready)Game.Resume(PC,FParse::Param(FCommandLine::Get(),TEXT("HalicAppsTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGroundTest"))||LifeTest||Room.Testing||FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")),MenuTest);
+   if(Game.Ready)Game.Resume(PC,WildTest||FParse::Param(FCommandLine::Get(),TEXT("HalicAppsTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGroundTest"))||LifeTest||Room.Testing||FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")),MenuTest);
    if(Game.Ready)Life.Init(Game,PC);
    PrevView=PC->GetControlRotation();Preferences(true);
    if(Game.Ready&&Game.AtTitle){
@@ -426,6 +427,41 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   }
   const int Balance=Game.Cash;
   if(Game.Ready){Game.Run(PC,FMath::Min(.25f,Delta));Life.Update(Game,PC,FMath::Min(.25f,Delta),Effects,LifeTest);
+   if(WildTest){
+    static int Stage=0;
+    static int Moved=0;
+    static TArray<FVector> Initial;
+    const auto& Animals=Life.Wildlife.Flock;
+    if(Initial.IsEmpty())for(const auto& A:Animals)Initial.Add(A.Body->GetComponentLocation());
+    if(Stage<4&&Game.Clock>1.+Stage*1.6&&Game.Clock<1.6+Stage*1.6){
+     for(const auto& A:Animals)if(A.Kind==Stage){
+      const auto Pos=A.Body->GetComponentLocation();
+      FVector Place=Pos+A.Body->GetComponentQuat().RotateVector(FVector(102,-112,0))*A.Scale;
+      Place.Z=275;
+      if(Stage==3)Place=Pos+FVector(-240,170,-160);
+      PC->GetPawn()->TeleportTo(Place,FRotator::ZeroRotator,false,true);
+      PC->SetControlRotation((Pos-Place-FVector(0,0,65)).Rotation());
+      break;
+     }
+    }
+    if(Game.Clock>1.61+Stage*1.6){
+     if(Stage<4){
+      for(const auto& A:Animals)if(A.Kind==Stage){
+       FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/FString::Printf(TEXT("Animal%d.png"),Stage)),false,false);
+       break;
+      }
+     }else if(Stage==4){
+      int Count[4]{};
+      for(int J=0;J<Animals.Num();J++){
+       Count[Animals[J].Kind]++;
+       if(FVector::Dist(Initial[J],Animals[J].Body->GetComponentLocation())>1)Moved++;
+      }
+      FFileHelper::SaveStringToFile(FString::Printf(TEXT("Cats=%d Dogs=%d Pigeons=%d Gulls=%d Moved=%d"),Count[0],Count[1],Count[2],Count[3],Moved),*(FPaths::ProjectSavedDir()/TEXT("WildQA.txt")));
+      FPlatformMisc::RequestExit(false);
+     }
+     Stage++;
+    }
+   }
    if(Game.Test)TestDay(PC);
    if(LifeTest){
     static int Pass=0;

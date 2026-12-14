@@ -1,5 +1,7 @@
 // Presentation only. Follow the same shop state for the owner and guests.
+#include "QuayWildlife.inl"
 struct FShopLife {
+ FQuayWildlife Wildlife;
  using Shop=Halic::Shop;
  using Mesh=UProceduralMeshComponent;
  TArray<uint8> AudioData;
@@ -38,6 +40,7 @@ struct FShopLife {
    Off[I]=Pos;Len[I]=Size;Pos+=Size;
   }
   if(!G.Station.Bread)return;
+  Wildlife.Init(G,PC);
   auto Make=[&](Halic::PropMesh& P){
    auto* M=Halic::ServingStation::Part<Mesh>(G.Station.Bread->GetOwner());
    P.Build(M,G.Station.Bread->GetMaterial(0));M->SetCastShadow(false);M->SetVisibility(false);return M;
@@ -146,6 +149,7 @@ struct FShopLife {
    else T.Audio->SetVolumeMultiplier(Volume/100.f);
   }
   if(!Vest||G.Closed)return;
+  Wildlife.Move(G);
   BodyPose(PC,Dt);
   FVector Eye;FRotator View;PC->GetPlayerViewPoint(Eye,View);
   bool Near=FVector::Dist(Eye,FVector(Halic::SalesCounter+G.CartOffset,335))<520;
