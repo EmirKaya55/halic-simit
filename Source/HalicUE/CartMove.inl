@@ -118,6 +118,31 @@ void FitCart(){
  AppliedWing=Wing();
  SlideGlass(0);
 }
+// Smooth the collision copy only. Keep the original paving, road markings
+// and kerbs visible. No faces are added over water or gaps in the map.
+static constexpr double WalkZ=180.;
+static constexpr double Kerb=13.;
+static bool PavingHeight(double Z){return FMath::Abs(Z-WalkZ)<=Kerb;}
+static void BuildWalkSurface(const CartSection& Source,UProceduralMeshComponent* Surface,int Section,const FTransform& Transform){
+ if(Source.Indices.IsEmpty())return;
+ TArray<FVector> Points=Source.Points;
+ TArray<int32> Indices;
+ Indices.Reserve(Source.Indices.Num());
+ for(auto& V:Points){
+  FVector P=Transform.TransformPosition(V);
+  if(PavingHeight(P.Z)){
+   P.Z=WalkZ;
+   V=Transform.InverseTransformPosition(P);
+  }
+ }
+ // Thin vertical seams collapse when both edges meet at pavement height.
+ for(int I=0;I<Source.Indices.Num();I+=3){
+  const int32* Tri=Source.Indices.GetData()+I;
+  const FVector A=Points[Tri[0]],B=Points[Tri[1]],C=Points[Tri[2]];
+  if(!FVector::CrossProduct(B-A,C-A).IsNearlyZero(1.e-8))Indices.Append(Tri,3);
+ }
+ if(!Indices.IsEmpty())Surface->CreateMeshSection(Section,Points,Indices,{}, {}, {}, {},true);
+}
 void InitCart(UWorld* W){
  UStaticMeshComponent* Sources[3]{};
  for(TActorIterator<AStaticMeshActor> It(W);It;++It){
@@ -150,9 +175,13 @@ void InitCart(UWorld* W){
   const auto Buffer=LOD.IndexBuffer.GetArrayView();
   auto* Fixed=ServingStation::Part<UProceduralMeshComponent>(Surroundings);
   auto* Mobile=ServingStation::Part<UProceduralMeshComponent>(Body);
-  Fixed->SetCollisionObjectType(Source->GetCollisionObjectType());
-  Fixed->SetCollisionResponseToChannels(Source->GetCollisionResponseToChannels());
-  Fixed->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+  auto* Surface=ServingStation::Part<UProceduralMeshComponent>(Surroundings);
+  Surface->SetWorldTransform(Transform);
+  Surface->SetVisibility(false);
+  Surface->SetCastShadow(false);
+  Surface->SetCollisionObjectType(Source->GetCollisionObjectType());
+  Surface->SetCollisionResponseToChannels(Source->GetCollisionResponseToChannels());
+  Surface->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
   for(auto* Mesh:{Fixed,Mobile}){
    Mesh->SetWorldTransform(Transform);
    Mesh->SetCastShadow(Source->CastShadow);
@@ -195,7 +224,8 @@ void InitCart(UWorld* W){
     for(int J=0;J<3;J++)Target.Add(LOD,Buffer[First+J]);
    }
    auto* Paint=Source->GetMaterial(Section.MaterialIndex);
-   Still.Build(Fixed,S,Paint,true);
+   Still.Build(Fixed,S,Paint,false);
+   BuildWalkSurface(Still,Surface,S,Transform);
    Moving.Build(Mobile,S,Paint,false);
    if(!Moving.Indices.IsEmpty())RegisterPanel(Mobile,S);
    if(!Glass.Indices.IsEmpty()){
@@ -258,6 +288,7 @@ void ReleaseCart(){
  CartDriver.Reset();
  Pushing=false;
 }
+mutable FString PathDiagnostic;
 bool CartPathClear(AActor* Pawn,FVector Delta,double Extra=0)const{
  const double Extension=Wing()+Extra;
  FCollisionQueryParams Query(SCENE_QUERY_STAT(HalicPush),false,Pawn);
@@ -268,19 +299,19 @@ bool CartPathClear(AActor* Pawn,FVector Delta,double Extra=0)const{
  auto Blocked=[&](FVector P,FVector Half){
   FHitResult Hit;
   const bool Block=World->SweepSingleByChannel(Hit,P,P+Delta,FQuat::Identity,ECC_Pawn,FCollisionShape::MakeBox(Half),Query);
-  if(Block&&NoSave)UE_LOG(LogTemp,Display,TEXT("PushBlock %s %s %s"),*GetNameSafe(Hit.GetActor()),*GetNameSafe(Hit.GetComponent()),*Hit.ImpactPoint.ToString());
+  if(Block&&NoSave)PathDiagnostic=FString::Printf(TEXT("PushBlock %s %s %s"),*GetNameSafe(Hit.GetActor()),*GetNameSafe(Hit.GetComponent()),*Hit.ImpactPoint.ToString());
   return Block;
  };
- if(Blocked(Center+FVector(0,0,7),{56,110+Extension,139})||
+ if(Blocked(Center+FVector(0,0,13),{56,110+Extension,133})||
     (Goods.Unlocked&&Blocked(FVector(-5879,Cart,401)+FVector(CartOffset,0),{27,87,21}))||
     Blocked(Center+FVector(0,0,145),{83,132+Extension,8})||
-    (Station.Bag&&Blocked(Shelf,{38,25,62})))return false;
+    (Station.Bag&&Blocked(Shelf+FVector(0,0,4),{38,25,58})))return false;
  auto Supported=[&](FVector P){
-  P.Z=203;
+  P.Z=WalkZ+Kerb+5.;
   FHitResult Ground;
-  const bool Floor=World->LineTraceSingleByChannel(Ground,P,P-FVector(0,0,30),ECC_Pawn,Query)&&
-   Ground.ImpactNormal.Z>.9&&FMath::Abs(Ground.ImpactPoint.Z-180.)<6.;
-  if(!Floor&&NoSave)UE_LOG(LogTemp,Display,TEXT("PushFloor %s %s %s"),*P.ToString(),*GetNameSafe(Ground.GetActor()),*Ground.ImpactPoint.ToString());
+  const bool Floor=World->LineTraceSingleByChannel(Ground,P,P-FVector(0,0,2.*Kerb+10.),ECC_Pawn,Query)&&
+   Ground.ImpactNormal.Z>.9&&PavingHeight(Ground.ImpactPoint.Z);
+  if(!Floor&&NoSave)PathDiagnostic=FString::Printf(TEXT("PushFloor %s %s %s"),*P.ToString(),*GetNameSafe(Ground.GetActor()),*Ground.ImpactPoint.ToString());
   return Floor;
  };
  for(int X:{-45,45})for(int Y:{-90,90})

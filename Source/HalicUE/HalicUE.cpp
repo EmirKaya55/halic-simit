@@ -152,9 +152,34 @@ bool TeamBag=false;
    Rings[I]->SetActorTransform(Rings[0]->GetActorTransform());
   }
   BuildPhone(Camera);
+  const bool GroundTest=FParse::Param(FCommandLine::Get(),TEXT("HalicGroundTest"));
+  if(GroundTest)SampleGround(PC,false);
   InitCart(W);
+  if(GroundTest)SampleGround(PC,true);
   BuildPos();BuildRegister();BuildGoods();
   Ready=true;
+ }
+ void SampleGround(APlayerController* PC,bool After){
+  FCollisionQueryParams Q(SCENE_QUERY_STAT(HalicGround),false,PC->GetPawn());
+  int Hits=0,Flat=0,Uneven=0,Edges=0,Walls=0;
+  double Last=-1;
+  for(int X=-7600;X<=-3000;X+=50){
+   Last=-1;
+   for(int Y=-6000;Y<=2400;Y+=50){
+    FHitResult Hit;
+    if(!World->LineTraceSingleByChannel(Hit,FVector(X,Y,270),FVector(X,Y,140),ECC_Pawn,Q)){Last=-1;continue;}
+    ++Hits;
+    const double Z=Hit.ImpactPoint.Z;
+    if(!PavingHeight(Z)){Last=-1;continue;}
+    if(FMath::Abs(Z-WalkZ)<.25)++Flat;else ++Uneven;
+    if(Last>0&&FMath::Abs(Z-Last)>3)++Edges;
+    Last=Z;
+   }
+   FHitResult Wall;
+   if(World->LineTraceSingleByChannel(Wall,{double(X),-6000,285},{double(X),2400,285},ECC_Pawn,Q))++Walls;
+  }
+  FString Report=FString::Printf(TEXT("Hits=%d Flat=%d Other=%d Steps=%d Walls=%d"),Hits,Flat,Uneven,Edges,Walls);
+  FFileHelper::SaveStringToFile(Report,*(FPaths::ProjectSavedDir()/(After?TEXT("GroundQA.txt"):TEXT("BeforeQA.txt"))));
  }
  void Label(int i,const FString& S){
   if(Shown[i]==S)return;
@@ -358,9 +383,27 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    Game.CardTest=FParse::Param(FCommandLine::Get(),TEXT("HalicPosTest"));
    Game.TillTest=Game.CardTest||FParse::Param(FCommandLine::Get(),TEXT("HalicCashTest"));
    LifeTest=FParse::Param(FCommandLine::Get(),TEXT("HalicLifeTest"));
-   if(Game.Ready)Game.Resume(PC,LifeTest||Room.Testing||FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||MenuTest||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")));
+   if(Game.Ready)Game.Resume(PC,FParse::Param(FCommandLine::Get(),TEXT("HalicGroundTest"))||LifeTest||Room.Testing||FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||MenuTest||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")));
    if(Game.Ready)Life.Init(Game,PC);
    PrevView=PC->GetControlRotation();Preferences(true);
+  }
+  if(Game.Ready&&FParse::Param(FCommandLine::Get(),TEXT("HalicGroundTest"))&&Game.Clock>1){
+   static bool Placed=false;
+   if(!Placed){
+    PC->GetPawn()->TeleportTo(FVector(-5950,Halic::Cart,Game.WalkZ+PC->GetPawn()->GetSimpleCollisionHalfHeight()+4),FRotator::ZeroRotator,false,true);
+    Placed=true;
+   }
+   if(Game.Clock<1.6){Game.Run(PC,FMath::Min(.25f,Delta));return;}
+   const auto StartPos=PC->GetPawn()->GetActorLocation();
+   const bool Grip=Game.CanGripCart(PC),Clear=Game.CartPathClear(PC->GetPawn(),{0,7.75,0});
+   PC->SetControlRotation(FRotator::ZeroRotator);
+   const auto Start=Game.CartOffset;
+   for(int I=0;I<40;I++)Game.DriveCart(PC,.05,I==0,{0,1});
+   const double Travel=(Game.CartOffset-Start).Size();
+   Game.ReleaseCart();
+   const FString Report=FString::Printf(TEXT("Pushed=%.1f Grip=%d Clear=%d Start=%s End=%s RadiusZ=%.2f Center=%s %s"),Travel,Grip,Clear,*StartPos.ToString(),*PC->GetPawn()->GetActorLocation().ToString(),PC->GetPawn()->GetSimpleCollisionHalfHeight(),*Game.CartBounds.GetCenter().ToString(),*Game.PathDiagnostic);
+   FFileHelper::SaveStringToFile(Report,*(FPaths::ProjectSavedDir()/TEXT("PushQA.txt")));
+   FPlatformMisc::RequestExit(false);return;
   }
   if(Preview)Coast::Preview(W,PC);
   if(MenuTest&&Game.Ready)MenuProbe(PC);
