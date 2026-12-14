@@ -50,12 +50,13 @@ void TestDay(APlayerController* PC){
  double Time=Game.World->GetTimeSeconds();
  if(Step==99||Time<.6)return;
  if(Game.Test==1&&Step==0){
-  Game.Interact(true,false);Game.Elapsed=200;
+  Game.OnDuty=true;Game.Interact(true,false);Game.Elapsed=200;
   PC->SetControlRotation(FRotator(-8,74,0));Step=1;
  }else if(Game.Test==2){
   if(Step==0&&Game.State==Halic::Job::Outbound){Step=1;Game.Elapsed=200;}
   if(Step==1&&Game.State==Halic::Job::Waiting){Game.Interact(false,true);Step=2;}
   if(Step==2&&Game.Sold>0){Game.Elapsed=239.9;Step=3;}
+  if(Step==3&&Game.Elapsed>=Game.Duration&&!Game.Closed&&Game.Waiting<0){Game.Run(PC,0,true);}
   if(Step==3&&Game.Closed){
    FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("GunSonu.png")),false,false);
    Start=Time;Step=4;

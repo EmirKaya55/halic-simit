@@ -3,6 +3,7 @@
 struct Walker {
  AActor* Part[11]{};
  double Phase=0;
+ bool Visits=false;
 };
 Walker Walkers[12];
 TArray<uint8> Steps;
@@ -33,8 +34,10 @@ void PlaceWalker(int I,bool Idle){
   const float* V=reinterpret_cast<const float*>(Steps.GetData())+((I*649+F)*11+J)*9;
   return FTransform(FRotator(V[4],V[5],V[3]),FVector(V[0],V[1],V[2]),FVector(V[6],V[7],V[8]));
  };
- const FVector Delta=FVector(CartOffset,0)*(1.-FMath::SmoothStep(3.,12.,FMath::Abs(Time)));
- const double Stand=Idle?1.:1.-FMath::SmoothStep(0.,.28,FMath::Abs(Time));
+ // Passers-by use a separate lane, away from the serving point.
+ const bool Customer=Walker.Visits||I==Waiting;
+ const FVector Delta=(Customer?FVector(CartOffset,0):FVector(-330,0,0))*(1.-FMath::SmoothStep(1.,8.,FMath::Abs(Time)));
+ const double Stand=!Customer?0.:Idle?1.:1.-FMath::SmoothStep(0.,.28,FMath::Abs(Time));
  for(int J=0;J<11;J++){
   FTransform Move;
   Move.Blend(Sample(A,J),Sample(B,J),Alpha);
@@ -64,7 +67,8 @@ void Depart(int I,bool Served){
  auto& R=Requests[I];
  R.Bought=Served;R.VisibleUntil=Clock+1.15;
  R.TipUntil=0;
- Walkers[I].Phase=.001;
+ Walkers[I].Phase=.001;Walkers[I].Visits=true;
+ NextBuyer=Clock+FMath::RandRange(15,30);
  ServiceOwner=-1;Goods.Extra=0;Waiting=-1;FocusBuyer=-1;Tip={};CanHandOver=false;
 }
 void QueueStep(double Dt){
@@ -73,18 +77,19 @@ void QueueStep(double Dt){
   if(Tip.Active())Say(TEXT("Süre doldu · Simit stokta kaldı"));
   Depart(Waiting,false);
  }
- const bool Open=Stock>0&&!Stocking&&!Pushing;
+ const bool Open=Trading()&&Stock>0&&!Stocking&&!Pushing&&Waiting<0;
+ bool Approaching=false;
+ for(const auto& W:Walkers)if(W.Visits&&W.Phase<=0)Approaching=true;
  double Next[12];
  for(int I=0;I<12;I++){
   double T=Walkers[I].Phase;
   double End=T+Dt;
   if(T<=0){
-   for(int J=0;J<12;J++){
-    double Ahead=Walkers[J].Phase;
-    if(Ahead>T&&Ahead<=0)End=FMath::Min(End,FMath::Max(T,Ahead-1.05));
+   if(Open&&!Approaching&&T<=-8&&End>-8&&Clock+7.7>=NextBuyer){
+    Walkers[I].Visits=true;Approaching=true;
    }
    if(I==Waiting)End=0;
-   else if(Open&&End>=0&&Waiting<0){
+   else if(Open&&End>=0&&Waiting<0&&Clock>=NextBuyer&&(Walkers[I].Visits||NoSave||Test)){
     End=0;Waiting=I;Near[I]=false;
     auto& R=Requests[I];R={};
     R.Quantity=NoSave?1:ChooseQuantity();
@@ -92,6 +97,7 @@ void QueueStep(double Dt){
     R.TipUntil=Clock+Patience;R.VisibleUntil=R.TipUntil;
    }
   }
+  if(End>=8)Walkers[I].Visits=false;
   Next[I]=End>=27.?End-54.:End;
  }
  for(int I=0;I<12;I++){

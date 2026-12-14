@@ -118,12 +118,12 @@ void DrawInteractionHints(AHUD* HUD,UCanvas* Canvas,float W,float H){
  if(Game.AtBakery(P)&&!Game.Stock&&Game.State==Halic::Job::Idle){
   Box({-3595,Halic::Bakery+(P.Y<Halic::Bakery?-160.:250.),290},{24,48,10},TEXT("E"),TEXT("Sipariş ver"));return;
  }
- if(!Near&&(Guest||!Game.ByTools))return;
+ if(!Near&&!Game.ByTools)return;
  if(Game.Tip.Active()&&!Game.Tip.Bagging&&Near){
   Mesh(Game.Station.Bag,TEXT("Sol tık"),TEXT("Keseye koy"));return;
  }
  if(Game.CanHandOver&&Game.Filled()){Buyer(TEXT("Teslim et"));return;}
- if(!Guest&&Game.ByTools&&!Game.Tip.Active()){
+ if(Game.ByTools&&!Game.Tip.Active()){
   if(!Game.Station.Tongs){
    Mesh(Game.Station.Jaw[0],TEXT("1"),TEXT("Maşa"));
    Mesh(Game.Station.Jaw[1],TEXT(""),TEXT(""));
@@ -131,10 +131,10 @@ void DrawInteractionHints(AHUD* HUD,UCanvas* Canvas,float W,float H){
   if(!Game.Station.Sack)Mesh(Game.Station.Bag,TEXT("2"),TEXT("Kese"));
  }
  if(!Near)return;
- if(Game.OpenGlass&&Game.Lift>=.99&&Game.NeedNext()&&(Guest||(Game.Station.Tongs&&Game.Station.Sack))&&Game.Stock>=Game.Requested()&&Game.Stock>Game.Tip.Reserved()){
+ if(Game.OpenGlass&&Game.Lift>=.99&&Game.NeedNext()&&Game.Station.Tongs&&Game.Station.Sack&&Game.Stock>=Game.Requested()&&Game.Stock>Game.Tip.Reserved()){
   auto R=Game.Rings[Game.Stock-1-Game.Tip.Reserved()]->GetComponentsBoundingBox(true);
   Box(R.GetCenter(),R.GetExtent(),TEXT("F"),TEXT("Simit al"));
- }else if(!Game.Tip.Active()&&(Guest||!Game.ToolTarget)){
+ }else if(!Game.Tip.Active()&&!Game.ToolTarget){
   if(!Game.OpenGlass){
    bool Clean=Life.Dirt&&Game.Lift<.01;
    Box(GlassGrip+FVector(0,0,33),{1,96+Game.Wing(),33},TEXT("E"),Clean?TEXT("Aç   ·   C  Sil"):TEXT("Camı aç"));

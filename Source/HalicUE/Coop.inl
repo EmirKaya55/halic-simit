@@ -9,13 +9,13 @@ struct FHalicRoom {
   bool Valid()const{return FMath::Abs(X)<100000&&FMath::Abs(Y)<100000&&FMath::Abs(Z)<50000&&FMath::Abs(Yaw)<720;}
   FVector At()const{return {X,Y,Z};}
  };
- struct Header {FGuid Key;uint32 Magic=0x48431702,Seq=0;};
+ struct Header {FGuid Key;uint32 Magic=0x48431800,Seq=0;};
  struct Input {
-  Header H;Body Me;uint32 Id=0;int32 Command=0,Value=0,Buyer=-1;
+  Header H;Body Me;uint32 Id=0;int32 Command=0,Value=0,Buyer=-1,Tools=0;
  };
  struct Frame {
   Header H;Shop::Record Data;Body All[4];
-  uint32 Ack=0;int32 Owner=-1,Slot=0,Mask=0,Pause=0,Picked=0,Bagging=0;
+  uint32 Ack=0;int32 Visitors=0,Owner=-1,Slot=0,Mask=0,Pause=0,Picked=0,Bagging=0;
   float Remaining=0,Tap=0;
  };
  static_assert(sizeof(Frame)<1200);
@@ -25,6 +25,7 @@ struct FHalicRoom {
   Body Where;
   double Seen=0;
   uint32 Last=0,Ack=0;
+  int Tools=0;
   AStaticMeshActor* Parts[11]{};
   FVector Smooth=FVector::ZeroVector;
   double Walk=0;
@@ -72,7 +73,7 @@ struct FHalicRoom {
    if(QA)Addresses.Add(TEXT("127.0.0.1"));
   }else{
    FString Left,Right;bool Valid=false;
-   if(Code.Len()>80||!Code.TrimStartAndEnd().StartsWith(TEXT("HALIC18-"))){Tell(TEXT("Önce HALIC18 davetini kopyala"));return false;}
+   if(Code.Len()>80||!Code.TrimStartAndEnd().StartsWith(TEXT("HALIC19-"))){Tell(TEXT("Önce HALIC19 davetini kopyala"));return false;}
    Code=Code.TrimStartAndEnd().Mid(8);
    if(Code.Split(TEXT("-"),&Left,&Right)&&FGuid::ParseExact(Right,EGuidFormats::Digits,Key)&&Key.IsValid())Addr->SetIp(*Left,Valid);
    if(!Valid||!Private(IP(*Addr))){Tell(TEXT("Davet geçersiz · Aynı ağ veya VPN gerekli"));return false;}
@@ -87,7 +88,7 @@ struct FHalicRoom {
   Host=Hosting;Mask=1;Started=LastSeen=FPlatformTime::Seconds();
   Pending.H.Key=Key;MessageUntil=0;return true;
  }
- FString Invite()const{return TEXT("HALIC18-")+Addresses[Index]+TEXT("-")+Key.ToString(EGuidFormats::Digits);}
+ FString Invite()const{return TEXT("HALIC19-")+Addresses[Index]+TEXT("-")+Key.ToString(EGuidFormats::Digits);}
  void Copy(){
   FPlatformApplicationMisc::ClipboardCopy(*Invite());
   Tell(TEXT("Davet kopyalandı · ")+Addresses[Index]+TEXT(" · F9 adres değiştir"));
@@ -127,7 +128,7 @@ struct FHalicRoom {
    return;
   }
   if(G.Waiting<0||In.Buyer!=G.Waiting||G.Stocking||G.Stock<G.Requested()||G.Left()<=0)return;
-  if(In.Command==2&&G.NeedNext()&&G.OpenGlass){
+  if(In.Command==2&&Players[Sender].Tools==3&&G.NeedNext()&&G.OpenGlass){
    G.ServiceOwner=Sender;G.Tip.Start(G.Waiting,G.Clock,G.Requests[G.Waiting].TipUntil);
   }else if(In.Command==3&&G.Tip.Active()&&!G.Tip.Bagging){
    G.Tip.Bagging=true;G.Tip.ReadyAt=G.Clock+.65;
@@ -143,6 +144,11 @@ struct FHalicRoom {
   if(In.H.Seq<=P.Last)return;
   P.Where=In.Me;P.Addr=From;P.Seen=Now;P.Last=In.H.Seq;Mask|=1<<I;
   if(In.Command==9){P.Seen=-100;return;}
+  const FVector2D Pos(In.Me.X,In.Me.Y);
+  if(G.NearTools(Pos))P.Tools=In.Tools&3;
+  else if(G.NearDisplay(Pos))P.Tools&=In.Tools;
+  else P.Tools=0;
+  if(G.ServiceOwner==I&&!G.Paying()&&!G.NearDisplay(Pos)&&!Paused)ReleaseService(G);
   if(In.Id>P.Ack){P.Ack=In.Id;Action(G,In,PC,I);}
  }
  void ReleaseService(Shop& G){
@@ -161,9 +167,10 @@ struct FHalicRoom {
    auto& P=Players[I];
    if(P.Addr&&(Now-P.Seen>8||(P.Addr.User&&!Member(P.Addr.User)))){
     if(G.ServiceOwner==I)ReleaseService(G);
-    P.Addr.Reset();P.Last=P.Ack=0;Mask&=~(1<<I);
+    P.Addr.Reset();P.Last=P.Ack=0;P.Tools=0;Mask&=~(1<<I);
    }
   }
+  for(int I=0;I<12;I++)if(G.Walkers[I].Visits)F.Visitors|=1<<I;
   F.Owner=G.ServiceOwner;
   G.Snapshot(F.Data,PC);
   F.Picked=G.Tip.Reserved();F.Bagging=G.Tip.Bagging;F.Remaining=FMath::Clamp(G.Tip.ReadyAt-G.Clock,0.,1.);
@@ -193,6 +200,7 @@ struct FHalicRoom {
   G.LocalSlot=Slot;G.ServiceOwner=F.Owner;
   if(Pending.Id<=F.Ack)Pending.Command=0;
   for(int I=0;I<4;I++)Players[I].Where=F.All[I];
+  G.OnDuty=!(R.Reserved&Shop::Preparing);
   G.Day=R.Date;G.Elapsed=R.Seconds;G.Cash=R.Money;G.Goods=R.Items;G.Book=R.Accounts;G.Sold=R.Sales;G.Stock=R.Count;G.TipTotal=R.Tips;
   G.UpgradeSpend=120*((R.AtCart>>14)&3);G.PaidBatch=G.CapacityAt((R.Reserved>>1)&3);
   G.Stocking=R.Unloading!=0;G.CartLevel=(R.AtCart>>12)&3;
@@ -201,7 +209,7 @@ struct FHalicRoom {
   G.State=Halic::Job(R.Order);G.Pos={R.CourierX,R.CourierY};G.Angle=R.Theta;G.Phase=R.Stride;
   for(int I=0;I<12;I++){
    G.Runner[I]->SetActorHiddenInGame(R.Order==0||(R.Order==3&&I==11));
-   G.Walkers[I].Phase=R.WalkPhase[I];G.Requests[I]={};
+   G.Walkers[I].Visits=(F.Visitors&(1<<I))!=0;G.Walkers[I].Phase=R.WalkPhase[I];G.Requests[I]={};
    G.Holding[I]=R.HandTime[I]>0?G.Clock+R.HandTime[I]:0;
    G.Station.Packed[I]=G.Holding[I]>0;
   }
@@ -223,7 +231,7 @@ struct FHalicRoom {
    else G.SetTill(PC,false);
   }
   for(int J=0;J<F.Picked;J++)G.Rings[G.Stock-1-J]->SetActorHiddenInGame(true);
-  if(G.Closed!=(R.Seconds>=G.Duration)){
+  if(G.Closed!=(R.Seconds>=G.Duration&&!(R.Reserved&Shop::AfterHours))){
    G.Closed=!G.Closed;
    if(!LocalMenu)G.Freeze(PC,G.Closed);
   }
@@ -243,8 +251,18 @@ struct FHalicRoom {
   int Cmd=0;
   const bool Near=G.AtDisplay(PC);
   G.FocusBuyer=Near?G.Waiting:-1;G.ByCart=Near;G.CanHandOver=G.MyService()&&Near&&G.Filled();
-  G.Station.Tongs=G.Station.Sack=Near&&G.ServiceOwner==Slot&&G.Tip.Active()&&!G.Paying();
-  if(G.Station.Tongs){
+  const bool Controls=!Menu&&!Paused&&!G.Closed;
+  if(G.MyService()&&!G.Paying()&&!G.Closed){
+   auto ToolAction=Shop::Action::None;
+   if(Controls){
+    if(Press(EKeys::One))ToolAction=Shop::Action::Tongs;
+    else if(Press(EKeys::Two))ToolAction=Shop::Action::Bag;
+    else if(Press(EKeys::E))ToolAction=Shop::Action::Use;
+   }
+   G.Handle(PC,ToolAction,Near,true);
+  }else G.Station.ResetTools();
+  Pending.Tools=int(G.Station.Tongs)+2*int(G.Station.Sack);
+  if(Pending.Tools){
    FVector Eye;FRotator View;PC->GetPlayerViewPoint(Eye,View);
    G.Station.PoseTools(Eye,View,G.Tip,G.Clock,G.Tip.Active()?G.Rings[G.Stock-G.Tip.Reserved()]->GetComponentsBoundingBox(true).GetCenter():Eye);
   }else G.Station.ResetTools();
@@ -270,8 +288,8 @@ struct FHalicRoom {
    }
   }else{
    if(G.Stocking&&Near&&PC->IsInputKeyDown(EKeys::E))Cmd=6;
-   else if(Press(EKeys::E))Cmd=1;
-   else if(Press(EKeys::F))Cmd=2;
+   else if(Press(EKeys::E)&&(G.Paying()||!G.ToolTarget))Cmd=1;
+   else if(Press(EKeys::F)&&Pending.Tools==3&&G.Lift>=.99&&Near)Cmd=2;
    else if(Press(EKeys::LeftMouseButton))Cmd=3;
    else if(Press(EKeys::R))Cmd=4;
    G.ByBuyer=G.InCashRange(G.XY(PC->GetPawn()));
@@ -282,8 +300,9 @@ struct FHalicRoom {
    G.StockPose(PC,Placing);
   }
   if(Cmd&&!Pending.Command){Pending.Id++;Pending.Command=Cmd;Pending.Value=Typed;Pending.Buyer=G.Waiting;}
-  G.Label(0,FString::Printf(TEXT("%d. gün   |   %d TL   |   %d simit   |   %d satış"),G.Day,G.Cash,G.Stock-(G.Paying()?G.Requested():0),G.Sold));
-  G.Label(2,TEXT(""));G.Label(3,TEXT(""));
+  const int Minutes=420+int(G.Elapsed*3);
+  G.Label(0,FString::Printf(TEXT("%d. gün  %02d:%02d   |   %d TL   |   %d simit   |   %d satış"),G.Day,Minutes/60,Minutes%60,G.Cash,G.Stock-(G.Paying()?G.Requested():0),G.Sold));
+  G.Label(2,G.ShiftHint(true));G.Label(3,TEXT(""));
  }
  void Avatars(Shop& G,double Dt){
   if(G.Steps.IsEmpty())return;
@@ -392,6 +411,12 @@ struct FHalicRoom {
    QA=true;
    if(!Start(true)){FPlatformMisc::RequestExit(false);return;}
    Index=Addresses.Num()-1;
+   G.OnDuty=false;G.AdvanceShift(30);
+   if(G.Elapsed==0&&!G.Trading()){
+    G.OnDuty=true;G.AdvanceShift(599);
+    if(G.Trading()){G.AdvanceShift(1.1);if(!G.Trading()&&!G.Closed)Isolation|=8;}
+   }
+   G.Elapsed=0;
    Initial=G.Cash;G.Walkers[0].Phase=-.1;G.OpenGlass=false;G.Stock=24;G.ShowInventory();
    for(auto& R:C){R.QA=true;if(!R.Start(false,Invite())){FPlatformMisc::RequestExit(false);return;}}
   }
@@ -412,7 +437,14 @@ struct FHalicRoom {
      }else if(G.Paying()){In.Id=5;In.Command=1;In.Me.X=-5680.f;}
      else if(G.Filled()){In.Id=4;In.Command=4;}
      else if(G.Tip.Active()){In.Id=3;In.Command=3;}
-     else{In.Id=2;In.Command=2;}
+     else{
+      In.Id=2;In.Command=2;In.Tools=3;
+      In.Me.X=G.Station.Tray.X;In.Me.Y=G.Station.Tray.Y;
+      if(!Players[1].Tools){
+       Action(G,In,PC,1);
+       if(!G.Tip.Active()&&G.NearDisplay({In.Me.X,In.Me.Y}))Isolation|=16;
+      }
+     }
     }
    }
    if(!I&&G.ServiceOwner>0){
@@ -437,6 +469,7 @@ struct FHalicRoom {
   if(Age>7){
    auto& R=C[1];
    if(G.ServiceOwner==-1&&G.Sold>0)Isolation|=4;
+   if(G.Waiting<0&&G.NextBuyer>G.Clock)Isolation|=32;
    R.Apply(G,PC,Latest,FPlatformTime::Seconds());
    if(R.Joined)R.Guest(G,PC,.016,false);
    FString Result=FString::Printf(TEXT("Mask=%d Clients=%d Full=%d Once=%d Joined=%d Stock=%d NoSave=%d Sold=%d Income=%d"),Mask,Seen,Full,Glass&&G.OpenGlass,R.Joined,G.Stock,G.NoSave,G.Sold,G.Cash-Initial);

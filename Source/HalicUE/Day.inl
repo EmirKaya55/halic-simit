@@ -1,5 +1,19 @@
 // Included in Shop. All times are active game seconds.
-static constexpr double Duration=240.;
+// Keep the existing save, lighting and clock scale (3 game minutes per unit).
+static constexpr double Duration=240.,ShiftSeconds=600.;
+static constexpr uint32 Preparing=1u<<27,AfterHours=1u<<28;
+bool OnDuty=false;
+double NextBuyer=0;
+bool Trading()const{return OnDuty&&Elapsed<Duration;}
+void AdvanceShift(double Dt){
+ if(Trading())Elapsed=FMath::Min(Duration,Elapsed+Dt*(Duration/ShiftSeconds));
+}
+FString ShiftHint(bool Guest)const{
+ if(Trading())return {};
+ if(!OnDuty)return Guest?TEXT("Mesai için ev sahibi bekleniyor"):TEXT("Tezgâhta B ile mesaiye başla");
+ if(Waiting>=0)return TEXT("Son müşteriyi tamamla");
+ return Guest?TEXT("Günü ev sahibi kapatacak"):TEXT("Tezgâhta B ile günü bitir");
+}
 int Day=1;
 double Elapsed=0,LastWrite=0,LastSun=-1;
 bool Closed=false,ReadOnly=false,WriteFailed=false,NoSave=false;
@@ -96,7 +110,7 @@ bool ValidCommon(const Record& R)const{
  if(R.Version>=7&&((R.Reserved>>5)&3u)){
   const int N=1+int((R.Reserved>>3)&3u),Bill=(R.Reserved>>7)&255,Sum=(R.Reserved>>18)&255;
   const int Price=R.Accounts.QuotePrice[0]*N+(R.Items.Extra?R.Accounts.QuotePrice[R.Items.Extra]:0);
-  if(R.Client<0||R.Count<N||R.Unloading||R.Seconds>=Duration||((R.Reserved>>15)&7)>5)return false;
+  if(R.Client<0||R.Count<N||R.Unloading||((R.Reserved>>15)&7)>5)return false;
   if(R.Reserved&(1u<<26)){
    const uint32 PhaseCode=(R.Reserved>>5)&3u;
    if(PhaseCode==1||Bill||Sum>99||(PhaseCode==3&&Sum!=Price))return false;
@@ -125,6 +139,9 @@ void Snapshot(Record& R,APlayerController* PC)const{
  R.Magic=0x484C4331;R.Version=9;R.Accounts=Book;R.Items=Goods;R.Serial=Generation+1;
  R.Reserved=(OpenGlass?1u:0u)|(uint32((PaidBatch-BaseBatch)/StepBatch)<<1);if(Waiting>=0)R.Reserved|=uint32(Requested()-1)<<3;
  R.Reserved|=PaymentBits();
+ if(!OnDuty)R.Reserved|=Preparing;
+ if(!Closed&&Elapsed>=Duration)R.Reserved|=AfterHours;
+ R.Padding=uint32(FMath::Clamp(FMath::CeilToInt(NextBuyer-Clock),0,30));
  R.Unloading=Stocking;R.OffsetX=CartOffset.X;R.OffsetY=CartOffset.Y;
  R.Date=Day;R.Seconds=Elapsed;R.Money=Cash;R.Count=Stock;R.Sales=Sold;
  const auto P=PC->GetPawn()->GetActorLocation();
@@ -172,7 +189,7 @@ void BeginDay(APlayerController* PC){
  Freeze(PC,false);
  UpgradeSpend=0;TipTotal=0;if(Waiting>=0)Depart(Waiting,false);ServiceOwner=-1;Tip={};FocusBuyer=-1;
  for(auto& Total:Goods.Today)Total=0;
- ++Day;Elapsed=0;Sold=0;Closed=false;Until=0;
+ ++Day;OnDuty=false;NextBuyer=0;Elapsed=0;Sold=0;Closed=false;Until=0;
  for(auto& Request:Requests)Request={};
  PC->GetPawn()->TeleportTo(Home,HomeView,false,true);
  PC->SetControlRotation(HomeView);
@@ -203,7 +220,7 @@ void Resume(APlayerController* PC,bool Skip,bool ProbeMenu){
   if(auto* S=It->FindComponentByClass<USkyLightComponent>())Sky=S;
  }
  SetupWalkers();NoSave=Skip;
- if(Skip)return;
+ if(Skip){OnDuty=true;return;}
  FParse::Value(FCommandLine::Get(),TEXT("HalicGunTest="),Test);
  const FString Dir=FPaths::ProjectSavedDir()/TEXT("SaveGames");
  IFileManager::Get().MakeDirectory(*Dir,true);
@@ -232,7 +249,10 @@ void RestoreDay(APlayerController* PC){
   Book.Legacy=2;
  }
  if(R.Version<8)Earn(R.Sales*15);
- Generation=R.Serial;Day=R.Date;Elapsed=R.Seconds;Closed=Elapsed>=Duration;
+ Generation=R.Serial;Day=R.Date;Elapsed=R.Seconds;
+ OnDuty=!(R.Reserved&Preparing);
+ NextBuyer=Clock+FMath::Min(R.Padding,30u);
+ Closed=Elapsed>=Duration&&!(R.Reserved&AfterHours);
  TipTotal=R.Version>=7?R.Tips:(R.Version>=3?int(R.AtCart>>16)*5:0);
  if(R.Version>=7){
   OpenGlass=(R.Reserved&1)!=0;Lift=OpenGlass?1.:0.;SlideGlass(0);
@@ -273,7 +293,7 @@ void RestoreDay(APlayerController* PC){
  Say(UsedBackup?TEXT("Yedek kayıt yüklendi"):TEXT("Kayıttan devam ediliyor"));
 }
 int DailyProfit()const{return Book.Revenue-Sold*10-ExtraTotal(true)+TipTotal-UpgradeSpend;}
-void Run(APlayerController* PC,double Dt){
+void Run(APlayerController* PC,double Dt,bool TestClose=false){
  if(NoSave){Tick(PC,Dt);return;}
  if(Closed){
   if(PC->WasInputKeyJustPressed(EKeys::Enter))BeginDay(PC);
@@ -281,12 +301,15 @@ void Run(APlayerController* PC,double Dt){
  }
  int OldCash=Cash,OldStock=Stock;
  Job OldState=State;
- // Keep the last sale playable at closing time, even if the player needs a minute.
- if(Paying())Elapsed=FMath::Min(Duration-.01,Elapsed+Dt);
- else {Dt=FMath::Min(Dt,Duration-Elapsed);Elapsed+=Dt;}
+ const bool Press=PC->WasInputKeyJustPressed(EKeys::B)&&!PhoneOpen&&!TillOpen&&!Pushing;
+ const bool Counter=(Press&&AtDisplay(PC))||(Test&&TestClose);
+ if(Press&&!Counter)Say(TEXT("Tezgâha yaklaş"));
+ if(Counter&&!OnDuty){OnDuty=true;NextBuyer=Clock+4;Save();}
+ const bool Finish=Counter&&Elapsed>=Duration&&Waiting<0&&!Paying();
+ AdvanceShift(Dt);
  Tick(PC,Dt);
  UpdateSun();
- if(Elapsed>=Duration){
+ if(Finish){
   ReleaseCart();
   ServiceOwner=-1;Tip={};FocusBuyer=-1;
   if(Stocking)UpdateStocking(PC,false,0);

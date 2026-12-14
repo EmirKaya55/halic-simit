@@ -47,7 +47,7 @@ void DrawCustomerRequests(AHUD* HUD,UCanvas* Canvas,float W,float H){
   Text(FString::Printf(TEXT("Bahşiş  +%d TL"),Game.Bonus()),14,94,15,Tint);
   const TCHAR* Prompt=TEXT("Servise gel");
   if(Game.FocusBuyer>=0){
-   if(!Room.Joined&&(!Game.Station.Tongs||!Game.Station.Sack))Prompt=TEXT("Maşa + kese");
+   if(!Game.Station.Tongs||!Game.Station.Sack)Prompt=TEXT("Maşa + kese");
    else if(Game.NeedNext())Prompt=Game.Lift<.99?TEXT("Camı aç"):TEXT("F   Simit al");
    else if(!Game.Tip.Bagging)Prompt=TEXT("Sol tık   Koy");
    else if(Game.Filled())Prompt=Game.CanHandOver?TEXT("R   Teslim et"):TEXT("Yaklaş");

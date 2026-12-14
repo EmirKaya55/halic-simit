@@ -281,7 +281,7 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  ShowMoney(PC,Dt);DisplayGoods();
  const int Minutes=420+int(Elapsed*3);
  Label(0,FString::Printf(TEXT("%d. gün    %02d:%02d     |     %d TL    /    %d/%d simit    /    %d simit satıldı"),Day,Minutes/60,Minutes%60,Cash,Stock-(Paying()?Requested():0),Capacity(),Sold));
- Label(2,Clock<Until?Notice:FString());
+ Label(2,Clock<Until?Notice:ShiftHint(false));
  const bool CartGoal=(State==Job::Outbound||State==Job::Waiting)&&
    (!(Goods.Delivery&&Stock)||(State==Job::Waiting&&Close));
  const bool ShopGoal=State==Job::Idle&&!Stocking&&!Stock&&!LookingGlass&&!ByTools&&!Counter&&

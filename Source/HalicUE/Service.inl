@@ -33,13 +33,16 @@ void Sell(int I){
 bool LookingGlass=false,ByTools=false,ByCart=false;
 int ToolTarget=0;
 enum class Action {None,Use,Tongs,Bag,Pick,Pack,Give};
-void Handle(APlayerController* PC,Action Key,bool AtCart){
+bool NearTools(FVector2D P)const{
+ return FMath::Min((P-FVector2D(Station.Tray)).Size(),(P-FVector2D(Station.BagBase)).Size())<=235.;
+}
+void Handle(APlayerController* PC,Action Key,bool AtCart,bool Remote=false){
  FVector Eye;FRotator View;
  PC->GetPlayerViewPoint(Eye,View);
  const FVector Ray=View.Vector();
  const auto P=XY(PC->GetPawn());
  LookingGlass=AtCart;
- ByTools=FMath::Min((P-FVector2D(Station.Tray)).Size(),(P-FVector2D(Station.BagBase)).Size())<=235.;
+ ByTools=NearTools(P);
  ByCart=AtCart;
  ToolTarget=0;
  double Best=.91;
@@ -48,14 +51,14 @@ void Handle(APlayerController* PC,Action Key,bool AtCart){
   const double Dot=Ray.Dot((Point-Eye).GetSafeNormal());
   if(Dot>Best){Best=Dot;ToolTarget=I;}
  }
- const bool Working=Station.Bread&&!Pushing&&!PhoneOpen&&!Stocking&&Elapsed<Duration;
+ const bool Working=Station.Bread&&!Pushing&&!PhoneOpen&&!Stocking&&(Elapsed<Duration||Waiting>=0);
  if(!Working||(!AtCart&&!ByTools&&!LookingGlass)){
   Station.ResetTools();
   return;
  }
  if(Key==Action::Use){
   if(ToolTarget)Key=ToolTarget==1?Action::Tongs:Action::Bag;
-  else if(LookingGlass&&Pane){
+  else if(!Remote&&LookingGlass&&Pane){
    OpenGlass=!OpenGlass;
    if(Notice==TEXT("Ön camı aç")||Notice==TEXT("Ön cama bak"))Until=0;
   }
@@ -82,7 +85,7 @@ void Serve(APlayerController* PC,bool AtCart,bool Simulate,bool Used=false){
   LookingGlass=ByTools=ByCart=false;ToolTarget=0;
   if(Tip.Active())Rings[Stock-Tip.Reserved()]->SetActorHiddenInGame(true);
  }else if(!Paying()){
- const bool Available=(AtCart||Simulate)&&!Stocking&&!PhoneOpen&&Stock>0&&Waiting>=0&&Elapsed<Duration;
+ const bool Available=(AtCart||Simulate)&&!Stocking&&!PhoneOpen&&Stock>0&&Waiting>=0&&(Elapsed<Duration||Waiting>=0);
  if(!Available&&Tip.Active()){ServiceOwner=-1;Tip={};ShowInventory();Say(TEXT("Teslim edilmedi · Simit stokta kaldı"));}
  CanHandOver=Available&&Filled();
  FocusBuyer=Available?Waiting:-1;
