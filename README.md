@@ -87,6 +87,10 @@ Bazı müşteriler simit yanında stoktaki bir üründen bir adet ister. Sipari�
 - Koliyi aldıktan sonra vitrinde **E** tuşunu basılı tut. Simitler elden rafa tek tek taşınır. Aşağı bakınca önlüğünü, pantolonunu ve adımlarını görebilirsin.
 - Kasa ekranında seçtiğin banknotlar para üstüne doğru hareket eder. Kasa açılışı, para sayma, kese hışırtısı, POS onayı, temizlik, raf ve konuşma sesleri ayarlardaki oyun sesi düzeyini kullanır.
 
+## Etkileşim ipuçları
+
+Tezgâha veya etkileşimli bir nesneye yaklaştığında hafif altın renkli bir çerçeve ve kullanabileceğin tuş görünür. İpucu siparişin aşamasına göre değişir. Örneğin nakit ödemede önce banknotun, ardından kasanın üzerinde **E** belirir. Uzaklaşınca veya menü açınca ipuçları kaybolur.
+
 ## Hızlı servis
 
 1. Vitrine yaklaş ve **E** ile yukarı kaydır. Aynı tuşla kapatabilirsin. Camın konumu kaydedilir.

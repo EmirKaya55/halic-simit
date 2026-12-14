@@ -317,6 +317,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
  FDelegateHandle Handle,Overlay,TearDown;
 #include "DayUI.inl"
 #include "CustomerUI.inl"
+#include "InteractionHints.inl"
 #include "CashUI.inl"
 #include "CatalogUI.inl"
 #include "PosUI.inl"
@@ -334,7 +335,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   if(auto* Font=GEngine->GetLargeFont()){
    if(Game.PhoneOpen){if(Game.Page==Halic::Shop::App::Home)Game.DrawPhone(HUD,Font,W,H);else DrawCatalog(HUD,Canvas,W,H);return;}
    if(Game.TillOpen){if(Game.CardOrder())DrawPos(HUD,Canvas,W,H);else DrawTill(HUD,Canvas,W,H);return;}
-   Room.Draw(HUD,Canvas,W,H);
+   Room.Draw(HUD,Canvas,W,H);DrawInteractionHints(HUD,Canvas,W,H);
    if(Game.Paying())DrawPayment(HUD,Canvas,W,H);else DrawCustomerRequests(HUD,Canvas,W,H);
   }
   const float S=FMath::Min(W/620.f,H/640.f);
@@ -769,7 +770,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
     PC->GetPawn()->TeleportTo(FVector(-5945,Halic::Cart-106,275),FRotator::ZeroRotator,false,true);
     Stage++;
    }else if(Stage==1&&Game.Clock>.6){Aim(Game.Station.Tray);Stage++;}
-   else if(Stage==2&&Game.Clock>.9){Act(Key::Use);Aim(Game.Station.BagBase+FVector(0,0,12));Stage++;}
+   else if(Stage==2&&Game.Clock>.85){Shot(TEXT("HintTools.png"));Stage=22;} else if(Stage==22&&Game.Clock>.99){Stage=2;Act(Key::Use);Aim(Game.Station.BagBase+FVector(0,0,12));Stage++;}
    else if(Stage==3&&Game.Clock>1.2){Act(Key::Use);PC->SetControlRotation(FRotator(0,180,0));Stage++;}
    else if(Stage==4&&Game.Waiting>=0){Act(Key::Pick);if(!Game.Tip.Active()){Shot(TEXT("ServisCam.png"));Act(Key::Use);Stage++;T=Game.Clock;}}
    else if(Stage==5&&Game.Clock>T+.8){Act(Key::Pick);Stage++;}
