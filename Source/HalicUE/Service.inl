@@ -107,26 +107,3 @@ void Serve(APlayerController* PC,bool AtCart,bool Simulate,bool Used=false){
   Station.Carry(I,Hands[I],Holding[I]>Clock);
  }
 }
-FString TipHint()const{
- if(Tip.Active()){
-  if(!Tip.Bagging)return TEXT("Sol tık  ·  Simidi keseye koy");
-  if(!Tip.Ready(Clock))return TEXT("Keseye yerleştiriliyor…");
-  if(NeedNext()){
-   if(!LookingGlass)return TEXT("Vitrine yaklaş");
-   if(!OpenGlass)return TEXT("E  Ön camı aç");
-   return FString::Printf(TEXT("F  ·  %d. simidi al"),Tip.Packed(Clock)+1);
-  }
-  return CanHandOver?TEXT("R  ·  Keseyi teslim et"):TEXT("Müşteriye yaklaş");
- }
- if(ToolTarget==1)return Station.Tongs?TEXT("E  Maşayı bırak   |   2  Kese"):TEXT("E  Maşayı al   |   2  Kese");
- if(ToolTarget==2)return Station.Sack?TEXT("E  Keseyi bırak   |   1  Maşa"):TEXT("E  Keseyi al   |   1  Maşa");
- if(LookingGlass&&!OpenGlass)return TEXT("E  Ön camı aç");
- if(LookingGlass&&(!Station.Tongs||!Station.Sack))return TEXT("E  Camı kapat   |   Masadan maşa ve kese al");
- if(!Station.Tongs||!Station.Sack){
-  if(ByTools)return TEXT("1  Maşa   |   2  Kese kağıdı");
-  return TEXT("Servis masasından maşa ve kese al");
- }
- if(Waiting<0||!Stock)return LookingGlass?TEXT("E  Camı kapat   |   Müşteri bekleniyor"):TEXT("Müşteri bekleniyor");
- if(!LookingGlass)return TEXT("Vitrine yaklaş");
- return TEXT("F  Simidi al   |   E  Camı kapat");
-}

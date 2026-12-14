@@ -61,7 +61,10 @@ void DrawPayment(AHUD* HUD,UCanvas* Canvas,float W,float H){
   FTextItem Item(Str,16*S,true,C);auto B=Item.Fit(Canvas,224*S);
   Canvas->DrawItem(Item,X+124*S-B.X*.5,Y+T*S-B.Y*.5);
  };
- if(Card){
+ if(Room.Joined&&Till&&Room.Typed>0){
+  Line(FString::Printf(TEXT("%s   /   %d TL"),Card?TEXT("POS"):TEXT("Para üstü"),Room.Typed),19,Mint);
+  Line(Card?FString::Printf(TEXT("Tutar %d TL"),Game.Due()):FString::Printf(TEXT("Tutar %d TL   /   Nakit %d TL"),Game.Due(),Game.Tender),46,Cream);
+ }else if(Card){
   Line(Till?TEXT("POS   /   Kartlı ödeme"):Game.TapTime<.94?TEXT("Kart okunuyor…"):TEXT("Onaylandı"),19,Mint);
   Line(FString::Printf(TEXT("%s   /   %d TL"),*Game.Basket(),Game.Due()),46,Cream);
  }else{

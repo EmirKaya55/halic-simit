@@ -123,7 +123,6 @@ struct FShopLife {
   auto* Grip=G.Station.Grips[1];
   if(WasCleaning&&!Work&&!G.Paying()&&!G.Station.Tongs)Grip->SetVisibility(false);
   WasCleaning=Work;Cloth->SetVisibility(Work);
-  if(Can&&Dirt&&!Work&&G.Clock>=G.Until)G.Label(2,TEXT("C basılı tut   ·   Tezgâh camını sil"));
   if(Work){
    G.Station.ResetTools();
    Wipe=FMath::Min(1.,Wipe+Dt/1.65);

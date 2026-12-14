@@ -231,24 +231,17 @@ struct FHalicRoom {
    G.Station.PoseTools(Eye,View,G.Tip,G.Clock,G.Tip.Active()?G.Rings[G.Stock-G.Tip.Reserved()]->GetComponentsBoundingBox(true).GetCenter():Eye);
   }else G.Station.ResetTools();
   if(LastBuyer!=G.Waiting){LastBuyer=G.Waiting;Typed=0;}
-  FString Hint;
   if(G.Pay==Payment::Counting&&(G.TillOpen||Press(EKeys::E))){
    G.PaymentInput(PC,Press(EKeys::E),false);
    if(G.Pay==Payment::Returning){
     // Only the host can confirm payment and advance the transaction.
     Typed=G.Selected;G.Pay=Payment::Counting;Cmd=5;
    }
-   Hint=G.PaymentHint();
   }else if(G.Pay==Payment::Counting){
    const FKey Keys[]={EKeys::Zero,EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine};
    for(int I=0;I<10;I++)if(Press(Keys[I])&&Typed<100)Typed=10*Typed+I;
    if(Press(EKeys::BackSpace))Typed/=10;
-   Hint=FString::Printf(TEXT("Kasada %s gir   %d TL   |   Enter   ·   Silme Backspace"),G.CardOrder()?TEXT("POS tutarını"):TEXT("para üstünü"),Typed);
    G.AtTill=G.InTillRange(G.XY(PC->GetPawn()));
-   if(!Typed)Hint=G.PaymentHint();
-   if(!G.CardOrder()){
-    Hint=FString::Printf(TEXT("%d TL alındı   ·   "),G.Tender)+Hint;
-   }
    if(Press(EKeys::Enter)){
     if(!G.InTillRange(G.XY(PC->GetPawn())))Tell(G.CardOrder()?TEXT("POS cihazına yaklaş"):TEXT("Kasaya yaklaş"));
     else if(Typed!=(G.CardOrder()?G.Due():G.Tender-G.Due())){Tell(TEXT("Tutar yanlış"));Typed=0;}
@@ -261,14 +254,6 @@ struct FHalicRoom {
    else if(Press(EKeys::LeftMouseButton))Cmd=3;
    else if(Press(EKeys::R))Cmd=4;
    G.ByBuyer=G.InCashRange(G.XY(PC->GetPawn()));
-   if(G.Paying())Hint=G.PaymentHint();
-   else if(G.Stocking)Hint=Near?TEXT("E basılı tut · Simit diz"):TEXT("Vitrine yaklaş");
-   else if(G.NearCourier(G.XY(PC->GetPawn())))Hint=TEXT("E   Kuryeden teslim al");
-   else if(G.State==Halic::Job::Waiting&&!G.Stock)Hint=TEXT("Kuryeye yaklaş");
-   else if(G.Stock==0)Hint=G.State==Halic::Job::Outbound?TEXT("Kurye yolda"):TEXT("Pastanede E ile simit sipariş et");
-   else if(!Near)Hint=TEXT("Servis için simit arabasına yaklaş");
-   else if(!G.OpenGlass)Hint=TEXT("E   Camı aç");
-   else Hint=TEXT("F  Al   /   Sol tık  Keseye koy   /   R  Teslim");
   }
   if(G.Stocking||G.Carried){
    bool Placing=Near&&Cmd==6&&G.Stocking;
@@ -277,7 +262,7 @@ struct FHalicRoom {
   }
   if(Cmd&&!Pending.Command){Pending.Id++;Pending.Command=Cmd;Pending.Value=Typed;Pending.Buyer=G.Waiting;}
   G.Label(0,FString::Printf(TEXT("%d. gün   |   %d TL   |   %d simit   |   %d satış"),G.Day,G.Cash,G.Stock-(G.Paying()?G.Requested():0),G.Sold));
-  G.Label(1,Hint);G.Label(2,TEXT(""));G.Label(3,TEXT(""));
+  G.Label(2,TEXT(""));G.Label(3,TEXT(""));
  }
  void Avatars(Shop& G,double Dt){
   if(G.Steps.IsEmpty())return;

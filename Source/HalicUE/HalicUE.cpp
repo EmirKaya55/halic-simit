@@ -255,21 +255,10 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  const int Minutes=420+int(Elapsed*3);
  Label(0,FString::Printf(TEXT("%d. gün    %02d:%02d     |     %d TL    /    %d/%d simit    /    %d simit satıldı"),Day,Minutes/60,Minutes%60,Cash,Stock-(Paying()?Requested():0),Capacity(),Sold));
  Label(2,Clock<Until?Notice:FString());
- bool ShopGoal=false,CartGoal=false;
- FString Hint;
- if(Goods.Delivery&&Stock&&!(State==Job::Waiting&&Close))Hint=TipHint();
- else if(State==Job::Outbound){Hint=TEXT("Kurye yolda   |   Arabaya dön");CartGoal=true;}
- else if(State==Job::Waiting){Hint=Close?TEXT("E   |   Kuryeden koliyi al"):TEXT("Kurye arabada bekliyor");CartGoal=true;}
- else if(Stocking) Hint=FString::Printf(TEXT("%s   |   %d/%d"),FacingDisplay?TEXT("E basılı tut · Vitrine diz"):TEXT("Vitrine yaklaş"),Stock,PaidBatch);
- else if(Stock||LookingGlass||ByTools) Hint=TipHint();
- else if(State==Job::Returning) Hint=TEXT("Kurye pastaneye dönüyor");
- else if(Counter) Hint=FString(TEXT("E   |   Sipariş ver   ·   "))+Offer();
- else if(FMath::Abs(P.Y-Bakery)<490&&P.X>-3860&&P.X<-3200)Hint=TEXT("Tezgâhtaki çalışana yaklaş");
- else {Hint=TEXT("Stok boş   |   Pastaneye git");ShopGoal=true;}
- if(Paying())Hint=PaymentHint();
- else if(Pushing)Hint=TEXT("WASD  İt   |   G  Bırak");
- else if(CanGripCart(PC))Hint+=TEXT("   |   G  Tut");
- Label(1,Hint+(Paying()?TEXT("     |     Esc  Menü"):TEXT("     |     P  Telefon     |     Esc  Menü")));
+ const bool CartGoal=(State==Job::Outbound||State==Job::Waiting)&&
+   (!(Goods.Delivery&&Stock)||(State==Job::Waiting&&Close));
+ const bool ShopGoal=State==Job::Idle&&!Stocking&&!Stock&&!LookingGlass&&!ByTools&&!Counter&&
+   !(FMath::Abs(P.Y-Bakery)<490&&P.X>-3860&&P.X<-3200);
  FVector2D Target=ShopGoal?Route[0]:Drop+CartOffset,Diff=P-Target;
  double M=Diff.Size()/100;
  if((ShopGoal||CartGoal)&&M>3){
@@ -340,17 +329,17 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   }
   const float S=FMath::Min(W/620.f,H/640.f);
   const float PadX=16.f*S,PadY=8.f*S;
-  for(int i=0;i<3;i++){
+  for(int i : {0,2}){
    if(Game.Shown[i].IsEmpty())continue;
-   const FLinearColor Accent=i==0?HalicUI::Gold:i==1?HalicUI::Cream:HalicUI::Mint;
+   const FLinearColor Accent=i==0?HalicUI::Gold:HalicUI::Mint;
    HalicUI::FTextItem Text(Game.Shown[i],(i==0?18.f:16.f)*S,i==0,Accent);
    const FVector2D Size=Text.Fit(Canvas,W*.90f-2.f*PadX);
    const float Width=Size.X+2.f*PadX,Height=Size.Y+2.f*PadY;
    const float X=FMath::RoundToFloat(i==0?24.f*S:(W-Width)*.5f);
-   const float Y=FMath::RoundToFloat(i==0?22.f*S:H-(i==1?24.f:82.f)*S-Height);
+   const float Y=FMath::RoundToFloat(i==0?22.f*S:H-24.f*S-Height);
    HUD->DrawRect(FLinearColor(0.f,0.f,0.f,.19f),X,Y+3.f*S,Width,Height);
    HUD->DrawRect(FLinearColor(HalicUI::Ink.R,HalicUI::Ink.G,HalicUI::Ink.B,.93f),X,Y,Width,Height);
-   if(i!=1)HUD->DrawRect(Accent,X,Y,3.f*S,Height);
+   HUD->DrawRect(Accent,X,Y,3.f*S,Height);
    Canvas->DrawItem(Text,FMath::RoundToFloat(X+PadX),FMath::RoundToFloat(Y+PadY));
   }
  }

@@ -222,13 +222,3 @@ void ShowMoney(APlayerController* PC,double Dt){
  }
  Numerals->SetWorldTransform(Note->GetComponentTransform());
 }
-FString PaymentHint()const{
- if(CardOrder()){
-  if(Pay==Payment::Returning)return TapTime<.94?TEXT("Müşteri kartını okutuyor…"):TEXT("Ödeme onaylandı");
-  return AtTill?TEXT("E   ·   POS cihazına tutar gir"):TEXT("Kasanın yanındaki POS cihazına yaklaş   ·   E ile aç");
- }
- if(Pay!=Payment::Counting&&!ByBuyer)return TEXT("Para alışverişi için müşteriye yaklaş");
- if(Pay==Payment::Offered)return FString::Printf(TEXT("E   ·   Müşteriden %d TL al"),Tender);
- if(Pay==Payment::Counting)return AtTill?TEXT("E   ·   Kasayı aç"):TEXT("Sağdaki kasaya yaklaş   ·   E ile aç");
- return FString::Printf(TEXT("R   ·   Müşteriye %d TL para üstü ver"),Selected);
-}
