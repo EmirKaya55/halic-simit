@@ -9,7 +9,7 @@ struct FHalicRoom {
   bool Valid()const{return FMath::Abs(X)<100000&&FMath::Abs(Y)<100000&&FMath::Abs(Z)<50000&&FMath::Abs(Yaw)<720;}
   FVector At()const{return {X,Y,Z};}
  };
- struct Header {FGuid Key;uint32 Magic=0x48431401,Seq=0;};
+ struct Header {FGuid Key;uint32 Magic=0x48431701,Seq=0;};
  struct Input {
   Header H;Body Me;uint32 Id=0;int32 Command=0,Value=0,Buyer=-1;
  };
@@ -161,7 +161,7 @@ struct FHalicRoom {
  }
  void Apply(Shop& G,APlayerController* PC,const Frame& F,double Now){
   const auto& R=F.Data;
-  if(F.H.Seq<=LastFrame||F.Slot<1||F.Slot>3||R.Version!=8||!G.ValidRecord(R)||R.Unloading>1)return;
+  if(F.H.Seq<=LastFrame||F.Slot<1||F.Slot>3||R.Version!=9||!G.ValidRecord(R)||R.Unloading>1)return;
   for(auto& B:F.All)if(!B.Valid())return;
   if(F.Picked<0||F.Picked>3||F.Picked>R.Count||!(F.Remaining>=0&&F.Remaining<=1)||!(F.Tap>=0&&F.Tap<2.35))return;
   if(!Joined){
@@ -174,7 +174,7 @@ struct FHalicRoom {
   LastSeen=Now;LastFrame=F.H.Seq;Mask=F.Mask;Slot=F.Slot;Paused=F.Pause!=0;
   if(Pending.Id<=F.Ack)Pending.Command=0;
   for(int I=0;I<4;I++)Players[I].Where=F.All[I];
-  G.Day=R.Date;G.Elapsed=R.Seconds;G.Cash=R.Money;G.Goods=R.Items;G.Sold=R.Sales;G.Stock=R.Count;G.TipTotal=R.Tips;
+  G.Day=R.Date;G.Elapsed=R.Seconds;G.Cash=R.Money;G.Goods=R.Items;G.Book=R.Accounts;G.Sold=R.Sales;G.Stock=R.Count;G.TipTotal=R.Tips;
   G.UpgradeSpend=120*((R.AtCart>>14)&3);G.PaidBatch=G.CapacityAt((R.Reserved>>1)&3);
   G.Stocking=R.Unloading!=0;G.CartLevel=(R.AtCart>>12)&3;
   if(G.CartOffset!=FVector2D(R.OffsetX,R.OffsetY))G.PlaceCart({R.OffsetX,R.OffsetY});

@@ -25,7 +25,7 @@ void Summary(AHUD* HUD,UCanvas* Canvas,float W,float H){
   Text(FString::Printf(TEXT("%d %s"),Amount,Unit),496,CenterY,17,Cream,1.f,true,132.f);
  };
  Row(TEXT("Satılan simit"),Game.Sold,135,TEXT("adet"));
- Row(TEXT("Satış geliri"),Game.Sold*15+Game.ExtraTotal(false),166,TEXT("TL"));
+ Row(TEXT("Satış geliri"),Game.Book.Revenue,166,TEXT("TL"));
  Row(Game.UpgradeSpend?TEXT("Ürün maliyeti + vitrin gideri"):TEXT("Satılan ürünlerin maliyeti"),Game.Sold*10+Game.ExtraTotal(true)+Game.UpgradeSpend,197,TEXT("TL"));
  Row(TEXT("Bahşiş"),Game.TipTotal,228,TEXT("TL"));
  Box(24,253,480,62,FLinearColor(.017f,.082f,.079f));

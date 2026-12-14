@@ -59,6 +59,7 @@ int ChooseQuantity()const{
  return FMath::Min(Stock,Roll<=45?1:Roll<=80?2:3);
 }
 void Depart(int I,bool Served){
+ if(!Served&&Left()<=0&&Elapsed<Duration)Feedback(1);
  if(!Served&&Tip.Active())ShowInventory();
  auto& R=Requests[I];
  R.Bought=Served;R.VisibleUntil=Clock+1.15;

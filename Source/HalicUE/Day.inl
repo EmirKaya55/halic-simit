@@ -24,6 +24,8 @@ struct Record {
  int32 Client,Tips;
  uint32 V7Checksum,Padding;
  ShopGoods Items;
+ uint32 V8Checksum;
+ Ledger Accounts;
  uint32 Checksum;
 };
 static uint32 Digest(const Record& R){
@@ -36,8 +38,9 @@ bool Read(int I,Record& R)const{
  const int32 LegacyPayload=STRUCT_OFFSET(Record,Unloading);
  const int32 LegacySize=LegacyPayload+sizeof(uint32);
  const int64 Size=IFileManager::Get().FileSize(*Slot(I));
+ const int32 Size8=STRUCT_OFFSET(Record,Accounts);
  const int32 Size7=STRUCT_OFFSET(Record,Items);
- const int32 Size6=STRUCT_OFFSET(Record,WalkPhase); if((Size!=Size7&&Size!=Size6&&Size!=LegacySize&&Size!=int64(sizeof(Record)))||!FFileHelper::LoadFileToArray(Bytes,*Slot(I))||Bytes.Num()!=Size)return false;
+ const int32 Size6=STRUCT_OFFSET(Record,WalkPhase); if((Size!=Size8&&Size!=Size7&&Size!=Size6&&Size!=LegacySize&&Size!=int64(sizeof(Record)))||!FFileHelper::LoadFileToArray(Bytes,*Slot(I))||Bytes.Num()!=Size)return false;
  if(Size==LegacySize){
   uint32 LegacyCRC;
   FMemory::Memcpy(&LegacyCRC,Bytes.GetData()+LegacyPayload,sizeof(LegacyCRC));
@@ -54,6 +57,12 @@ bool Read(int I,Record& R)const{
    if(Size==Size7){
     if(R.Version!=7||R.V7Checksum!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,V7Checksum)))return false;
    }else{
+    if(Size==Size8){
+     if(R.Version!=8||R.V8Checksum!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,V8Checksum)))return false;
+     R.Version=9;R.Accounts=Ledger{};
+     R.Accounts.Legacy=1;
+     R.Checksum=Digest(R);
+    }
     return ValidRecord(R);
    }
    if(!ValidQueue(R))return false;
@@ -69,7 +78,7 @@ bool ValidQueue(const Record& R)const{
 }
 bool ValidRecord(const Record& R)const{
  if(R.Unloading>1)return false;
- if(R.Version!=8||R.Checksum!=Digest(R))return false;
+ if(R.Version!=9||!ValidLedger(R.Accounts)||R.Checksum!=Digest(R))return false;
  const auto& G=R.Items;
  if(G.Points<0||G.Points>10000000||G.Progress<0||G.Progress>=500||(G.Unlocked&~62))return false;
  if(G.Extra<0||G.Extra>5||G.Delivery<0||G.Delivery>5)return false;
@@ -83,7 +92,7 @@ bool ValidCommon(const Record& R)const{
  // Reserved bit 26 selects card. Bits 5..25 store payment stage, tender, locked tip and selected sum.
  if(R.Version>=7&&((R.Reserved>>5)&3u)){
   const int N=1+int((R.Reserved>>3)&3u),Bill=(R.Reserved>>7)&255,Sum=(R.Reserved>>18)&255;
-  const int Price=15*N+(R.Items.Extra?Item(R.Items.Extra).Price:0);
+  const int Price=R.Accounts.QuotePrice[0]*N+(R.Items.Extra?R.Accounts.QuotePrice[R.Items.Extra]:0);
   if(R.Client<0||R.Count<N||R.Unloading||R.Seconds>=Duration||((R.Reserved>>15)&7)>5)return false;
   if(R.Reserved&(1u<<26)){
    const uint32 PhaseCode=(R.Reserved>>5)&3u;
@@ -110,7 +119,7 @@ bool ValidCommon(const Record& R)const{
  return R.Seconds>=0&&R.Seconds<=Duration&&R.Timeline>=0&&R.Timeline<=55;
 }
 void Snapshot(Record& R,APlayerController* PC)const{
- R.Magic=0x484C4331;R.Version=8;R.Items=Goods;R.Serial=Generation+1;
+ R.Magic=0x484C4331;R.Version=9;R.Accounts=Book;R.Items=Goods;R.Serial=Generation+1;
  R.Reserved=(OpenGlass?1u:0u)|(uint32((PaidBatch-BaseBatch)/StepBatch)<<1);if(Waiting>=0)R.Reserved|=uint32(Requested()-1)<<3;
  R.Reserved|=PaymentBits();
  R.Unloading=Stocking;R.OffsetX=CartOffset.X;R.OffsetY=CartOffset.Y;
@@ -156,6 +165,7 @@ void Freeze(APlayerController* PC,bool Stop){
  if(Stop)Label(3,TEXT(""));
 }
 void BeginDay(APlayerController* PC){
+ ArchiveDay();
  Freeze(PC,false);
  UpgradeSpend=0;TipTotal=0;if(Waiting>=0)Depart(Waiting,false);TeamBag=false;Tip={};FocusBuyer=-1;
  for(auto& Total:Goods.Today)Total=0;
@@ -174,7 +184,7 @@ void UpdateSun(){
  const float Dusk=float(FMath::SmoothStep(.66,1.,T));
  if(Sun.IsValid()){
   Sun->SetWorldRotation(FRotator(-36-25*Noon+23*Dusk,-48+157*T,0));
-  Sun->SetIntensity(9.f+2.6f*Noon-3.9f*Dusk);
+  Sun->SetIntensity((9.f+2.6f*Noon-3.9f*Dusk)*(1.f-.20f*Weather(7+int(Elapsed/20.))));
   Sun->SetLightColor(FLinearColor(1,.91f+.075f*Noon-.38f*Dusk,.79f+.18f*Noon-.52f*Dusk));
  }
  if(Sky.IsValid())Sky->SetIntensity(2.2f-.2f*Noon-.34f*Dusk);
@@ -204,7 +214,11 @@ void Resume(APlayerController* PC,bool Skip){
   return;
  }
  const Record& R=GoodA&&(!GoodB||A.Serial>B.Serial)?A:B;
- Goods=R.Items;
+ Goods=R.Items;Book=R.Accounts;
+ if(R.Version<9||Book.Legacy==1){
+  Book.Revenue=R.Sales*15+ExtraTotal(false);
+  Book.Legacy=2;
+ }
  if(R.Version<8)Earn(R.Sales*15);
  Generation=R.Serial;Day=R.Date;Elapsed=R.Seconds;Closed=Elapsed>=Duration;
  TipTotal=R.Version>=7?R.Tips:(R.Version>=3?int(R.AtCart>>16)*5:0);
@@ -246,7 +260,7 @@ void Resume(APlayerController* PC,bool Skip){
  UpdateSun();
  Say((ExistsA&&!GoodA)||(ExistsB&&!GoodB)?TEXT("Yedek kayıt yüklendi"):TEXT("Kayıttan devam ediliyor"));
 }
-int DailyProfit()const{return Sold*5+ExtraTotal(false)-ExtraTotal(true)+TipTotal-UpgradeSpend;}
+int DailyProfit()const{return Book.Revenue-Sold*10-ExtraTotal(true)+TipTotal-UpgradeSpend;}
 void Run(APlayerController* PC,double Dt){
  if(NoSave){Tick(PC,Dt);return;}
  if(Closed){

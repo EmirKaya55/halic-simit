@@ -8,7 +8,7 @@ UProceduralMeshComponent *Register=nullptr,*Drawer=nullptr,*Note=nullptr;
 double Slide=0;
 static constexpr int Bills[5]={5,10,20,50,100};
 bool Paying()const{return Pay!=Payment::None;}
-int Due()const{return Requested()*15+AddOnPrice();}
+int Due()const{return Requested()*Book.QuotePrice[0]+AddOnPrice();}
 FVector TillPoint()const{return FVector(-5865,Cart+96+Wing(),318)+FVector(CartOffset,0);}
 void BuildRegister(){
  auto* Owner=Station.Bag->GetOwner();

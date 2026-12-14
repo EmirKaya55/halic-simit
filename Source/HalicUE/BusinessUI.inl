@@ -1,0 +1,116 @@
+void DrawBusiness(AHUD* HUD,UCanvas* Canvas,float W,float H){
+ using namespace HalicUI;
+ using App=Halic::Shop::App;
+ const auto PageId=Game.Page;
+ const auto& B=Game.Book;
+ float S=FMath::Min(W/530.f,H/658.f),X=W*.5f-243*S,Y=H*.5f-310*S;
+ Game.ScreenOrigin={X,Y};Game.ScreenSize={486*S,620*S};
+ float MX,MY;
+ int Hover=HUD->GetOwningPlayerController()->GetMousePosition(MX,MY)?Game.PhoneHit({MX,MY}):0;
+ auto Box=[&](float L,float T,float A,float D,FLinearColor C){HUD->DrawRect(C,X+L*S,Y+T*S,A*S,D*S);};
+ auto Txt=[&](FString V,float L,float T,float Size,float Width,FLinearColor C,float Align=0){
+  FTextItem Text(V,Size*S,true,C);auto Ext=Text.Fit(Canvas,Width*S);
+  Canvas->DrawItem(Text,X+L*S-Align*Ext.X,Y+T*S-Ext.Y*.5);
+ };
+ auto Money=[](int N){return FString::Printf(TEXT("%d TL"),N);};
+ auto Button=[&](int Id,FString V,float L,float T,float A,float D,bool Enabled=true){
+  Box(L,T,A,D,!Enabled?Border:Hover==Id?Cream:Gold);
+  Txt(V,L+A*.5,T+D*.5,16,A-10,Enabled?Ink:Muted,.5);
+ };
+ const FLinearColor Coral(.98,.38,.25),Ocean(.018,.126,.125);
+ HUD->DrawRect(FLinearColor(.002,.007,.009,.63),0,0,W,H);
+ Box(0,0,486,620,Ink);Box(0,0,486,4,Gold);
+ const TCHAR* Titles[]={TEXT("Banka"),TEXT("Yorumlar"),TEXT("Hava durumu"),TEXT("Günlük görevler"),TEXT("Fiyatlar"),TEXT("İşletme")};
+ Txt(Titles[int(PageId)-3],22,40,24,295,Cream);
+ Txt(FString::Printf(TEXT("%d. gün"),Game.Day),462,40,16,130,Gold,1);
+ auto Pair=[&](FString A,FString V,float T){
+  Txt(A,33,T,16,255,Muted);Txt(V,453,T,18,150,Cream,1);
+ };
+ if(PageId==App::Bank){
+  Box(20,77,446,111,Ocean);
+  Pair(TEXT("Banka bakiyesi"),Money(B.Bank),110);Pair(TEXT("Kasadaki nakit"),Money(Game.Cash),156);
+  Button(30,TEXT("50 TL yatır"),20,204,216,47);
+  Button(31,TEXT("50 TL çek"),250,204,216,47);
+  Txt(TEXT("Günlük net kâr  /  TL"),23,294,17,345,Gold);
+  int Peak=FMath::Max(1,FMath::Abs(Game.DailyProfit()));
+  for(int V:B.Profits)Peak=FMath::Max(Peak,FMath::Abs(V));
+  Box(22,410,442,2,Border);
+  for(int I=0;I<=B.Days;I++){
+   int V=I?B.Profits[I-1]:Game.DailyProfit();
+   float L=54+63*(B.Days-I),D=V*65.f/Peak;
+   Box(L-15,410-FMath::Max(0.f,D),30,FMath::Max(2.f,FMath::Abs(D)),V<0?Coral:Mint);
+   Txt(FString::FromInt(V),L,410-D+(V<0?14:-14),13,58,Cream,.5);
+   Txt(I?FString::Printf(TEXT("G%d"),Game.Day-I):TEXT("Bugün"),L,510,12,60,I?Muted:Gold,.5);
+  }
+ }else if(PageId==App::Reviews){
+  Box(20,76,446,81,Ocean);
+  Txt(B.Reviews?FString::Printf(TEXT("%.1f / 5"),double(B.Stars)/B.Reviews):TEXT("Henüz puan yok"),35,116,25,225,Gold);
+  Txt(FString::Printf(TEXT("%d yorum"),B.Reviews),448,116,16,175,Cream,1);
+  const TCHAR* Notes[]={TEXT(""),TEXT("Bekledim ama sıram gelmedi."),TEXT("Biraz daha hızlı olabilirdi."),TEXT("Siparişim tam geldi."),TEXT("Hızlı servis, eline sağlık!"),TEXT("Vapura yetiştim, çok teşekkürler!")};
+  for(int I=0;I<5;I++)if(B.Recent[I]){
+   int N=B.Recent[I];float T=173+69*I;
+   Box(20,T,446,62,Border);
+   for(int J=0;J<5;J++){
+    FVector2D Last;
+    for(int K=0;K<=10;K++){
+     float Angle=K*UE_PI/5-UE_PI*.5,R=K%2?3.3f:7.5f;
+     FVector2D Pt(X+S*(42+19*J+R*FMath::Cos(Angle)),Y+S*(T+31+R*FMath::Sin(Angle)));
+     if(K)HUD->DrawLine(Last.X,Last.Y,Pt.X,Pt.Y,J<N?Gold:Muted,1.6*S);
+     Last=Pt;
+    }
+   }
+   Txt(Notes[N],143,T+31,14,309,Cream);
+  }
+  if(!B.Reviews)Txt(TEXT("İlk müşterinin ardından yorumlar burada."),243,265,16,419,Muted,.5);
+ }else if(PageId==App::Weather){
+  int Hour=7+int(Game.Elapsed/20);
+  Box(20,78,446,166,Ocean);
+  Txt(TEXT("İSTANBUL   /   HALİÇ"),38,109,15,390,Mint);
+  Txt(FString::Printf(TEXT("%d °C"),Game.Degrees(Hour)),38,177,40,190,Cream);
+  Txt(Game.Forecast(Hour),448,180,19,210,Gold,1);
+  for(int I=0;I<4;I++){
+   int At=7+I*4;
+   Pair(FString::Printf(TEXT("%02d.00   %s"),At,Game.Forecast(At)),FString::Printf(TEXT("%d °C"),Game.Degrees(At)),287+58*I);
+  }
+  Txt(TEXT("Oyun içi tahmin"),32,511,14,390,Muted);
+ }else if(PageId==App::Tasks){
+  Txt(FString::Printf(TEXT("Her görev +1 puan   /   Toplam %d puan"),Game.Goods.Points),23,95,16,430,Gold);
+  const TCHAR* Names[]={TEXT("8 simit sat"),TEXT("5 müşteriye servis yap"),TEXT("15 TL bahşiş kazan")};
+  for(int I=0;I<3;I++){
+   float T=133+128*I;
+   int N=Game.ProgressFor(I),Goal=Game.Goal(I);
+   bool Done=B.Claimed&(1<<I);
+   Box(20,T,446,113,Ocean);
+   Txt(Names[I],36,T+31,17,260,Cream);
+   Txt(FString::Printf(TEXT("%d / %d"),N,Goal),36,T+63,14,208,Muted);
+   Box(36,T+87,245,7,Border);Box(36,T+87,245*FMath::Min(1.f,float(N)/Goal),7,Mint);
+   Button(40+I,Done?TEXT("Alındı"):N>=Goal?TEXT("Ödülü al"):TEXT("Sürüyor"),306,T+32,144,49,!Done&&N>=Goal);
+  }
+ }else if(PageId==App::Prices){
+  Txt(TEXT("Yeni siparişlerde geçerli   /   5 TL adım"),24,90,15,440,Muted);
+  for(int I=0;I<6;I++){
+   float T=115+64*I;bool Active=!I||Game.Has(I);
+   Box(20,T,446,57,Border);
+   Txt(Game.Item(I).Name,35,T+28,16,150,Cream);
+   Txt(Active?Money(B.Price[I]):TEXT("Kilitli"),264,T+28,16,104,Active?Mint:Muted,.5);
+   Button(50+2*I,TEXT("−"),334,T+6,53,45,Active&&B.Price[I]>Game.MinPrice(I));
+   Button(51+2*I,TEXT("+"),397,T+6,53,45,Active&&B.Price[I]<Game.MaxPrice(I));
+  }
+ }else{
+  Pair(TEXT("Satış + bahşiş"),Money(B.Revenue+Game.TipTotal),88);
+  Pair(TEXT("Alım + yükseltme"),Money(B.Purchases+Game.UpgradeSpend),127);
+  Pair(TEXT("Günlük net kâr"),Money(Game.DailyProfit()),166);
+  Box(20,200,446,39,Ocean);
+  Txt(TEXT("Ürün"),32,219,14,184,Mint);Txt(TEXT("Stok"),310,219,14,80,Mint,1);Txt(TEXT("Satılan"),447,219,14,105,Mint,1);
+  for(int I=0;I<6;I++){
+   float T=266+42*I;
+   Txt(Game.Item(I).Name,32,T,16,190,Cream);
+   Txt(I&&!Game.Has(I)?TEXT("Kilitli"):FString::FromInt(I?Game.Goods.Units[I]:Game.Stock),310,T,16,86,Gold,1);
+   Txt(FString::FromInt(I?Game.Goods.Today[I]:Game.Sold),447,T,16,91,Cream,1);
+  }
+  if(B.Legacy)Txt(TEXT("Alım takibi güncellemeden itibaren"),25,506,13,435,Muted);
+ }
+ if(Game.Clock<Game.Until)Txt(Game.Notice,243,538,14,442,Gold,.5);
+ Button(4,TEXT("‹   Geri"),0,558,241,62);
+ Button(3,TEXT("P   Kapat"),245,558,241,62);
+}

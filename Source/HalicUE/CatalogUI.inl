@@ -30,7 +30,7 @@ void DrawCatalog(AHUD* HUD,UCanvas* Canvas,float W,float H){
    Sub=FString::Printf(TEXT("%d / %d simit"),Game.Stock,Game.Capacity());
    Right=Order?Game.Offer():Game.CartLevel==2?FString(TEXT("Tam kapasite")):FString::Printf(TEXT("%d cm · %d simit · %d TL"),240+48*Game.CartLevel,Game.CapacityAt(Game.CartLevel+1),Game.UpgradePrice());
   }else{
-   Sub=FString::Printf(TEXT("Stok %d   ·   Satış %d TL"),Game.Goods.Units[I],Product.Price);
+   Sub=FString::Printf(TEXT("Stok %d   ·   Satış %d TL"),Game.Goods.Units[I],Game.Book.Price[I]);
    Right=!Game.Has(I)?FString(Order?TEXT("Kilitli"):TEXT("1 puan")):!Order?FString(TEXT("Açık")):Game.Goods.Delivery==I?FString(TEXT("Kuryede")):FString::Printf(TEXT("%d adet   /   %d TL"),Game.PackSize,Game.PackSize*Product.Buy);
   }
   Text(Sub,37,T+36,13,205,Muted);Text(Right,450,T+25,15,207,Picked?Gold:Mint,1);

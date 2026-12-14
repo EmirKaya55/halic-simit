@@ -240,7 +240,7 @@ bool TeamBag=false;
    const int Count=Quote();
    if(Cash<Count*UnitCost)return Say(TEXT("Yetersiz bakiye"));
    PaidBatch=Count;
-   Cash-=PaidBatch*UnitCost;
+   Cash-=PaidBatch*UnitCost;Book.Purchases+=PaidBatch*UnitCost;
    Dispatch();
    Say(FString::Printf(TEXT("%d simit sipariş edildi   -%d TL"),PaidBatch,PaidBatch*UnitCost));
  }
@@ -334,6 +334,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
 #include "InteractionHints.inl"
 #include "CashUI.inl"
 #include "CatalogUI.inl"
+#include "BusinessUI.inl"
 #include "PosUI.inl"
 #include "Pause.inl"
  void Finish(UWorld* W){if(Game.World.Get()==W){Life.Stop();Game.Save();Room.Close();}}
@@ -347,7 +348,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   if(W<=0.f||H<=0.f||!GEngine||!GEngine->GetLargeFont())return;
   if(Page!=Panel::Hidden){DrawMenu(HUD,Canvas,W,H);return;} if(Game.Closed){Summary(HUD,Canvas,W,H);return;}
   if(auto* Font=GEngine->GetLargeFont()){
-   if(Game.PhoneOpen){if(Game.Page==Halic::Shop::App::Home)Game.DrawPhone(HUD,Font,W,H);else DrawCatalog(HUD,Canvas,W,H);return;}
+   if(Game.PhoneOpen){if(Game.Page==Halic::Shop::App::Home)Game.DrawPhone(HUD,Font,W,H);else if(Game.Page>=Halic::Shop::App::Bank)DrawBusiness(HUD,Canvas,W,H);else DrawCatalog(HUD,Canvas,W,H);return;}
    if(Game.TillOpen){if(Game.CardOrder())DrawPos(HUD,Canvas,W,H);else DrawTill(HUD,Canvas,W,H);return;}
    Room.Draw(HUD,Canvas,W,H);DrawInteractionHints(HUD,Canvas,W,H);
    if(Game.Paying())DrawPayment(HUD,Canvas,W,H);else DrawCustomerRequests(HUD,Canvas,W,H);
@@ -383,7 +384,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    Game.CardTest=FParse::Param(FCommandLine::Get(),TEXT("HalicPosTest"));
    Game.TillTest=Game.CardTest||FParse::Param(FCommandLine::Get(),TEXT("HalicCashTest"));
    LifeTest=FParse::Param(FCommandLine::Get(),TEXT("HalicLifeTest"));
-   if(Game.Ready)Game.Resume(PC,FParse::Param(FCommandLine::Get(),TEXT("HalicGroundTest"))||LifeTest||Room.Testing||FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||MenuTest||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")));
+   if(Game.Ready)Game.Resume(PC,FParse::Param(FCommandLine::Get(),TEXT("HalicAppsTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGroundTest"))||LifeTest||Room.Testing||FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||MenuTest||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")));
    if(Game.Ready)Life.Init(Game,PC);
    PrevView=PC->GetControlRotation();Preferences(true);
   }
@@ -444,6 +445,42 @@ class FHalicModule final : public FDefaultGameModuleImpl {
     }
    }}
 
+  if(Game.Ready&&FParse::Param(FCommandLine::Get(),TEXT("HalicAppsTest"))){
+   static int Step=0;static FString Report;
+   auto Tap=[&](double X,double Y){Game.ClickPhone(Game.ScreenOrigin+Game.ScreenSize*FVector2D(X,Y));};
+   auto Shot=[](const TCHAR* N){FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/N),false,false);};
+   if(Game.Clock>Step*.48)switch(Step++){
+    case 0:Game.SetPhone(true);Game.Goods.Unlocked=62;Game.Book.Customers=5;Game.Feedback(5);break;
+    case 1:Shot(TEXT("BusinessHome.png"));break;
+    case 2:Tap(.24,.46);break;
+    case 3:Tap(.2,.36);Shot(TEXT("BusinessBank.png"));break;
+    case 4:Tap(.24,.95);break;
+    case 5:Tap(.74,.6);break;
+    case 6:Tap(.8,.54);Tap(.8,.54);break;
+    case 7:Tap(.22,.95);break;
+    case 8:Tap(.25,.73);break;
+    case 9:Tap(.88,.23);Tap(.88,.33);Shot(TEXT("BusinessPrices.png"));break;
+    case 10:{
+     Game.Waiting=0;Game.Requests[0].Quantity=3;Game.ChooseExtra();Game.Goods.Extra=1;
+     Game.Goods.Units[1]=1;Game.Stock=12;
+     Game.Manage(50);const int Bill=Game.Due();
+     Game.Requests[0].Card=true;Game.Pay=Halic::Shop::Payment::Returning;Game.Selected=Bill;Game.TapTime=2.4;
+     Game.Sell(0);
+     Game.Prefix=FPaths::ProjectSavedDir()/TEXT("AppsQA");Game.Generation=uint64(FDateTime::UtcNow().GetTicks());
+     Game.NoSave=false;Game.Save();Game.NoSave=true;
+     Halic::Shop::Record R{};
+     bool Good=Game.Read(Game.Generation%2,R)&&R.Accounts.Bank==50&&R.Accounts.Revenue==85&&R.Accounts.Price[0]==15;
+     Report=FString::Printf(TEXT("Bank=%d Reward=%d Bill=%d Profit=%d Saved=%d "),Game.Book.Bank,Game.Goods.Points,Bill,Game.DailyProfit(),Good);
+     Game.BeginDay(PC);Tap(.22,.95);break;
+    }
+    case 11:Tap(.25,.46);break;
+    case 12:Shot(TEXT("BusinessGraph.png"));break;
+    case 13:
+     Report+=FString::Printf(TEXT("History=%d Reset=%d"),Game.Book.Profits[0],Game.Book.Revenue==0&&Game.Book.Claimed==0);
+     FFileHelper::SaveStringToFile(Report,*(FPaths::ProjectSavedDir()/TEXT("AppsQA.txt")));
+     FPlatformMisc::RequestExit(false);break;
+   }
+  }
   if(Game.Ready&&FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))){
    static int Stage=0;
    static FString Report;
@@ -467,7 +504,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
     Game.SetPhone(true);Stage++;
    }else if(Game.Clock>Stage*.64){
     switch(Stage++){
-     case 1:TapPhone(.75,.48);Game.Earn(499);Game.Unlock(2);
+     case 1:TapPhone(.75,.32);Game.Earn(499);Game.Unlock(2);
       Report+=FString::Printf(TEXT("Locked=%d "),!Game.Has(2));Game.Earn(2001);break;
      case 2:TapPhone(.5,.335);TapPhone(.5,.82);break;
      case 3:Shot(TEXT("UrunAc.png"));break;
@@ -475,7 +512,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
       for(int I=2;I<=5;I++){TapPhone(.5,.245+.09*I);TapPhone(.5,.82);}
       Report+=FString::Printf(TEXT("Mask=%d Points=%d "),Game.Goods.Unlocked,Game.Goods.Points);
       TapPhone(.25,.95);break;
-     case 5:TapPhone(.25,.48);break;
+     case 5:TapPhone(.25,.32);break;
      case 6:TapPhone(.5,.335);Game.Until=0;break;
      case 7:Shot(TEXT("UrunSiparis.png"));break;
      case 8:
@@ -860,13 +897,13 @@ class FHalicModule final : public FDefaultGameModuleImpl {
      auto TapPhone=[&](double X,double Y){Game.ClickPhone(Game.ScreenOrigin+Game.ScreenSize*FVector2D(X,Y));};
      if(Step==2){
       Game.Cash=420;
-      TapPhone(.5,.48);
-      TapPhone(.75,.48);
+      TapPhone(.5,.32);
+      TapPhone(.75,.32);
       FScreenshotRequest::RequestScreenshot(TEXT("HalicUpgrade.png"),false,false);
      }else if(Step==3){
       TapPhone(.5,.82);
       TapPhone(.25,.95);
-      TapPhone(.25,.48);
+      TapPhone(.25,.32);
       FScreenshotRequest::RequestScreenshot(TEXT("HalicOrder.png"),false,false);
      }else{
       TapPhone(.5,.82);

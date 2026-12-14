@@ -52,7 +52,7 @@ Esc ile menüyü açınca saat, şehir hareketleri, satışlar ve teslimatlar du
 
 **Ayarlar** bölümünde fareyle sürükleyerek veya sol ve sağ ok tuşlarıyla menü müziğini, oyun sesini ve fare hassasiyetini değiştir. Görüntü kalitesi için Düşük, Orta veya Yüksek seç. Tercihler otomatik olarak %LOCALAPPDATA%/HalicUE/Saved/HalicAyarlar.ini dosyasına kaydedilir.
 
-300 TL ve boş vitrinle başlarsın. Pastanedeki çalışana yaklaş ve **E** ile 240 TL karşılığında 24 simit sipariş et. Kurye arabaya gelince yanına git ve **E** ile koliyi al. Vitrine yaklaş ve **E** tuşunu basılı tut. Elini tuştan çekince veya uzaklaşınca dizim durur. Kalan simitleri daha sonra dizebilirsin. Kolideki tüm simitleri yerleştirdiğinde servis başlar. Her simit kasaya 15 TL ekler. İlk partinin sonunda bahşiş ve yükseltme giderleri hariç bakiyen 420 TL olur.
+300 TL ve boş vitrinle başlarsın. Pastanedeki çalışana yaklaş ve **E** ile 240 TL karşılığında 24 simit sipariş et. Kurye arabaya gelince yanına git ve **E** ile koliyi al. Vitrine yaklaş ve **E** tuşunu basılı tut. Elini tuştan çekince veya uzaklaşınca dizim durur. Kalan simitleri daha sonra dizebilirsin. Kolideki tüm simitleri yerleştirdiğinde servis başlar. Başlangıç fiyatıyla her simit kasaya 15 TL ekler. İlk partinin sonunda bahşiş ve yükseltme giderleri hariç bakiyen 420 TL olur.
 
 Boş vitrin için pastanede **E** ile veya telefondan sipariş verebilirsin. Her simit 10 TL tutar. İki kanalda da bütçenin ve vitrinin izin verdiği en büyük koli gösterilir. Teslim almak için telefonu kapat ve arabanın yanında **E** tuşuna bas. Vitrin başlangıçta 192 cm genişliğindedir. İlk yükseltme 120 TL karşılığında vitrini 240 cm’ye, ikinci yükseltme 240 TL karşılığında 288 cm’ye çıkarır. Her kademede arabanın iki yanı 24’er cm uzar ve teslim mesafesi 24 cm artar. Mevcut stok korunur. Yükseltmeden önce ödediğin koli aynı miktarda teslim edilir. Arabayı genişletmeden önce iki ucunda boş yer bırak. Boş vitrinde yeni sipariş için en az 240 TL ayrılır.
 
@@ -80,6 +80,17 @@ Her 500 TL tamamlanmış satış için 1 puan kazanırsın. Bahşişler hariç t
 
 Bazı müşteriler simit yanında stoktaki bir üründen bir adet ister. Siparişte görünen ek ürün **R** ile kese tesliminde otomatik verilir. Kasa ve POS toplamı ek ürünü içerir.
 
+## Telefon uygulamaları
+
+**P** ile telefonu aç. Sipariş ve Geliştirme yanında altı uygulama daha bulunur. Ortak oyunda telefonu ev sahibi yönetir. Tüm oyuncular aynı sürümü kullanmalı.
+
+- **Banka** ile kasa ve banka arasında 50 TL aktar. Grafik bugünü ve kaydedilen son altı günü net kâr olarak gösterir. Banka transferleri gelir veya gider sayılmaz.
+- **Yorumlar** son beş müşteri yorumunu ve genel yıldız ortalamasını gösterir. Servis süresi ve beklerken ayrılan müşteriler puanı etkiler.
+- **Hava durumu** oyun içi sıcaklığı ve günün dört tahminini gösterir. Bulutluluk meydandaki ışığı değiştirir.
+- **Görevler** ekranında 8 simit sat, 5 müşteriye hizmet ver ve 15 TL bahşiş kazan. Tamamlanan her görevden gün bitmeden bir kez 1 seviye puanı alabilirsin.
+- **Fiyatlar** ile açılmış ürünlerin fiyatını 5 TL adımlarla değiştir. Simit 15–20 TL, su 5–35 TL ve diğer ek ürünler 10–35 TL aralığındadır. Bekleyen müşterinin hesabı değişmez.
+- **İşletme** günlük tahsilat, alım ve yükseltme harcamaları, net kâr, stok ve satış adetlerini gösterir. Kârda yalnızca satılan ürünlerin maliyeti düşülür. Eski kayıtlarda alım takibi güncellemeden itibaren başlar.
+
 ## Tezgâh animasyonları ve sesler
 
 - Tezgâhta **V** ile müşteriyi karşıla. Ödeme sırasında aynı tuşla afiyet dile. Müşteriler siparişlerini, ek ürünü ve ödeme biçimini seslendirir. Replikler Windows Türkçe Tolga sesiyle üretildi.
@@ -96,7 +107,7 @@ Tezgâha veya etkileşimli bir nesneye yaklaştığında hafif altın renkli bir
 1. Vitrine yaklaş ve **E** ile yukarı kaydır. Aynı tuşla kapatabilirsin. Camın konumu kaydedilir.
 2. Yan masadaki maşaya ve keseye sırayla bakıp **E** tuşuna bas. Masanın yakınında **1** ile sağ eline maşa, **2** ile sol eline kese alabilirsin. Aynı tuşlarla geri bırakabilirsin.
 3. Müşterinin başının üstünde istediği adet (1, 2 veya 3), ödeme yöntemi, fiyat ve kese sayacı görünür. Açık vitrinin yanında **F** ile bir simit al ve **sol tık** ile keseye koy. İstenen adede ulaşana kadar aynı keseyle tekrarla. Müşteri stoktan fazlasını istemez.
-4. Sayaç dolunca müşteriye yaklaş ve **R** ile teslim et. Eksik kese teslim edilemez. Her simit 15 TL getirir, süreye bağlı bahşiş sipariş başına bir kez eklenir. Bahşiş kese tesliminde sabitlenir. Ödeme sırasında müşteri beklerken sabır süresi işlemez.
+4. Sayaç dolunca müşteriye yaklaş ve **R** ile teslim et. Eksik kese teslim edilemez. Başlangıçta her simit 15 TL getirir, süreye bağlı bahşiş sipariş başına bir kez eklenir. Bahşiş kese tesliminde sabitlenir. Ödeme sırasında müşteri beklerken sabır süresi işlemez.
 
 ### Kartla ödeme
 
@@ -116,7 +127,7 @@ Keseyi teslim etmeden arabadan uzaklaşırsan veya müşteri giderse hazırlık 
 
 ![Gün sonu raporu](docs/Gun-Sonu.png)
 
-Saat 07.00’de başlayan iş günü, dört dakika sonra 19.00’da biter. Güneş gün boyunca yön ve renk değiştirir. Akşam satışlar durur. Raporda satılan adet, ciro, satılan ürünlerin maliyeti, günlük kâr, kasa ve kalan stok görünür. Her simidin satış fiyatı 15 TL, maliyeti 10 TL’dir. Koli ücreti siparişte kasadan düşer. Kâr hesabına o gün satılan simitlerin maliyeti ve o gün yapılan vitrin harcaması girer.
+Saat 07.00’de başlayan iş günü, dört dakika sonra 19.00’da biter. Güneş gün boyunca yön ve renk değiştirir. Akşam satışlar durur. Raporda satılan adet, ciro, satılan ürünlerin maliyeti, günlük kâr, kasa ve kalan stok görünür. Her simidin başlangıç satış fiyatı 15 TL, maliyeti 10 TL’dir. Koli ücreti siparişte kasadan düşer. Kâr hesabına o gün satılan simitlerin maliyeti ve o gün yapılan vitrin harcaması girer.
 
 Enter ile ertesi sabah arabaya dönersin. Günlük satış sayacı sıfırlanır. Kasa, stok, vitrin kademesi ve ödenmiş siparişler korunur. Gün sonu ekranından çıkarsan tekrar açtığında aynı rapora dönersin.
 

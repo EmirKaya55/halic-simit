@@ -20,10 +20,11 @@ struct ShopGoods {
  int32 Units[6]{},Today[6]{};
 };
 ShopGoods Goods;
+#include "Ledger.inl"
 static constexpr int PackSize=6;
 bool Has(int Id)const{return (Goods.Unlocked&(1<<Id))!=0;}
 int Extra()const{return Waiting>=0?Goods.Extra:0;}
-int AddOnPrice()const{return Extra()?Item(Extra()).Price:0;}
+int AddOnPrice()const{return Extra()?Book.QuotePrice[Extra()]:0;}
 FString Basket()const{
  FString S=FString::Printf(TEXT("%d simit"),Requested());
  if(Extra())S+=FString(TEXT(" + "))+Item(Extra()).Name;
@@ -40,6 +41,7 @@ void Earn(int Revenue){
  Goods.Progress%=500;
 }
 void ChooseExtra(){
+ for(int I=0;I<6;I++)Book.QuotePrice[I]=Book.Price[I];
  Goods.Extra=0;
  if(NoSave||FMath::RandRange(1,100)>65)return;
  int Options[5],N=0;
@@ -58,8 +60,8 @@ void OrderGoods(int Id){
  if(Goods.Units[Id]>PackSize)return Say(TEXT("Rafta yeterli boş yer yok"));
  int Price=Item(Id).Buy*PackSize;
  if(Cash<Price)return Say(TEXT("Yetersiz bakiye"));
- if(Cash-Price+Stock*15<240)return Say(TEXT("Simit siparişi için 240 TL ayır"));
- Goods.Delivery=Id;Cash-=Price;
+ if(Cash-Price+Stock*Book.Price[0]<240)return Say(TEXT("Simit siparişi için 240 TL ayır"));
+ Goods.Delivery=Id;Cash-=Price;Book.Purchases+=Price;
  Dispatch();
  Say(FString::Printf(TEXT("%d %s sipariş edildi   -%d TL"),PackSize,Item(Id).Name,Price));Save();
 }

@@ -16,7 +16,7 @@ void UpgradeCart(){
  if(CartLevel>=2)return Say(TEXT("Vitrin en geniş halinde"));
  const int Price=UpgradePrice();
  if(Cash<Price)return Say(TEXT("Yükseltme için bakiye yetersiz"));
- if(Cash-Price+(PendingBatch()?PaidBatch:Stock)*15<BaseBatch*UnitCost)
+ if(Cash-Price+(PendingBatch()?PaidBatch:Stock)*Book.Price[0]<BaseBatch*UnitCost)
   return Say(TEXT("Yeni sipariş için 240 TL ayır"));
  auto* PC=World->GetFirstPlayerController();
  if(!CartHull||!PC||!PC->GetPawn())return Say(TEXT("Araba hazır değil"));
@@ -108,7 +108,7 @@ void BuildPhone(UCameraComponent* Camera){
  UpdateDisplay();
 }
 FVector2D ScreenOrigin{},ScreenSize{};
-enum class App { Home,Order,Upgrade };
+enum class App { Home,Order,Upgrade,Bank,Reviews,Weather,Tasks,Prices,Report };
 App Page=App::Home;
 void PositionPhone(APlayerController* PC){
  if(!PhoneRoot.IsValid())return;
@@ -137,11 +137,18 @@ int PhoneHit(FVector2D Pixel)const{
  const FVector2D P=(Pixel-ScreenOrigin)/ScreenSize;
  if(P.X<0||P.X>1||P.Y>1)return 0;
  if(P.Y>=.90)return Page!=App::Home&&P.X<.5?4:3;
- if(Page!=App::Home)return CatalogHit(P);
- if(P.Y<.34||P.Y>.65)return 0;
- if(P.X>=.04&&P.X<=.47)return 1;
- if(P.X>=.53&&P.X<=.96)return 2;
- return 0;
+ if(Page==App::Order||Page==App::Upgrade)return CatalogHit(P);
+ const double X=P.X*486,Y=P.Y*620;
+ if(Page==App::Bank&&Y>=204&&Y<=251)return X>=20&&X<=236?30:X>=250&&X<=466?31:0;
+ if(Page==App::Tasks&&X>=306&&X<=450&&Y>=165&&Y<=470&&FMath::Fmod(Y-165,128.)<=49)return 40+int((Y-165)/128);
+ if(Page==App::Prices&&Y>=121&&Y<=486&&FMath::Fmod(Y-121,64.)<=45){
+  int Base=50+2*int((Y-121)/64);
+  return X>=334&&X<=387?Base:X>=397&&X<=450?Base+1:0;
+ }
+ if(Page!=App::Home||P.Y<.265||P.Y>=.805||FMath::Fmod(P.Y-.265,.135)>.121)return 0;
+ const int Cell=int((P.Y-.265)/.135)*2+(P.X>.5);
+ return Cell<2?1+Cell:18+Cell;
+
 }
 void SetPhone(bool Open){
  if(PhoneOpen==Open)return;
@@ -160,6 +167,12 @@ void SetPhone(bool Open){
 }
 void ClickPhone(FVector2D Pixel){
  const int Hit=PhoneHit(Pixel);
+ if(Hit>=30){Manage(Hit);return;}
+ if(Hit>=20&&Hit<=25){
+  Page=App(Hit-17);Until=0;
+  if(PhoneRoot.IsValid())PhoneRoot->SetVisibility(false,true);
+  return;
+ }
  if(Hit>=10&&Hit<=15){SelectedRow=Hit-10;Until=0;return;}
  if((Hit==1||Hit==2)&&PhoneRoot.IsValid()){PhoneRoot->SetVisibility(false,true);SelectedRow=0;Until=0;}
  switch(Hit){
@@ -216,22 +229,26 @@ void DrawPhone(AHUD* HUD,UFont* Font,float W,float H){
   HUD->DrawText(S,Tint,Left+Width*X-TW*Scale*.5f,Top+Height*Y,Font,Scale);
  };
  if(Page==App::Home){
-  for(int Id:{1,2}){
-   const float X=Id==1?.255f:.745f;
-   Box(X-.215f,.34f,.43f,.31f,Hover==Id?Brass:Card);
-   Box(X-.145f,.366f,.29f,.183f,Id==1?FLinearColor(.52f,.105f,.059f):Teal);
-   if(Id==1){
-    auto Ring=[&](float Angle){return FVector2D(Left+Width*(X+.083f*FMath::Cos(Angle)),Top+Height*.458f+Width*.083f*FMath::Sin(Angle));};
-    for(int I=0;I<24;I++){
-     FVector2D A=Ring(I*UE_PI/12),B=Ring((I+1)*UE_PI/12);
-     HUD->DrawLine(A.X,A.Y,B.X,B.Y,I%3?Brass:Paper,Width*.041f);
-    }
-   }else{
-    for(int I=0;I<3;I++)Box(X-.09f+I*.07f,.487f-I*.035f,.043f,.03f+I*.035f,Paper);
+  const TCHAR* Names[]={TEXT("Sipariş"),TEXT("Geliştirme"),TEXT("Banka"),TEXT("Yorumlar"),TEXT("Hava durumu"),TEXT("Görevler"),TEXT("Fiyatlar"),TEXT("İşletme")};
+  for(int I=0;I<8;I++){
+   float X=.26f+.48f*(I%2),Y=.265f+.135f*(I/2);
+   int Id=I<2?I+1:I+18;
+   Box(X-.224f,Y,.448f,.121f,Hover==Id?Brass:Card);
+   Box(X-.224f,Y,.014f,.121f,I<2?Brass:Teal);
+   Center(Names[I],X,Y+.014f,.393f,.046f,Ink);
+   FString Detail;
+   switch(I){
+    case 0:Detail=State==Job::Idle?TEXT("Pastane"):State==Job::Waiting?TEXT("Kurye geldi"):TEXT("Kurye yolda");break;
+    case 1:Detail=FString::Printf(TEXT("%d puan"),Goods.Points);break;
+    case 2:Detail=FString::Printf(TEXT("%d TL"),Book.Bank);break;
+    case 3:Detail=Book.Reviews?FString::Printf(TEXT("%.1f / 5"),double(Book.Stars)/Book.Reviews):TEXT("Henüz yok");break;
+    case 4:Detail=FString::Printf(TEXT("%d °C"),Degrees(7+int(Elapsed/20)));break;
+    case 5:Detail=FString::Printf(TEXT("%d / 3"),int(FMath::CountBits(uint32(Book.Claimed))));break;
+    case 6:Detail=FString::Printf(TEXT("Simit %d TL"),Book.Price[0]);break;
+    default:Detail=FString::Printf(TEXT("Kâr %d TL"),DailyProfit());break;
    }
-   Center(Id==1?TEXT("Sipariş"):TEXT("Geliştirme"),X,.564f,.39f,.061f,Ink);
+   Center(Detail,X,Y+.065f,.395f,.037f,Muted);
   }
-  Center(State==Job::Outbound?TEXT("Kurye yolda"):State==Job::Waiting?TEXT("Kurye tezgâhta"):TEXT("Haliç Simit"),.5f,.697f,.88f,.05f,Muted);
  }
  if(WriteFailed||ReadOnly)Center(TEXT("Kayıt yapılamadı"),.5f,.806f,.93f,.052f,Ink);
  else if(Clock<Until)Center(Notice,.5f,.806f,.93f,.052f,Ink);
