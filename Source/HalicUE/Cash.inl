@@ -134,11 +134,25 @@ int TillHit(APlayerController* PC)const{
  }
  return -1;
 }
+// The counter separates the pawn from the customer's root on the far side.
+bool InCashRange(FVector2D P)const{
+ if(Waiting<0)return false;
+ if((P-XY(Buyers[Waiting])).Size()<=225.+Wing())return true;
+ FVector2D Local=P-FVector2D(-5800,Cart)-CartOffset;
+ Local.Y-=FMath::Clamp(Local.Y,-107.-Wing(),107.+Wing());
+ return Local.Size()<=190.;
+}
+void TakeCash(){
+ if(Pay!=Payment::Offered||CardOrder()||Waiting<0)return;
+ Pay=Payment::Counting;
+ Say(FString::Printf(TEXT("%d TL alındı   ·   Sağdaki kasaya geç"),Tender));
+ Save();
+}
 void PaymentInput(APlayerController* PC,bool Use,bool Give){
  FVector Eye;FRotator View;PC->GetPlayerViewPoint(Eye,View);
  const FVector To=(CardOrder()?PosPoint():TillPoint())-Eye;
  AtTill=To.Size()<178&&View.Vector().Dot(To.GetSafeNormal())>.85;
- ByBuyer=(XY(PC->GetPawn())-XY(Buyers[Waiting])).Size()<100.+ServiceRadius();
+ ByBuyer=InCashRange(XY(PC->GetPawn()));
  if(TillOpen){
   if(Use){SetTill(PC,false);return;}
   if(CardOrder()){PosInput(PC);return;}
@@ -146,7 +160,7 @@ void PaymentInput(APlayerController* PC,bool Use,bool Give){
   for(int I=0;I<7;I++)if(PC->WasInputKeyJustPressed(Keys[I])){TillButton(PC,I);return;}
   if(PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))TillButton(PC,TillHit(PC));
  }else if(Pay==Payment::Offered&&ByBuyer&&Use){
-  Pay=Payment::Counting;Save();
+  TakeCash();
  }else if(Pay==Payment::Counting&&AtTill&&Use)SetTill(PC,true);
  else if(!CardOrder()&&Pay==Payment::Returning&&ByBuyer&&Give)Sell(Waiting);
 }

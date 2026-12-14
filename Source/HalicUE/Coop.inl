@@ -107,11 +107,11 @@ struct FHalicRoom {
   const bool Near=(P-Halic::SalesCounter-G.CartOffset).Size()<185+G.Wing();
   if(G.Paying()){
    if(In.Buyer!=G.Waiting||G.TillOpen)return;
-   if(In.Command==1&&Near&&G.Pay==Payment::Offered){G.Pay=Payment::Counting;G.Save();}
+   if(In.Command==1&&G.InCashRange(P)&&G.Pay==Payment::Offered)G.TakeCash();
    else if(In.Command==5&&G.Pay==Payment::Counting&&(P-FVector2D(G.TillPoint())).Size()<185){
     const int Correct=G.CardOrder()?G.Due():G.Tender-G.Due();
     if(In.Value==Correct){G.Selected=Correct;G.Pay=Payment::Returning;G.TapTime=0;G.Save();}
-   }else if(In.Command==4&&Near&&!G.CardOrder()&&G.Pay==Payment::Returning)G.Sell(G.Waiting);
+   }else if(In.Command==4&&G.InCashRange(P)&&!G.CardOrder()&&G.Pay==Payment::Returning)G.Sell(G.Waiting);
    return;
   }
   if(In.Command==1){
@@ -213,7 +213,7 @@ struct FHalicRoom {
    if(G.Holding[I]>G.Clock)G.Hands[I]->SetActorLocationAndRotation(G.Arm[I]->GetActorTransform().TransformPosition(FVector(0,0,-100)),G.Buyers[I]->GetActorRotation());
    G.Hands[I]->SetActorHiddenInGame(true);G.Station.Carry(I,G.Hands[I],G.Holding[I]>G.Clock);
   }
-  G.ShowMoney(PC,0);G.DisplayGoods();
+  G.ShowMoney(PC,G.CardOrder()?0:Dt);G.DisplayGoods();
   if(Menu||Paused||G.Closed)return;
   auto Press=[PC](FKey K){return PC->WasInputKeyJustPressed(K);};
   int Cmd=0;
@@ -231,6 +231,7 @@ struct FHalicRoom {
    for(int I=0;I<10;I++)if(Press(Keys[I])&&Typed<100)Typed=10*Typed+I;
    if(Press(EKeys::BackSpace))Typed/=10;
    Hint=FString::Printf(TEXT("Kasada %s gir   %d TL   |   Enter   ·   Silme Backspace"),G.CardOrder()?TEXT("POS tutarını"):TEXT("para üstünü"),Typed);
+   if(!G.CardOrder())Hint=FString::Printf(TEXT("%d TL alındı   ·   "),G.Tender)+Hint;
    if(Press(EKeys::Enter)){
     if((G.XY(PC->GetPawn())-FVector2D(G.TillPoint())).Size()>=185)Tell(TEXT("Kasaya yaklaş"));
     else if(Typed!=(G.CardOrder()?G.Due():G.Tender-G.Due())){Tell(TEXT("Tutar yanlış"));Typed=0;}
@@ -242,7 +243,7 @@ struct FHalicRoom {
    else if(Press(EKeys::F))Cmd=2;
    else if(Press(EKeys::LeftMouseButton))Cmd=3;
    else if(Press(EKeys::R))Cmd=4;
-   G.ByBuyer=Near;
+   G.ByBuyer=G.InCashRange(G.XY(PC->GetPawn()));
    if(G.Paying())Hint=G.PaymentHint();
    else if(G.Stocking)Hint=TEXT("Vitrinde E basılı tut · Simit diz");
    else if(G.State==Halic::Job::Waiting)Hint=TEXT("E   Kuryeden teslim al");
@@ -377,7 +378,7 @@ struct FHalicRoom {
      else if(G.Pay==Payment::Counting){
       In.Id=6;In.Command=5;In.Value=G.Tender-G.Due();
       In.Me.X=G.TillPoint().X;In.Me.Y=G.TillPoint().Y;
-     }else if(G.Paying()){In.Id=5;In.Command=1;}
+     }else if(G.Paying()){In.Id=5;In.Command=1;In.Me.X=-5680.f;}
      else if(G.Filled()){In.Id=4;In.Command=4;}
      else if(G.Tip.Active()){In.Id=3;In.Command=3;}
      else{In.Id=2;In.Command=2;}

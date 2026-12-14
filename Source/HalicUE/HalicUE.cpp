@@ -556,7 +556,18 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    }else if(Stage>=4&&Game.Clock>Stage*1.3){
     switch(Stage++){
      case 4:Shot(TEXT("Nakit.png"));break;
-     case 5:Game.PaymentInput(PC,true,false);Aim(Game.TillPoint());break;
+     case 5:{
+      APawn* Pawn=PC->GetPawn();
+      const FVector StartPoint=Pawn->GetActorLocation();
+      Pawn->TeleportTo(FVector(-5300,Halic::Cart,275),FRotator::ZeroRotator,false,true);
+      Game.PaymentInput(PC,true,false);
+      bool FarBlocked=Game.Pay==Halic::Shop::Payment::Offered;
+      Pawn->TeleportTo(FVector(-5680,Halic::Cart,275),FRotator::ZeroRotator,false,true);
+      Game.PaymentInput(PC,true,false);
+      Report+=FString::Printf(TEXT("FarBlocked=%d Across=%d "),FarBlocked,Game.Pay==Halic::Shop::Payment::Counting);
+      Pawn->TeleportTo(StartPoint,FRotator::ZeroRotator,false,true);
+      Aim(Game.TillPoint());break;
+     }
      case 6:Shot(TEXT("SagKasa.png"));break;
      case 7:Game.PaymentInput(PC,true,false);Game.TillButton(PC,3);Game.TillButton(PC,6);
       Report+=FString::Printf(TEXT("Wrong=%d Cash=%d Sold=%d Save=%d "),int(Game.TillOpen&&!Game.TillError.IsEmpty()),Game.Cash,Game.Sold,Check());break;
