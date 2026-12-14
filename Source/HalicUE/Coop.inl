@@ -1,0 +1,414 @@
+// Private IPv4 co-op. Each datagram contains a complete snapshot or one
+// acknowledged command. Only the host changes stock, sales and the save.
+struct FHalicRoom {
+ using Shop=Halic::Shop;
+ using Payment=Shop::Payment;
+ static constexpr int Port=27841;
+ struct Body {
+  float X=0,Y=0,Z=0,Yaw=0;
+  bool Valid()const{return FMath::Abs(X)<100000&&FMath::Abs(Y)<100000&&FMath::Abs(Z)<50000&&FMath::Abs(Yaw)<720;}
+  FVector At()const{return {X,Y,Z};}
+ };
+ struct Header {FGuid Key;uint32 Magic=0x48431401,Seq=0;};
+ struct Input {
+  Header H;Body Me;uint32 Id=0;int32 Command=0,Value=0,Buyer=-1;
+ };
+ struct Frame {
+  Header H;Shop::Record Data;Body All[4];
+  uint32 Ack=0;int32 Slot=0,Mask=0,Pause=0,Picked=0,Bagging=0;
+  float Remaining=0,Tap=0;
+ };
+ static_assert(sizeof(Frame)<1200);
+ struct Peer {
+  TSharedPtr<FInternetAddr> Addr;
+  Body Where;
+  double Seen=0;
+  uint32 Last=0,Ack=0;
+  AStaticMeshActor* Parts[11]{};
+  FVector Smooth=FVector::ZeroVector;
+  double Walk=0;
+ };
+ Peer Players[4];
+ ISocketSubsystem* Net=nullptr;
+ FSocket* Socket=nullptr;
+ FGuid Key;
+ TArray<FString> Addresses;
+ int Index=0,Slot=0,Mask=0,Typed=0,LastBuyer=-1;
+ bool LocalMenu=false,Host=false,Joined=false,Paused=false,Backing=false,QA=false;
+ double Sent=0,Started=0,LastSeen=0,MessageUntil=0,LastPlace=0;
+ uint32 Sequence=0,LastFrame=0;
+ Input Pending{};
+ FString Message;
+ void Tell(FString S){Message=S;MessageUntil=FPlatformTime::Seconds()+5;}
+ static bool Private(uint32 A){
+  return (A>>24)==10||(A>>24)==127||(A>>20)==0xac1||(A>>16)==0xc0a8||(A>>22)==0x191;
+ }
+ static uint32 IP(const FInternetAddr& A){uint32 N=0;A.GetIp(N);return N;}
+ static bool Same(const FInternetAddr& A,const FInternetAddr& B){return IP(A)==IP(B)&&A.GetPort()==B.GetPort();}
+ void Close(){
+  if(Socket){Socket->Close();Net->DestroySocket(Socket);Socket=nullptr;}
+  for(auto& P:Players){
+   for(auto* A:P.Parts)if(IsValid(A))A->Destroy();
+   P=Peer{};
+  }
+  Mask=Slot=Index=Typed=0;LastFrame=Sequence=0;Pending=Input{};
+  Addresses.Reset();Host=Joined=Paused=false;Sent=0;
+ }
+ bool Start(bool Hosting,FString Code=TEXT("")){
+  Net=ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
+  if(!Net||Socket)return false;
+  auto Addr=Net->CreateInternetAddr(FNetworkProtocolTypes::IPv4);
+  if(Hosting){
+   Key=FGuid::NewGuid();
+   TArray<TSharedPtr<FInternetAddr>> List;
+   Net->GetLocalAdapterAddresses(List);
+   for(auto& A:List)if(A.IsValid()&&A->GetProtocolType()==FNetworkProtocolTypes::IPv4&&Private(IP(*A))&&(IP(*A)>>24)!=127){
+    FString S=A->ToString(false);
+    if((IP(*A)>>22)==0x191)Addresses.Insert(S,0);else Addresses.AddUnique(S);
+   }
+   if(Addresses.IsEmpty()&&!QA){Tell(TEXT("Yerel ağ veya VPN adresi bulunamadı"));return false;}
+   if(QA)Addresses.Add(TEXT("127.0.0.1"));
+  }else{
+   FString Left,Right;bool Valid=false;
+   if(Code.Len()>80||!Code.TrimStartAndEnd().StartsWith(TEXT("HALIC14-"))){Tell(TEXT("Önce HALIC14 davetini kopyala"));return false;}
+   Code=Code.TrimStartAndEnd().Mid(8);
+   if(Code.Split(TEXT("-"),&Left,&Right)&&FGuid::ParseExact(Right,EGuidFormats::Digits,Key)&&Key.IsValid())Addr->SetIp(*Left,Valid);
+   if(!Valid||!Private(IP(*Addr))){Tell(TEXT("Davet geçersiz · Aynı ağ veya VPN gerekli"));return false;}
+   Addr->SetPort(Port);Players[0].Addr=Addr;
+  }
+  Socket=Net->CreateSocket(NAME_DGram,TEXT("HalicCoop"),FNetworkProtocolTypes::IPv4);
+  auto Bind=Net->CreateInternetAddr(FNetworkProtocolTypes::IPv4);
+  Bind->SetAnyAddress();if(QA)Bind->SetIp(0x7f000001);Bind->SetPort(Hosting?Port:0);
+  if(!Socket||!Socket->SetNonBlocking(true)||!Socket->Bind(*Bind)){
+   Close();Tell(TEXT("Oda açılamadı · UDP 27841 kullanımda olabilir"));return false;
+  }
+  Host=Hosting;Mask=1;Started=LastSeen=FPlatformTime::Seconds();
+  Pending.H.Key=Key;MessageUntil=0;return true;
+ }
+ FString Invite()const{return TEXT("HALIC14-")+Addresses[Index]+TEXT("-")+Key.ToString(EGuidFormats::Digits);}
+ void Copy(){
+  FPlatformApplicationMisc::ClipboardCopy(*Invite());
+  Tell(TEXT("Davet kopyalandı · ")+Addresses[Index]+TEXT(" · F9 adres değiştir"));
+ }
+ template<class T> void Send(const T& Packet,const FInternetAddr& Addr){
+  int32 Bytes=0;Socket->SendTo(reinterpret_cast<const uint8*>(&Packet),sizeof(T),Bytes,Addr);
+ }
+ void Action(Shop& G,const Input& In,APlayerController* PC){
+  if(G.Closed||G.Pushing||G.PhoneOpen||Paused||!In.Command)return;
+  const FVector2D P(In.Me.X,In.Me.Y);
+  const bool Near=(P-Halic::SalesCounter-G.CartOffset).Size()<185+G.Wing();
+  if(G.Paying()){
+   if(In.Buyer!=G.Waiting||G.TillOpen)return;
+   if(In.Command==1&&Near&&G.Pay==Payment::Offered){G.Pay=Payment::Counting;G.Save();}
+   else if(In.Command==5&&G.Pay==Payment::Counting&&(P-FVector2D(G.TillPoint())).Size()<185){
+    const int Correct=G.CardOrder()?G.Due():G.Tender-G.Due();
+    if(In.Value==Correct){G.Selected=Correct;G.Pay=Payment::Returning;G.TapTime=0;G.Save();}
+   }else if(In.Command==4&&Near&&!G.CardOrder()&&G.Pay==Payment::Returning)G.Sell(G.Waiting);
+   return;
+  }
+  if(In.Command==1){
+   if(G.State==Halic::Job::Waiting&&(P-G.Pos).Size()<135){G.Interact(false,true);return;}
+   if(P.X>=-3685&&P.X<=-3505&&FMath::Min(FMath::Abs(P.Y-Halic::Bakery+160),FMath::Abs(P.Y-Halic::Bakery-250))<135){G.OrderBatch();return;}
+   if(Near&&!G.Stocking)G.OpenGlass=!G.OpenGlass;
+   return;
+  }
+  if(!Near)return;
+  if(In.Command==6&&G.Stocking){
+   if(G.Clock-LastPlace>=.41){LastPlace=G.Clock;G.UpdateStocking(PC,true,.42);G.UpdateStocking(PC,false,0);}
+   return;
+  }
+  if(G.Waiting<0||In.Buyer!=G.Waiting||G.Stocking||G.Stock<G.Requested()||G.Left()<=0)return;
+  if(In.Command==2&&G.NeedNext()&&G.OpenGlass){
+   G.TeamBag=true;G.Tip.Start(G.Waiting,G.Clock,G.Requests[G.Waiting].TipUntil);
+  }else if(In.Command==3&&G.Tip.Active()&&!G.Tip.Bagging){
+   G.Tip.Bagging=true;G.Tip.ReadyAt=G.Clock+.65;
+  }else if(In.Command==4&&G.Filled())G.OfferPayment();
+ }
+ void Accept(Shop& G,APlayerController* PC,const Input& In,TSharedPtr<FInternetAddr> From,double Now){
+  if(!In.Me.Valid()||!Private(IP(*From)))return;
+  int I=1;
+  for(;I<4;I++)if(Players[I].Addr&&Same(*Players[I].Addr,*From))break;
+  if(I==4)for(I=1;I<4&&Players[I].Addr;I++){}
+  if(I==4){Frame Full{};Full.H.Key=Key;Full.Slot=-1;Send(Full,*From);return;}
+  Peer& P=Players[I];
+  if(In.H.Seq<=P.Last)return;
+  P.Where=In.Me;P.Addr=From;P.Seen=Now;P.Last=In.H.Seq;Mask|=1<<I;
+  if(In.Command==9){P.Seen=-100;return;}
+  if(In.Id>P.Ack){P.Ack=In.Id;Action(G,In,PC);}
+ }
+ void Broadcast(Shop& G,APlayerController* PC,double Now){
+  Frame F{};F.H.Key=Key;F.H.Seq=++Sequence;F.Pause=Paused;
+  G.Snapshot(F.Data,PC);
+  F.Picked=G.Tip.Reserved();F.Bagging=G.Tip.Bagging;F.Remaining=FMath::Clamp(G.Tip.ReadyAt-G.Clock,0.,1.);
+  F.Tap=G.TapTime;
+  for(int I=0;I<4;I++){
+   auto& P=Players[I];
+   if(I&&Now-P.Seen>8){P.Addr.Reset();P.Last=P.Ack=0;Mask&=~(1<<I);}
+   F.All[I]=P.Where;
+  }
+  F.Mask=Mask;
+  for(int I=1;I<4;I++)if(Players[I].Addr){
+   F.Slot=I;F.Ack=Players[I].Ack;Send(F,*Players[I].Addr);
+  }
+ }
+ void Apply(Shop& G,APlayerController* PC,const Frame& F,double Now){
+  const auto& R=F.Data;
+  if(F.H.Seq<=LastFrame||F.Slot<1||F.Slot>3||R.Version!=8||!G.ValidRecord(R)||R.Unloading>1)return;
+  for(auto& B:F.All)if(!B.Valid())return;
+  if(F.Picked<0||F.Picked>3||F.Picked>R.Count||!(F.Remaining>=0&&F.Remaining<=1)||!(F.Tap>=0&&F.Tap<2.35))return;
+  if(!Joined){
+   G.Save();G.NoSave=true;Joined=true;
+   G.ReadOnly=G.WriteFailed=false;
+   G.Station.ResetTools();G.ReleaseCart();
+   if(G.Carried)G.Carried->SetActorHiddenInGame(true);
+   PC->GetPawn()->TeleportTo(G.Home+FVector(0,(F.Slot-2)*85.,0),G.HomeView,false,false);
+  }
+  LastSeen=Now;LastFrame=F.H.Seq;Mask=F.Mask;Slot=F.Slot;Paused=F.Pause!=0;
+  if(Pending.Id<=F.Ack)Pending.Command=0;
+  for(int I=0;I<4;I++)Players[I].Where=F.All[I];
+  G.Day=R.Date;G.Elapsed=R.Seconds;G.Cash=R.Money;G.Goods=R.Items;G.Sold=R.Sales;G.Stock=R.Count;G.TipTotal=R.Tips;
+  G.UpgradeSpend=120*((R.AtCart>>14)&3);G.PaidBatch=G.CapacityAt((R.Reserved>>1)&3);
+  G.Stocking=R.Unloading!=0;G.CartLevel=(R.AtCart>>12)&3;
+  if(G.CartOffset!=FVector2D(R.OffsetX,R.OffsetY))G.PlaceCart({R.OffsetX,R.OffsetY});
+  G.UpdateDisplay();G.OpenGlass=R.Reserved&1;
+  G.State=Halic::Job(R.Order);G.Pos={R.CourierX,R.CourierY};G.Angle=R.Theta;G.Phase=R.Stride;
+  for(int I=0;I<12;I++){
+   G.Runner[I]->SetActorHiddenInGame(R.Order==0||(R.Order==3&&I==11));
+   G.Walkers[I].Phase=R.WalkPhase[I];G.Requests[I]={};
+   G.Holding[I]=R.HandTime[I]>0?G.Clock+R.HandTime[I]:0;
+   G.Station.Packed[I]=G.Holding[I]>0;
+  }
+  if(R.Order)G.Pose();
+  G.Waiting=R.Client;G.Tip={};
+  if(G.Waiting>=0){
+   auto& Q=G.Requests[G.Waiting];
+   Q.Quantity=1+((R.Reserved>>3)&3);Q.VisibleUntil=Q.TipUntil=G.Clock+R.Remaining;
+   if(F.Picked){
+    G.Tip.Buyer=G.Waiting;G.Tip.Previous=F.Picked-1;G.Tip.Bagging=F.Bagging!=0;
+    G.Tip.ReadyAt=G.Clock+F.Remaining;G.Tip.PickedAt=G.Clock-.4;
+   }
+  }
+  G.ShowInventory();G.RestorePayment(R.Reserved);G.TapTime=F.Tap;
+  for(int J=0;J<F.Picked;J++)G.Rings[G.Stock-1-J]->SetActorHiddenInGame(true);
+  if(G.Closed!=(R.Seconds>=G.Duration)){
+   G.Closed=!G.Closed;
+   if(!LocalMenu)G.Freeze(PC,G.Closed);
+  }
+  if(G.City.IsValid()&&FMath::Abs(G.City->GetCurrentTime().AsSeconds()-R.Timeline)>.45)
+   G.City->SetPlaybackPosition(FMovieSceneSequencePlaybackParams(float(R.Timeline),EUpdatePositionMethod::Jump));
+ }
+ void Guest(Shop& G,APlayerController* PC,double Dt,bool Menu){
+  if(!Paused)G.Clock+=Dt;
+  G.UpdateSun();G.SlideGlass(Dt);G.PositionTill(Dt);
+  for(int I=0;I<12;I++){
+   G.PlaceWalker(I,I==G.Waiting);
+   if(G.Holding[I]>G.Clock)G.Hands[I]->SetActorLocationAndRotation(G.Arm[I]->GetActorTransform().TransformPosition(FVector(0,0,-100)),G.Buyers[I]->GetActorRotation());
+   G.Hands[I]->SetActorHiddenInGame(true);G.Station.Carry(I,G.Hands[I],G.Holding[I]>G.Clock);
+  }
+  G.ShowMoney(PC,0);G.DisplayGoods();
+  if(Menu||Paused||G.Closed)return;
+  auto Press=[PC](FKey K){return PC->WasInputKeyJustPressed(K);};
+  int Cmd=0;
+  const bool Near=(G.XY(PC->GetPawn())-Halic::SalesCounter-G.CartOffset).Size()<185+G.Wing();
+  G.FocusBuyer=Near?G.Waiting:-1;G.ByCart=Near;G.CanHandOver=Near&&G.Filled();
+  G.Station.Tongs=G.Station.Sack=Near&&G.Waiting>=0&&!G.Paying();
+  if(G.Station.Tongs){
+   FVector Eye;FRotator View;PC->GetPlayerViewPoint(Eye,View);
+   G.Station.PoseTools(Eye,View,G.Tip,G.Clock,G.Tip.Active()?G.Rings[G.Stock-G.Tip.Reserved()]->GetComponentsBoundingBox(true).GetCenter():Eye);
+  }else G.Station.ResetTools();
+  if(LastBuyer!=G.Waiting){LastBuyer=G.Waiting;Typed=0;}
+  FString Hint;
+  if(G.Pay==Payment::Counting){
+   const FKey Keys[]={EKeys::Zero,EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine};
+   for(int I=0;I<10;I++)if(Press(Keys[I])&&Typed<100)Typed=10*Typed+I;
+   if(Press(EKeys::BackSpace))Typed/=10;
+   Hint=FString::Printf(TEXT("Kasada %s gir   %d TL   |   Enter   ·   Silme Backspace"),G.CardOrder()?TEXT("POS tutarını"):TEXT("para üstünü"),Typed);
+   if(Press(EKeys::Enter)){
+    if((G.XY(PC->GetPawn())-FVector2D(G.TillPoint())).Size()>=185)Tell(TEXT("Kasaya yaklaş"));
+    else if(Typed!=(G.CardOrder()?G.Due():G.Tender-G.Due())){Tell(TEXT("Tutar yanlış"));Typed=0;}
+    else Cmd=5;
+   }
+  }else{
+   if(G.Stocking&&PC->IsInputKeyDown(EKeys::E))Cmd=6;
+   else if(Press(EKeys::E))Cmd=1;
+   else if(Press(EKeys::F))Cmd=2;
+   else if(Press(EKeys::LeftMouseButton))Cmd=3;
+   else if(Press(EKeys::R))Cmd=4;
+   G.ByBuyer=Near;
+   if(G.Paying())Hint=G.PaymentHint();
+   else if(G.Stocking)Hint=TEXT("Vitrinde E basılı tut · Simit diz");
+   else if(G.State==Halic::Job::Waiting)Hint=TEXT("E   Kuryeden teslim al");
+   else if(G.Stock==0)Hint=G.State==Halic::Job::Outbound?TEXT("Kurye yolda"):TEXT("Pastanede E ile simit sipariş et");
+   else if(!Near)Hint=TEXT("Servis için simit arabasına yaklaş");
+   else if(!G.OpenGlass)Hint=TEXT("E   Camı aç");
+   else Hint=TEXT("F  Al   /   Sol tık  Keseye koy   /   R  Teslim");
+  }
+  if(Cmd&&!Pending.Command){Pending.Id++;Pending.Command=Cmd;Pending.Value=Typed;Pending.Buyer=G.Waiting;}
+  G.Label(0,FString::Printf(TEXT("%d. gün   |   %d TL   |   %d simit   |   %d satış"),G.Day,G.Cash,G.Stock-(G.Paying()?G.Requested():0),G.Sold));
+  G.Label(1,Hint);G.Label(2,TEXT(""));G.Label(3,TEXT(""));
+ }
+ void Avatars(Shop& G,double Dt){
+  if(G.Steps.IsEmpty())return;
+  for(int I=0;I<4;I++){
+   auto& P=Players[I];
+   bool Show=(Mask&(1<<I))&&I!=Slot;
+   if(!Show){for(auto* A:P.Parts)if(A)A->SetActorHiddenInGame(true);continue;}
+   if(!P.Parts[0])for(int J=0;J<11;J++)P.Parts[J]=G.StockingProp(G.Walkers[I].Part[J]);
+   FVector Target=P.Where.At();
+   const double Distance=FVector::Dist(P.Smooth,Target);
+   const double Blend=Distance>500?1.:FMath::Min(1.,Dt*14.);
+   P.Smooth=FMath::Lerp(P.Smooth,Target,Blend);
+   P.Walk=FMath::Fmod(P.Walk+Distance*Blend*.06,648.);
+   int FrameIndex=Distance>2?int(P.Walk):648;
+   auto Sample=[&](int J){
+    const float* V=reinterpret_cast<const float*>(G.Steps.GetData())+((I*649+FrameIndex)*11+J)*9;
+    return FTransform(FRotator(V[4],V[5],V[3]),FVector(V[0],V[1],V[2]),FVector(V[6],V[7],V[8]));
+   };
+   const auto Root=Sample(0);
+   const auto Turn=FRotator(0,P.Where.Yaw,0).Quaternion()*Root.GetRotation().Inverse();
+   for(int J=0;J<11;J++)if(P.Parts[J]){
+    auto Pose=Sample(J);
+    Pose.SetLocation(P.Smooth+FVector(0,0,Root.GetLocation().Z-270)+Turn.RotateVector(Pose.GetLocation()-Root.GetLocation()));
+    Pose.SetRotation(Turn*Pose.GetRotation());
+    P.Parts[J]->SetActorTransform(Pose);P.Parts[J]->SetActorHiddenInGame(false);
+   }
+  }
+ }
+
+ void Leave(Shop& G){
+  if(Socket&&!Host){
+   Pending.H.Seq=++Sequence;Pending.Command=9;Send(Pending,*Players[0].Addr);
+  }
+  if(Joined){
+   Backing=true;
+   if(auto* W=G.World.Get())UGameplayStatics::OpenLevel(W,FName(*UGameplayStatics::GetCurrentLevelName(W,true)));
+  }
+  if(Host){
+   G.Save();
+   Frame End{};End.H.Key=Key;End.Slot=-2;
+   for(int I=1;I<4;I++)if(Players[I].Addr)Send(End,*Players[I].Addr);
+  }
+  Close();
+ }
+ bool Pump(Shop& G,APlayerController* PC,double Dt,bool Menu){
+  if(Backing||!PC->GetPawn())return true;
+  if(G.Steps.IsEmpty())return false;
+  double Now=FPlatformTime::Seconds();
+  if(Socket&&PC->WasInputKeyJustPressed(EKeys::F8)){
+   Leave(G);Tell(TEXT("Oda kapandı"));return Backing;
+  }
+  if(!Menu&&!G.Closed&&!G.PhoneOpen&&!G.TillOpen&&!QA){
+   if(PC->WasInputKeyJustPressed(EKeys::F6)&&(Host||(!Socket&&Start(true))))Copy();
+   if(Host&&PC->WasInputKeyJustPressed(EKeys::F9)){Index=(Index+1)%Addresses.Num();Copy();}
+   if(!Socket&&PC->WasInputKeyJustPressed(EKeys::F7)){
+    FString Code;FPlatformApplicationMisc::ClipboardPaste(Code);Start(false,Code);
+   }
+  }
+  if(!Socket)return false;
+  const auto L=PC->GetPawn()->GetActorLocation();
+  Body Me{float(L.X),float(L.Y),float(L.Z),float(PC->GetControlRotation().Yaw)};
+  LocalMenu=Menu;
+  if(Host){Players[0].Where=Me;Paused=Menu;}
+  for(int J=0;J<48;J++){
+   uint8 Buffer[1400];int32 N=0;
+   auto From=Net->CreateInternetAddr(FNetworkProtocolTypes::IPv4);
+   if(!Socket->RecvFrom(Buffer,sizeof(Buffer),N,*From))break;
+   if(Host&&N==sizeof(Input)){
+    Input In;FMemory::Memcpy(&In,Buffer,sizeof(In));
+    if(In.H.Magic==Header{}.Magic&&In.H.Key==Key)Accept(G,PC,In,From,Now);
+   }else if(!Host&&N==sizeof(Frame)&&Same(*Players[0].Addr,*From)){
+    Frame F;FMemory::Memcpy(&F,Buffer,sizeof(F));
+    if(F.H.Magic!=Header{}.Magic||F.H.Key!=Key)continue;
+    if(F.Slot==-2){Leave(G);Tell(TEXT("Oda kapandı"));return Backing;}
+    if(F.Slot==-1){Leave(G);Tell(TEXT("Oda dolu · 4/4"));return Backing;}
+    Apply(G,PC,F,Now);
+   }
+  }
+  if(!Host&&Now-LastSeen>10){Leave(G);Tell(TEXT("Bağlantı yok · Daveti ve ağı kontrol et"));return Backing;}
+  if(Joined)Guest(G,PC,Dt,Menu);
+  if(Now-Sent>=.05){
+   Sent=Now;
+   if(Host)Broadcast(G,PC,Now);
+   else{Pending.H.Seq=++Sequence;Pending.Me=Me;Send(Pending,*Players[0].Addr);}
+  }
+  if(Host||Joined)Avatars(G,Dt);
+  return !Host;
+ }
+
+ // Loopback only. Exercise the actual wire format without opening a LAN room.
+ void Probe(Shop& G,APlayerController* PC){
+  static FHalicRoom C[4];
+  static int Seen=0;
+  static bool Full=false,Glass=false;
+  static int Initial=0;
+  static Frame Latest{};
+  if(!QA){
+   QA=true;
+   if(!Start(true)){FPlatformMisc::RequestExit(false);return;}
+   Index=Addresses.Num()-1;
+   Initial=G.Cash;G.Walkers[0].Phase=-.1;G.OpenGlass=false;G.Stock=24;G.ShowInventory();
+   for(auto& R:C){R.QA=true;if(!R.Start(false,Invite())){FPlatformMisc::RequestExit(false);return;}}
+  }
+  double Age=FPlatformTime::Seconds()-Started;
+  for(int I=0;I<4;I++){
+   auto& R=C[I];
+   auto& In=R.Pending;In.Me={-5900.f,float(Halic::Cart+I*85),275.f,0.f};
+   if(!I){
+    In.Id=1;In.Command=1;
+    if(Glass&&G.Waiting==0){
+     In.Buyer=0;
+     if(G.Pay==Payment::Returning){In.Id=7;In.Command=4;}
+     else if(G.Pay==Payment::Counting){
+      In.Id=6;In.Command=5;In.Value=G.Tender-G.Due();
+      In.Me.X=G.TillPoint().X;In.Me.Y=G.TillPoint().Y;
+     }else if(G.Paying()){In.Id=5;In.Command=1;}
+     else if(G.Filled()){In.Id=4;In.Command=4;}
+     else if(G.Tip.Active()){In.Id=3;In.Command=3;}
+     else{In.Id=2;In.Command=2;}
+    }
+   }
+   In.H.Seq=++R.Sequence;R.Send(In,*R.Players[0].Addr);
+   Frame F{};int32 N=0;auto Src=Net->CreateInternetAddr(FNetworkProtocolTypes::IPv4);
+   while(R.Socket->RecvFrom(reinterpret_cast<uint8*>(&F),sizeof(F),N,*Src)){
+    if(N!=sizeof(F)||F.H.Key!=Key)continue;
+    if(F.Slot==-1)Full=true;
+    else if(F.Mask==15&&G.ValidRecord(F.Data)){Seen|=1<<F.Slot;Latest=F;if(F.Ack==1&&(F.Data.Reserved&1))Glass=true;}
+   }
+  }
+  if(Age>7){
+   auto& R=C[1];
+   R.Apply(G,PC,Latest,FPlatformTime::Seconds());
+   if(R.Joined)R.Guest(G,PC,.016,false);
+   FString Result=FString::Printf(TEXT("Mask=%d Clients=%d Full=%d Once=%d Joined=%d Stock=%d NoSave=%d Sold=%d Income=%d"),Mask,Seen,Full,Glass&&G.OpenGlass,R.Joined,G.Stock,G.NoSave,G.Sold,G.Cash-Initial);
+   FFileHelper::SaveStringToFile(Result,*(FPaths::ProjectSavedDir()/TEXT("RoomQA.txt")));
+   for(auto& Client:C)Client.Close();
+   Close();Backing=true;FPlatformMisc::RequestExit(false);
+  }
+ }
+ void Draw(AHUD* HUD,UCanvas* Canvas,float W,float H){
+  using namespace HalicUI;
+  const float S=FMath::Min(W/1024.f,H/720.f);
+  FString Status=TEXT("F6   Oda aç     ·     F7   Davete katıl");
+  if(Socket){
+   int Count=0;
+   for(int I=0;I<4;I++)if(Mask&(1<<I)){
+    ++Count;
+    FVector2D V;
+    auto* PC=HUD->GetOwningPlayerController();
+    if(I!=Slot&&PC&&PC->ProjectWorldLocationToScreen(Players[I].Smooth+FVector(0,0,110),V,true)){
+     FTextItem Name(FString::Printf(TEXT("Oyuncu %d"),I+1),13*S,true,Mint);
+     auto Size=Name.Fit(Canvas,W*.15f);
+     HUD->DrawRect(Ink,V.X-Size.X*.5-5,V.Y-3,Size.X+10,Size.Y+6);
+     Canvas->DrawItem(Name,V.X-Size.X*.5,V.Y);
+    }
+   }
+   Status=FString::Printf(TEXT("%d/4   ·   %s"),Count,Host?TEXT("F6 Davet   F9 Ağ   F8 Kapat"):Joined?(Paused?TEXT("Oyun duraklatıldı"):TEXT("Misafir   F8 Odadan ayrıl")):TEXT("Bağlanıyor   F8 İptal"));
+  }
+  if(FPlatformTime::Seconds()<MessageUntil)Status=Message;
+  FTextItem T(Status,14*S,true,Socket?Mint:Cream);
+  auto Size=T.Fit(Canvas,W*.42f);
+  float X=W-Size.X-32*S,Y=H*.12f;
+  HUD->DrawRect(Ink,X-10*S,Y-5*S,Size.X+20*S,Size.Y+10*S);
+  Canvas->DrawItem(T,X,Y);
+ }
+};

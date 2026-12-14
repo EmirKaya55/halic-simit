@@ -1,4 +1,8 @@
 #include "CoreMinimal.h"
+#include "Sockets.h"
+#include "SocketSubsystem.h"
+#include "IPAddress.h"
+#include "HAL/PlatformApplicationMisc.h"
 #include "GameFramework/GameUserSettings.h"
 #include "Components/AudioComponent.h"
 #include "Sound/SoundWaveProcedural.h"
@@ -88,6 +92,7 @@ struct Shop
   for(int I=0;I<48;++I)Rings[I]->SetActorHiddenInGame(I>=Stock);
  }
 #include "Goods.inl"
+bool TeamBag=false;
 #include "Queue.inl"
 #include "Phone.inl"
 #include "Day.inl"
@@ -296,8 +301,10 @@ struct FTextItem : FCanvasTextItem
 };
 }
 
+#include "Coop.inl"
 class FHalicModule final : public FDefaultGameModuleImpl {
  Halic::Shop Game;
+ FHalicRoom Room;
  FDelegateHandle Handle,Overlay,TearDown;
 #include "DayUI.inl"
 #include "CustomerUI.inl"
@@ -305,7 +312,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
 #include "CatalogUI.inl"
 #include "PosUI.inl"
 #include "Pause.inl"
- void Finish(UWorld* W){if(Game.World.Get()==W)Game.Save();}
+ void Finish(UWorld* W){if(Game.World.Get()==W){Game.Save();Room.Close();}}
  void Draw(AHUD* HUD,UCanvas* Canvas){
   if(!Game.Ready||!HUD||Game.World.Get()!=HUD->GetWorld())return;
   // OnHUDPostRender supplies DebugCanvas, which is omitted from shipping captures.
@@ -318,6 +325,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   if(auto* Font=GEngine->GetLargeFont()){
    if(Game.PhoneOpen){if(Game.Page==Halic::Shop::App::Home)Game.DrawPhone(HUD,Font,W,H);else DrawCatalog(HUD,Canvas,W,H);return;}
    if(Game.TillOpen){if(Game.CardOrder())DrawPos(HUD,Canvas,W,H);else DrawTill(HUD,Canvas,W,H);return;}
+   Room.Draw(HUD,Canvas,W,H);
    if(Game.Paying())DrawPayment(HUD,Canvas,W,H);else DrawCustomerRequests(HUD,Canvas,W,H);
   }
   const float S=FMath::Min(W/620.f,H/640.f);
@@ -344,17 +352,22 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   static const bool Preview=FParse::Param(FCommandLine::Get(),TEXT("HalicIsikTest"));
   static const bool bVerify=FParse::Param(FCommandLine::Get(),TEXT("HalicKontrol"));
   if(Game.World.Get()!=W){
+   Room.Backing=false;Page=Panel::Hidden;
    Game=Halic::Shop();Game.Start(W,PC);
    if(!Preview)Coast::Morning(W);
    MenuTest=FParse::Param(FCommandLine::Get(),TEXT("HalicMenuTest"));
    Game.CardTest=FParse::Param(FCommandLine::Get(),TEXT("HalicPosTest"));
    Game.TillTest=Game.CardTest||FParse::Param(FCommandLine::Get(),TEXT("HalicCashTest"));
-   if(Game.Ready)Game.Resume(PC,FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||MenuTest||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")));
+   if(Game.Ready)Game.Resume(PC,FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||MenuTest||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")));
    PrevView=PC->GetControlRotation();Preferences(true);
   }
   if(Preview)Coast::Preview(W,PC);
   if(MenuTest&&Game.Ready)MenuProbe(PC);
-  if(Game.Ready&&MenuInput(PC))return;
+  if(Game.Ready){
+   if(FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))&&!Room.Backing)Room.Probe(Game,PC);
+   const bool Menu=MenuInput(PC);
+   if(Room.Pump(Game,PC,FMath::Min(.25f,Delta),Menu)||Menu)return;
+  }
   const int Balance=Game.Cash;
   if(Game.Ready){Game.Run(PC,FMath::Min(.25f,Delta));if(Game.Test)TestDay(PC);}
 

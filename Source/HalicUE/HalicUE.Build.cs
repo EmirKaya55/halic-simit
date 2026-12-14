@@ -4,6 +4,6 @@ public class HalicUE : ModuleRules {
   RuntimeDependencies.Add("$(ProjectDir)/Content/Halic/Walk.bin", StagedFileType.NonUFS);
   PCHUsage=PCHUsageMode.UseExplicitOrSharedPCHs;
   PublicDependencyModuleNames.AddRange(new string[]{"Core","CoreUObject","Engine","InputCore","LevelSequence","MovieScene"});
-  PrivateDependencyModuleNames.AddRange(new string[]{"ProceduralMeshComponent","SlateCore","RenderCore","RHI"});
+  PrivateDependencyModuleNames.AddRange(new string[]{"ProceduralMeshComponent","SlateCore","RenderCore","RHI","Sockets","ApplicationCore"});
  }
 }

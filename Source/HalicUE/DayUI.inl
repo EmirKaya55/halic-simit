@@ -41,7 +41,7 @@ void Summary(AHUD* HUD,UCanvas* Canvas,float W,float H){
   Game.State==Halic::Job::Waiting?TEXT("Kurye sabah arabada seni bekleyecek."):
   TEXT("Paran ve kalan simitlerin yarına devredildi."),264,433,14,Error?Gold:Muted,.5f);
  Box(32,460,464,48,Gold);
- Text(TEXT("ENTER    /    Ertesi güne başla"),264,484,15,Ink,.5f,true);
+ Text(Room.Joined?TEXT("Ev sahibi bekleniyor"):TEXT("ENTER    /    Ertesi güne başla"),264,484,15,Ink,.5f,true);
  Text(TEXT("Esc   Menü"),264,560,14,Cream,.5f);
 }
 void TestDay(APlayerController* PC){

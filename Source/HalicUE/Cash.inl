@@ -88,6 +88,7 @@ void RestorePayment(uint32 Bits){
  for(int I=0;I<Requested();I++)Rings[Stock-1-I]->SetActorHiddenInGame(true);
 }
 void OfferPayment(){
+ TeamBag=false;
  if(!Filled()||Paying())return;
  Pay=Payment::Offered;
  Tender=Due()==15?20:50;

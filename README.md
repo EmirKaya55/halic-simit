@@ -21,6 +21,19 @@ Haliç kıyısında geçen, birinci şahıs kameralı simitçilik oyunu. Pastane
 | Esc | Duraklat, alt menüden geri dön veya oyuna devam et |
 | Yön tuşları ve Enter | Menüde gezin, ayarları değiştir ve seçimi onayla |
 
+## Arkadaşlarla oyna (2–4 kişi)
+
+Herkes aynı Windows sürümünü açsın. Aynı yerel ağa bağlanın veya farklı evlerden oynarken Tailscale gibi ortak bir özel IPv4 ağı kullanın. Steam hesabı gerekmez. Oyun kendi başına internet üzerinden bağlantı kurmaz. Oda UDP 27841 kullanır. Daveti yalnızca güvendiğin kişilerle paylaş. Yerel ağdaki oyun paketleri şifrelenmez.
+
+1. Meydandayken **F6** ile oda aç. Panoya kopyalanan HALIC14 kodunu arkadaşlarına özel mesajla gönder.
+2. Birden çok ağ varsa **F9** sonraki adresle yeni bir kod kopyalar. Ortak ağdaki adresi kullan. **F6** aynı daveti tekrar kopyalar.
+3. Arkadaşların davet metnini kopyalayıp kendi oyunlarında **F7** tuşuna bassın. Ekranda bağlı oyuncu sayısı görünür.
+4. Ev sahibi **F8** ile odayı kapatır ve tek başına devam eder. Misafir **F8** ile kendi kaydına döner. Bağlantı kurulurken aynı tuş denemeyi iptal eder. Oda kapanırsa veya bağlantı 10 saniye boyunca kesilirse misafirler kendi oyunlarına döner.
+
+Ortak gün, kasa, stok ve yükseltmeler ev sahibinin kaydında kalır. Misafirin kendi kaydı ayrıdır. Telefon, ürün siparişleri, tezgâh taşıma, yükseltmeler ve ertesi güne geçme ev sahibindedir. Ev sahibi menüyü açınca servis durur.
+
+Misafirler pastane tezgâhında **E** ile simit siparişi verebilir. Kuryede **E** ile teslim alıp vitrinde **E** tuşunu basılı tutarak simitleri diz. Tezgâhta **E** camı açıp kapatır. Müşteri beklerken maşa ve kese otomatik gelir. **F** ile al, **sol tık** ile paketle ve adet tamamlanınca **R** ile ver. Nakit için **E** ile parayı al. Kasa yanında üst sıra rakamlarıyla para üstünü veya POS tutarını yazıp **Enter** ile onayla. **Backspace** son rakamı siler. Nakit para üstünü **R** ile ver.
+
 ## Duraklatma ve ayarlar
 
 Esc ile menüyü açınca saat, şehir hareketleri, satışlar ve teslimatlar durur. **Devam et** veya tekrar Esc ile kaldığın yerden devam edebilirsin. **Kaydet ve çık** seçeneği önce onay ister. Vazgeçmek için Esc tuşuna bas.

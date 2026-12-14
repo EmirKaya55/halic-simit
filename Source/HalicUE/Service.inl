@@ -81,7 +81,7 @@ void Handle(APlayerController* PC,Action Key,bool AtCart){
 void Serve(APlayerController* PC,bool AtCart,bool Simulate){
  if(!Paying()){
  const bool Available=(AtCart||Simulate)&&!Stocking&&!PhoneOpen&&Stock>0&&Waiting>=0&&Elapsed<Duration;
- if(!Available&&Tip.Active()){Tip={};ShowInventory();Say(TEXT("Teslim edilmedi · Simit stokta kaldı"));}
+ if(!Available&&Tip.Active()&&!TeamBag){Tip={};ShowInventory();Say(TEXT("Teslim edilmedi · Simit stokta kaldı"));}
  CanHandOver=Available&&Filled()&&(Simulate||(XY(PC->GetPawn())-XY(Buyers[Waiting])).Size()<=100.+ServiceRadius());
  FocusBuyer=Available?Waiting:-1;
  Action Key=Action::None;

@@ -54,19 +54,32 @@ bool Read(int I,Record& R)const{
    if(Size==Size7){
     if(R.Version!=7||R.V7Checksum!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,V7Checksum)))return false;
    }else{
-    if(R.Version!=8||R.Checksum!=Digest(R))return false;
-    const auto& G=R.Items;
-    if(G.Points<0||G.Points>10000000||G.Progress<0||G.Progress>=500||(G.Unlocked&~62))return false;
-    if(G.Extra<0||G.Extra>5||G.Delivery<0||G.Delivery>5)return false;
-    if(G.Extra&&(R.Client<0||G.Units[G.Extra]<1))return false;
-    if(G.Delivery&&(!(G.Unlocked&(1<<G.Delivery))||G.Units[G.Delivery]>PackSize||(R.Order!=1&&R.Order!=2)))return false;
-    for(int I=1;I<=5;++I)if(G.Units[I]<0||G.Units[I]>12||G.Today[I]<0||G.Today[I]>10000||(G.Units[I]&&!(G.Unlocked&(1<<I))))return false;
+    return ValidRecord(R);
    }
-   if(R.Client< -1||R.Client>=12||R.Tips<0||R.Tips>50000||!(R.Remaining>=0&&R.Remaining<=20.001))return false;
-   for(double T:R.WalkPhase)if(!(T>=-27&&T<=27))return false;
+   if(!ValidQueue(R))return false;
   }
   if(R.Unloading>1)return false;
  }
+ return ValidCommon(R);
+}
+bool ValidQueue(const Record& R)const{
+ if(R.Client< -1||R.Client>=12||R.Tips<0||R.Tips>50000||!(R.Remaining>=0&&R.Remaining<=20.001))return false;
+ for(double T:R.WalkPhase)if(!(T>=-27&&T<=27))return false;
+ return true;
+}
+bool ValidRecord(const Record& R)const{
+ if(R.Unloading>1)return false;
+ if(R.Version!=8||R.Checksum!=Digest(R))return false;
+ const auto& G=R.Items;
+ if(G.Points<0||G.Points>10000000||G.Progress<0||G.Progress>=500||(G.Unlocked&~62))return false;
+ if(G.Extra<0||G.Extra>5||G.Delivery<0||G.Delivery>5)return false;
+ if(G.Extra&&(R.Client<0||G.Units[G.Extra]<1))return false;
+ if(G.Delivery&&(!(G.Unlocked&(1<<G.Delivery))||G.Units[G.Delivery]>PackSize||(R.Order!=1&&R.Order!=2)))return false;
+ for(int I=1;I<=5;++I)if(G.Units[I]<0||G.Units[I]>12||G.Today[I]<0||G.Today[I]>10000||(G.Units[I]&&!(G.Unlocked&(1<<I))))return false;
+   if(!ValidQueue(R))return false;
+ return ValidCommon(R);
+}
+bool ValidCommon(const Record& R)const{
  // Reserved bit 26 selects card. Bits 5..25 store payment stage, tender, locked tip and selected sum.
  if(R.Version>=7&&((R.Reserved>>5)&3u)){
   const int N=1+int((R.Reserved>>3)&3u),Bill=(R.Reserved>>7)&255,Sum=(R.Reserved>>18)&255;
@@ -96,12 +109,7 @@ bool Read(int I,Record& R)const{
  for(double V:R.HandTime)if(!(V>=0&&V<=8.01))return false;
  return R.Seconds>=0&&R.Seconds<=Duration&&R.Timeline>=0&&R.Timeline<=55;
 }
-void Save(){
- if(!Ready||ReadOnly||NoSave||!World.IsValid())return;
- auto* PC=World->GetFirstPlayerController();
- if(!PC||!PC->GetPawn())return;
- LastWrite=Clock;
- Record R{};
+void Snapshot(Record& R,APlayerController* PC)const{
  R.Magic=0x484C4331;R.Version=8;R.Items=Goods;R.Serial=Generation+1;
  R.Reserved=(OpenGlass?1u:0u)|(uint32((PaidBatch-BaseBatch)/StepBatch)<<1);if(Waiting>=0)R.Reserved|=uint32(Requested()-1)<<3;
  R.Reserved|=PaymentBits();
@@ -121,6 +129,14 @@ void Save(){
   R.HandTime[i]=FMath::Max(0.,Holding[i]-Clock);
  }
  R.Checksum=Digest(R);
+}
+void Save(){
+ if(!Ready||ReadOnly||NoSave||!World.IsValid())return;
+ auto* PC=World->GetFirstPlayerController();
+ if(!PC||!PC->GetPawn())return;
+ LastWrite=Clock;
+ Record R{};
+ Snapshot(R,PC);
  const int Index=int(R.Serial%2);
  Record Other{};
  if(Read(Index,Other)&&Other.Serial>Generation){ReadOnly=true;return;}
@@ -141,7 +157,7 @@ void Freeze(APlayerController* PC,bool Stop){
 }
 void BeginDay(APlayerController* PC){
  Freeze(PC,false);
- UpgradeSpend=0;TipTotal=0;if(Waiting>=0)Depart(Waiting,false);Tip={};FocusBuyer=-1;
+ UpgradeSpend=0;TipTotal=0;if(Waiting>=0)Depart(Waiting,false);TeamBag=false;Tip={};FocusBuyer=-1;
  for(auto& Total:Goods.Today)Total=0;
  ++Day;Elapsed=0;Sold=0;Closed=false;Until=0;
  for(auto& Request:Requests)Request={};
@@ -246,7 +262,7 @@ void Run(APlayerController* PC,double Dt){
  UpdateSun();
  if(Elapsed>=Duration){
   ReleaseCart();
-  Tip={};FocusBuyer=-1;
+  TeamBag=false;Tip={};FocusBuyer=-1;
   if(Stocking)UpdateStocking(PC,false,0);
   Station.ResetTools();
   ShowInventory();
