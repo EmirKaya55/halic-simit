@@ -89,6 +89,8 @@ void RestorePayment(uint32 Bits){
 }
 void OfferPayment(){
  if(!Filled()||Paying())return;
+ // Delivery completes the server's task. The first valid payment action claims the sale.
+ ServiceOwner=-1;
  Pay=Payment::Offered;
  Tender=Due()==15?20:50;
  const int Roll=FMath::RandRange(1,100);
@@ -141,15 +143,25 @@ bool InCashRange(FVector2D P)const{
  Local.Y-=FMath::Clamp(Local.Y,-107.-Wing(),107.+Wing());
  return Local.Size()<=190.;
 }
-void TakeCash(){
+void TakeCash(int Cashier=0){
  if(Pay!=Payment::Offered||CardOrder()||Waiting<0)return;
- Pay=Payment::Counting;
+ ServiceOwner=Cashier;Pay=Payment::Counting;
  Say(FString::Printf(TEXT("%d TL alındı   ·   Sağdaki kasaya geç"),Tender));
  Save();
 }
 // Resolve payment device access from the pawn, independent of camera pitch and zoom.
 bool InTillRange(FVector2D P)const{
  return (P-FVector2D(CardOrder()?PosPoint():TillPoint())).Size()<=235.;
+}
+bool CollectAtRegister(FVector2D P)const{
+ return !CardOrder()&&Pay==Payment::Offered&&InTillRange(P)&&
+        (!InCashRange(P)||(P-FVector2D(TillPoint())).Size()<=150.);
+}
+bool StartCheckout(FVector2D P,int Cashier){
+ if(!InTillRange(P)||(ServiceOwner>=0&&ServiceOwner!=Cashier))return false;
+ if(CollectAtRegister(P))TakeCash(Cashier);
+ else if(Pay==Payment::Counting&&CardOrder())ServiceOwner=Cashier;
+ return Pay==Payment::Counting&&ServiceOwner==Cashier;
 }
 void PaymentInput(APlayerController* PC,bool Use,bool Give){
  if(!MyService())return;
@@ -161,10 +173,12 @@ void PaymentInput(APlayerController* PC,bool Use,bool Give){
   const FKey Keys[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::BackSpace,EKeys::Enter};
   for(int I=0;I<7;I++)if(PC->WasInputKeyJustPressed(Keys[I])){TillButton(PC,I);return;}
   if(PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))TillButton(PC,TillHit(PC));
+ }else if(Use&&AtTill&&LocalSlot==0&&StartCheckout(XY(PC->GetPawn()),0)){
+  SetTill(PC,true);
  }else if(Pay==Payment::Offered&&ByBuyer&&Use){
   TakeCash();
- }else if(Pay==Payment::Counting&&AtTill&&Use)SetTill(PC,true);
- else if(!CardOrder()&&Pay==Payment::Returning&&ByBuyer&&Give)Sell(Waiting);
+ }else if(Pay==Payment::Counting&&AtTill&&Use&&ServiceOwner==LocalSlot)SetTill(PC,true);
+ else if(!CardOrder()&&Pay==Payment::Returning&&(ByBuyer||AtTill)&&Give)Sell(Waiting);
 }
 int Printed=0;
 UProceduralMeshComponent* Numerals=nullptr;

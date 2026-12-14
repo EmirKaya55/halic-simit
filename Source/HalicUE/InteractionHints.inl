@@ -96,10 +96,11 @@ void DrawInteractionHints(AHUD* HUD,UCanvas* Canvas,float W,float H){
  };
  if(!Game.MyService())return;
  if(Game.Paying()){
-  if(Game.Pay==Halic::Shop::Payment::Counting&&Game.InTillRange(P)){
+  if(Game.CollectAtRegister(P))Mesh(Game.Register,TEXT("E"),TEXT("Ödemeyi al"));
+  else if(Game.Pay==Halic::Shop::Payment::Counting&&Game.InTillRange(P)){
    if(Game.CardOrder())Mesh(Game.Terminal,TEXT("E"),TEXT("POS"));
    else Mesh(Game.Register,TEXT("E"),TEXT("Kasayı aç"));
-  }else if(!Game.CardOrder()&&Game.InCashRange(P)){
+  }else if(!Game.CardOrder()&&(Game.InCashRange(P)||Game.InTillRange(P))){
    if(Game.Pay==Halic::Shop::Payment::Offered)Mesh(Game.Note,TEXT("E"),TEXT("Parayı al"));
    else if(Game.Pay==Halic::Shop::Payment::Returning)Buyer(TEXT("Üstünü ver"));
   }

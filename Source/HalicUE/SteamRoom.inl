@@ -78,7 +78,7 @@ void Created(LobbyCreated_t* Result,bool Failed){
  if(Failed||Result->m_eResult!=k_EResultOK){Tell(TEXT("Steam lobisi oluşturulamadı"));return;}
  CSteamID Id(Result->m_ulSteamIDLobby);
  Key=FGuid::NewGuid();
- if(!SteamMatchmaking()->SetLobbyData(Id,"halic_simit_0180",TCHAR_TO_UTF8(*Key.ToString(EGuidFormats::Digits)))){
+ if(!SteamMatchmaking()->SetLobbyData(Id,"halic_simit_0181",TCHAR_TO_UTF8(*Key.ToString(EGuidFormats::Digits)))){
   SteamMatchmaking()->LeaveLobby(Id);Tell(TEXT("Steam oda bilgisi kaydedilemedi"));return;
  }
  ReadyLobby(Id,true);
@@ -89,7 +89,7 @@ void Entered(LobbyEnter_t* Result,bool Failed){
  }
  CSteamID Id(Result->m_ulSteamIDLobby);
  auto* M=SteamMatchmaking();
- FString Token=UTF8_TO_TCHAR(M->GetLobbyData(Id,"halic_simit_0180"));
+ FString Token=UTF8_TO_TCHAR(M->GetLobbyData(Id,"halic_simit_0181"));
  if(!FGuid::ParseExact(Token,EGuidFormats::Digits,Key)||!Key.IsValid()||M->GetLobbyOwner(Id)==SteamUser()->GetSteamID()){
   M->LeaveLobby(Id);Tell(TEXT("Haliç Simit sürümü veya davet uyumsuz"));return;
  }
@@ -150,7 +150,7 @@ void SteamTick(Shop& G,APlayerController* PC,bool Menu,double Now){
   if(Lobby.IsValid()&&!Picking&&Now-BeginSteam>6)PickFriend(PC);
   if((Lobby.IsValid()&&Now-BeginSteam>8)||Now-BeginSteam>16||!Online){
    int Limit=Lobby.IsValid()?SteamMatchmaking()->GetLobbyMemberLimit(Lobby):0;
-   bool Token=Lobby.IsValid()&&Key.ToString(EGuidFormats::Digits)==UTF8_TO_TCHAR(SteamMatchmaking()->GetLobbyData(Lobby,"halic_simit_0180"));
+   bool Token=Lobby.IsValid()&&Key.ToString(EGuidFormats::Digits)==UTF8_TO_TCHAR(SteamMatchmaking()->GetLobbyData(Lobby,"halic_simit_0181"));
    FString Report=FString::Printf(TEXT("Init=%d Logged=%d Lobby=%d Limit=%d Token=%d Overlay=%d"),Online,Online&&SteamUser()->BLoggedOn(),Host,Limit,Token,Online&&SteamUtils()->IsOverlayEnabled());
    FFileHelper::SaveStringToFile(Report,*(FPaths::ProjectSavedDir()/TEXT("SteamQA.txt")));
    Close();Backing=true;FPlatformMisc::RequestExit(false);

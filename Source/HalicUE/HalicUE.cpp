@@ -354,7 +354,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    if(Game.TillOpen){if(Game.CardOrder())DrawPos(HUD,Canvas,W,H);else DrawTill(HUD,Canvas,W,H);return;}
    Room.Draw(HUD,Canvas,W,H);DrawInteractionHints(HUD,Canvas,W,H);
    if(!Game.MyService()){
-    HalicUI::FTextItem Busy(FString::Printf(TEXT("Oyuncu %d serviste"),Game.ServiceOwner+1),16*FMath::Min(W/1024.f,H/720.f),true,HalicUI::Gold);
+    HalicUI::FTextItem Busy(FString::Printf(TEXT("Oyuncu %d %s"),Game.ServiceOwner+1,Game.Paying()?TEXT("ödemeyi alıyor"):TEXT("serviste")),16*FMath::Min(W/1024.f,H/720.f),true,HalicUI::Gold);
     const auto Size=Busy.Fit(Canvas,W*.45f);Canvas->DrawItem(Busy,(W-Size.X)*.5,H*.15);
    }else if(Game.Paying())DrawPayment(HUD,Canvas,W,H);else DrawCustomerRequests(HUD,Canvas,W,H);
   }
