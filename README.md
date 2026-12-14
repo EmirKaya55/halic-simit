@@ -52,7 +52,7 @@ Esc ile menüyü açınca saat, şehir hareketleri, satışlar ve teslimatlar du
 
 **Ayarlar** bölümünde fareyle sürükleyerek veya sol ve sağ ok tuşlarıyla menü müziğini, oyun sesini ve fare hassasiyetini değiştir. Görüntü kalitesi için Düşük, Orta veya Yüksek seç. Tercihler otomatik olarak %LOCALAPPDATA%/HalicUE/Saved/HalicAyarlar.ini dosyasına kaydedilir.
 
-300 TL ve boş vitrinle başlarsın. Pastanedeki çalışana yaklaş ve **E** ile 240 TL karşılığında 24 simit sipariş et. Kurye arabaya gelince yanına git ve **E** ile koliyi al. Vitrine yaklaş, vitrine bak ve **E** tuşunu basılı tut. Elini tuştan çekince veya uzaklaşınca dizim durur. Kalan simitleri daha sonra dizebilirsin. Kolideki tüm simitleri yerleştirdiğinde servis başlar. Her simit kasaya 15 TL ekler. İlk partinin sonunda bahşiş ve yükseltme giderleri hariç bakiyen 420 TL olur.
+300 TL ve boş vitrinle başlarsın. Pastanedeki çalışana yaklaş ve **E** ile 240 TL karşılığında 24 simit sipariş et. Kurye arabaya gelince yanına git ve **E** ile koliyi al. Vitrine yaklaş ve **E** tuşunu basılı tut. Elini tuştan çekince veya uzaklaşınca dizim durur. Kalan simitleri daha sonra dizebilirsin. Kolideki tüm simitleri yerleştirdiğinde servis başlar. Her simit kasaya 15 TL ekler. İlk partinin sonunda bahşiş ve yükseltme giderleri hariç bakiyen 420 TL olur.
 
 Boş vitrin için pastanede **E** ile veya telefondan sipariş verebilirsin. Her simit 10 TL tutar. İki kanalda da bütçenin ve vitrinin izin verdiği en büyük koli gösterilir. Teslim almak için telefonu kapat ve arabanın yanında **E** tuşuna bas. Vitrin başlangıçta 192 cm genişliğindedir. İlk yükseltme 120 TL karşılığında vitrini 240 cm’ye, ikinci yükseltme 240 TL karşılığında 288 cm’ye çıkarır. Her kademede arabanın iki yanı 24’er cm uzar ve teslim mesafesi 24 cm artar. Mevcut stok korunur. Yükseltmeden önce ödediğin koli aynı miktarda teslim edilir. Arabayı genişletmeden önce iki ucunda boş yer bırak. Boş vitrinde yeni sipariş için en az 240 TL ayrılır.
 
@@ -83,15 +83,15 @@ Bazı müşteriler simit yanında stoktaki bir üründen bir adet ister. Sipari�
 ## Tezgâh animasyonları ve sesler
 
 - Tezgâhta **V** ile müşteriyi karşıla. Ödeme sırasında aynı tuşla afiyet dile. Müşteriler siparişlerini, ek ürünü ve ödeme biçimini seslendirir. Replikler Windows Türkçe Tolga sesiyle üretildi.
-- Kapalı ön camdaki izleri silmek için tezgâha yaklaşıp cama bak ve **C** tuşunu basılı tut. Satışlarla yeni izler oluşur. Temizlik oyuncuya özel görsel bir etkileşimdir, kazancı etkilemez.
+- Kapalı ön camdaki izleri silmek için tezgâha yaklaş ve **C** tuşunu basılı tut. Satışlarla yeni izler oluşur. Temizlik oyuncuya özel görsel bir etkileşimdir, kazancı etkilemez.
 - Koliyi aldıktan sonra vitrinde **E** tuşunu basılı tut. Simitler elden rafa tek tek taşınır. Aşağı bakınca önlüğünü, pantolonunu ve adımlarını görebilirsin.
 - Kasa ekranında seçtiğin banknotlar para üstüne doğru hareket eder. Kasa açılışı, para sayma, kese hışırtısı, POS onayı, temizlik, raf ve konuşma sesleri ayarlardaki oyun sesi düzeyini kullanır.
 
 ## Hızlı servis
 
-1. Ön cama bak ve **E** ile yukarı kaydır. Aynı tuşla kapatabilirsin. Camın konumu kaydedilir.
+1. Vitrine yaklaş ve **E** ile yukarı kaydır. Aynı tuşla kapatabilirsin. Camın konumu kaydedilir.
 2. Yan masadaki maşaya ve keseye sırayla bakıp **E** tuşuna bas. Masanın yakınında **1** ile sağ eline maşa, **2** ile sol eline kese alabilirsin. Aynı tuşlarla geri bırakabilirsin.
-3. Müşterinin başının üstünde istediği adet (1, 2 veya 3), ödeme yöntemi, fiyat ve kese sayacı görünür. Açık vitrine bakıp **F** ile bir simit al ve **sol tık** ile keseye koy. İstenen adede ulaşana kadar aynı keseyle tekrarla. Müşteri stoktan fazlasını istemez.
+3. Müşterinin başının üstünde istediği adet (1, 2 veya 3), ödeme yöntemi, fiyat ve kese sayacı görünür. Açık vitrinin yanında **F** ile bir simit al ve **sol tık** ile keseye koy. İstenen adede ulaşana kadar aynı keseyle tekrarla. Müşteri stoktan fazlasını istemez.
 4. Sayaç dolunca müşteriye yaklaş ve **R** ile teslim et. Eksik kese teslim edilemez. Her simit 15 TL getirir, süreye bağlı bahşiş sipariş başına bir kez eklenir. Bahşiş kese tesliminde sabitlenir. Ödeme sırasında müşteri beklerken sabır süresi işlemez.
 
 ### Kartla ödeme

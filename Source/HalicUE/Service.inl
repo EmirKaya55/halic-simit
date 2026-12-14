@@ -36,15 +36,13 @@ void Handle(APlayerController* PC,Action Key,bool AtCart){
  FVector Eye;FRotator View;
  PC->GetPlayerViewPoint(Eye,View);
  const FVector Ray=View.Vector();
- const FVector Local=Eye-FVector(CartOffset,0);
- const double Dist=Ray.X>.05?(-5843.-Local.X)/Ray.X:-1.;
- const FVector Hit=Local+Ray*Dist;
- LookingGlass=Dist>0&&Dist<205&&FMath::Abs(Hit.Y-Cart)<104+Wing()&&Hit.Z>288&&Hit.Z<387;
- ByTools=FVector::Dist(Eye,Station.Tray+FVector(17,0,8))<172;
+ const auto P=XY(PC->GetPawn());
+ LookingGlass=AtCart;
+ ByTools=FMath::Min((P-FVector2D(Station.Tray)).Size(),(P-FVector2D(Station.BagBase)).Size())<=235.;
  ByCart=AtCart;
  ToolTarget=0;
- double Best=.965;
- if(ByTools)for(int I=1;I<=2;I++){
+ double Best=.91;
+ if(ByTools&&!Tip.Active())for(int I=1;I<=2;I++){
   const FVector Point=I==1?Station.Tray:Station.BagBase+FVector(0,0,12);
   const double Dot=Ray.Dot((Point-Eye).GetSafeNormal());
   if(Dot>Best){Best=Dot;ToolTarget=I;}
@@ -66,8 +64,7 @@ void Handle(APlayerController* PC,Action Key,bool AtCart){
   if(Key==Action::Bag)Station.Sack=!Station.Sack;
  }
  if(Key==Action::Pick&&AtCart&&NeedNext()&&Stock>=Requested()&&Station.Sack&&Station.Tongs){
-  if(!LookingGlass)Say(TEXT("Ön cama bak"));
-  else if(!OpenGlass||Lift<.99)Say(TEXT("Ön camı aç"));
+  if(!OpenGlass||Lift<.99)Say(TEXT("Ön camı aç"));
   else {Until=0;Tip.Start(Waiting,Clock,Requests[Waiting].TipUntil);}
  }
  if(Tip.Active()&&!Tip.Bagging&&Key==Action::Pack){
@@ -78,16 +75,16 @@ void Handle(APlayerController* PC,Action Key,bool AtCart){
   else OfferPayment();
  }
 }
-void Serve(APlayerController* PC,bool AtCart,bool Simulate){
+void Serve(APlayerController* PC,bool AtCart,bool Simulate,bool Used=false){
  if(!Paying()){
  const bool Available=(AtCart||Simulate)&&!Stocking&&!PhoneOpen&&Stock>0&&Waiting>=0&&Elapsed<Duration;
  if(!Available&&Tip.Active()&&!TeamBag){Tip={};ShowInventory();Say(TEXT("Teslim edilmedi · Simit stokta kaldı"));}
- CanHandOver=Available&&Filled()&&(Simulate||(XY(PC->GetPawn())-XY(Buyers[Waiting])).Size()<=100.+ServiceRadius());
+ CanHandOver=Available&&Filled();
  FocusBuyer=Available?Waiting:-1;
  Action Key=Action::None;
  if(PC->WasInputKeyJustPressed(EKeys::One))Key=Action::Tongs;
  else if(PC->WasInputKeyJustPressed(EKeys::Two))Key=Action::Bag;
- else if(PC->WasInputKeyJustPressed(EKeys::E))Key=Action::Use;
+ else if(!Used&&PC->WasInputKeyJustPressed(EKeys::E))Key=Action::Use;
  else if(PC->WasInputKeyJustPressed(EKeys::F))Key=Action::Pick;
  else if(PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))Key=Action::Pack;
  else if(PC->WasInputKeyJustPressed(EKeys::R))Key=Action::Give;
@@ -115,7 +112,7 @@ FString TipHint()const{
   if(!Tip.Bagging)return TEXT("Sol tık  ·  Simidi keseye koy");
   if(!Tip.Ready(Clock))return TEXT("Keseye yerleştiriliyor…");
   if(NeedNext()){
-   if(!LookingGlass)return TEXT("Vitrinin ön camına bak");
+   if(!LookingGlass)return TEXT("Vitrine yaklaş");
    if(!OpenGlass)return TEXT("E  Ön camı aç");
    return FString::Printf(TEXT("F  ·  %d. simidi al"),Tip.Packed(Clock)+1);
   }
@@ -130,6 +127,6 @@ FString TipHint()const{
   return TEXT("Servis masasından maşa ve kese al");
  }
  if(Waiting<0||!Stock)return LookingGlass?TEXT("E  Camı kapat   |   Müşteri bekleniyor"):TEXT("Müşteri bekleniyor");
- if(!LookingGlass)return TEXT("Vitrinin ön camına bak");
+ if(!LookingGlass)return TEXT("Vitrine yaklaş");
  return TEXT("F  Simidi al   |   E  Camı kapat");
 }

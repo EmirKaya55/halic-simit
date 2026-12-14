@@ -28,14 +28,17 @@ void BeginStocking(){
  PlacementTime=0;
 }
 
-bool AtDisplay(APlayerController* PC)const{
- FVector Eye;
- FRotator View;
- PC->GetPlayerViewPoint(Eye,View);
- FVector Target=(-Eye+FVector(-5800,Cart,336)+FVector(CartOffset,0));
- Target.Y-=FMath::Clamp(Target.Y,-Wing(),Wing());
- const FVector ToDisplay=Target;
- return ToDisplay.Size()<=175.&&FVector::DotProduct(View.Vector(),ToDisplay.GetSafeNormal())>.65;
+// Measure from the nearest part of the moving display, including extensions.
+bool NearDisplay(FVector2D P)const{
+ FVector2D D=P-FVector2D(-5800,Cart)-CartOffset;
+ D.Y-=FMath::Clamp(D.Y,-107.-Wing(),107.+Wing());
+ return D.Size()<=235.;
+}
+bool AtDisplay(APlayerController* PC)const{return NearDisplay(XY(PC->GetPawn()));}
+bool NearCourier(FVector2D P)const{return State==Job::Waiting&&(P-Pos).Size()<=190.;}
+static bool AtBakery(FVector2D P){
+ // Keep orders inside the bakery, on either side of the counter.
+ return P.X>=-3685&&P.X<=-3505&&FMath::Min(FMath::Abs(P.Y-Bakery+160),FMath::Abs(P.Y-Bakery-250))<135;
 }
 
 void UpdateStocking(APlayerController* PC,bool Placing,double Dt){

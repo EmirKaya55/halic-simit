@@ -118,7 +118,7 @@ struct FShopLife {
   FVector Eye;FRotator View;PC->GetPlayerViewPoint(Eye,View);
   FVector Center=FVector(-5846,Halic::Cart,343)+FVector(G.CartOffset,0);
   const bool Can=!G.Stocking&&!G.Paying()&&!G.Tip.Active()&&!G.Pushing&&!G.PhoneOpen&&G.Lift<.01&&
-    FVector::Dist(Eye,Center)<192&&View.Vector().Dot((Center-Eye).GetSafeNormal())>.67;
+    G.AtDisplay(PC);
   bool Work=Can&&Dirt&&(Test||PC->IsInputKeyDown(EKeys::C));
   auto* Grip=G.Station.Grips[1];
   if(WasCleaning&&!Work&&!G.Paying()&&!G.Station.Tongs)Grip->SetVisibility(false);

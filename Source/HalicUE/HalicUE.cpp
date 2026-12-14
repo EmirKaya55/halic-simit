@@ -231,8 +231,9 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  Clock+=Dt;
  if(!Paying())MoveCart(PC,Dt);
  FVector2D P=XY(PC->GetPawn());
- bool Counter=P.X>=-3685&&P.X<=-3505&&FMath::Min(FMath::Abs(P.Y-Bakery+160),FMath::Abs(P.Y-Bakery-250))<135;
- bool Close=(P-Pos).Size()<125;
+ const bool Counter=AtBakery(P);
+ const bool Close=NearCourier(P);
+ bool Used=false;
  const bool FacingDisplay=Stocking&&AtDisplay(PC);
  const bool VerifyService=NoSave&&FParse::Param(FCommandLine::Get(),TEXT("HalicKontrol"));
  const bool Simulate=VerifyService||Test==2;
@@ -243,11 +244,13 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
   PositionPhone(PC);
   float X,Y;
   if(PC->WasInputKeyJustPressed(EKeys::LeftMouseButton)&&PC->GetMousePosition(X,Y))ClickPhone({X,Y});
- }else if(!Pushing&&PC->WasInputKeyJustPressed(EKeys::E))Interact(Counter,Close);
+ }else if(!Pushing&&(Counter||Close)&&PC->WasInputKeyJustPressed(EKeys::E)){
+  Interact(Counter,Close);Used=true;
+ }
  Advance(Dt);
  if(Stocking)UpdateStocking(PC,Simulate||(FacingDisplay&&!PhoneOpen&&PC->IsInputKeyDown(EKeys::E)),Dt);
  PositionTill(Dt);SlideGlass(Dt);QueueStep(Dt);
- Serve(PC,QueueQA||(!Pushing&&(P-FVector2D(-5843,Cart)-CartOffset).Size()<235.+Wing()),Simulate);
+ Serve(PC,QueueQA||(!Pushing&&NearDisplay(P)),Simulate,Used);
  ShowMoney(PC,Dt);DisplayGoods();
  const int Minutes=420+int(Elapsed*3);
  Label(0,FString::Printf(TEXT("%d. gün    %02d:%02d     |     %d TL    /    %d/%d simit    /    %d simit satıldı"),Day,Minutes/60,Minutes%60,Cash,Stock-(Paying()?Requested():0),Capacity(),Sold));
@@ -257,7 +260,7 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  if(Goods.Delivery&&Stock&&!(State==Job::Waiting&&Close))Hint=TipHint();
  else if(State==Job::Outbound){Hint=TEXT("Kurye yolda   |   Arabaya dön");CartGoal=true;}
  else if(State==Job::Waiting){Hint=Close?TEXT("E   |   Kuryeden koliyi al"):TEXT("Kurye arabada bekliyor");CartGoal=true;}
- else if(Stocking) Hint=FString::Printf(TEXT("%s   |   %d/%d"),FacingDisplay?TEXT("E basılı tut · Vitrine diz"):TEXT("Vitrine yaklaş ve bak"),Stock,PaidBatch);
+ else if(Stocking) Hint=FString::Printf(TEXT("%s   |   %d/%d"),FacingDisplay?TEXT("E basılı tut · Vitrine diz"):TEXT("Vitrine yaklaş"),Stock,PaidBatch);
  else if(Stock||LookingGlass||ByTools) Hint=TipHint();
  else if(State==Job::Returning) Hint=TEXT("Kurye pastaneye dönüyor");
  else if(Counter) Hint=FString(TEXT("E   |   Sipariş ver   ·   "))+Offer();
@@ -609,7 +612,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    static int Stage=0,Order=0;
    static double T=0;
    static FString Report;
-   auto Act=[&](Key K){Game.Handle(PC,K,true);};
+   auto Act=[&](Key K){Game.Handle(PC,K,Game.AtDisplay(PC));};
    auto Count=[&](){int N=0;for(auto* A:Game.Rings)if(!A->IsHidden())++N;return N;};
    auto Shot=[](const TCHAR* N){FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/N),false,false);};
    if(!Stage){
@@ -756,7 +759,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    static int Stage=0;
    static double T=0;
    auto Shot=[](const TCHAR* N){FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/N),false,false);};
-   auto Act=[&](Key K){Game.Handle(PC,K,true);};
+   auto Act=[&](Key K){Game.Handle(PC,K,Game.AtDisplay(PC));};
    auto Aim=[&](FVector V){
     FVector Eye;FRotator View;PC->GetPlayerViewPoint(Eye,View);
     PC->SetControlRotation((V-Eye).Rotation());
@@ -767,7 +770,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
     Stage++;
    }else if(Stage==1&&Game.Clock>.6){Aim(Game.Station.Tray);Stage++;}
    else if(Stage==2&&Game.Clock>.9){Act(Key::Use);Aim(Game.Station.BagBase+FVector(0,0,12));Stage++;}
-   else if(Stage==3&&Game.Clock>1.2){Act(Key::Use);Aim(FVector(-5841,Halic::Cart-33,329));Stage++;}
+   else if(Stage==3&&Game.Clock>1.2){Act(Key::Use);PC->SetControlRotation(FRotator(0,180,0));Stage++;}
    else if(Stage==4&&Game.Waiting>=0){Act(Key::Pick);if(!Game.Tip.Active()){Shot(TEXT("ServisCam.png"));Act(Key::Use);Stage++;T=Game.Clock;}}
    else if(Stage==5&&Game.Clock>T+.8){Act(Key::Pick);Stage++;}
    else if(Stage==6&&Game.Clock>T+1.6){Shot(TEXT("ServisMasa.png"));Stage++;}

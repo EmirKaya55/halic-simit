@@ -104,7 +104,7 @@ struct FHalicRoom {
  void Action(Shop& G,const Input& In,APlayerController* PC){
   if(G.Closed||G.Pushing||G.PhoneOpen||Paused||!In.Command)return;
   const FVector2D P(In.Me.X,In.Me.Y);
-  const bool Near=(P-Halic::SalesCounter-G.CartOffset).Size()<185+G.Wing();
+  const bool Near=G.NearDisplay(P);
   if(G.Paying()){
    if(In.Buyer!=G.Waiting||G.TillOpen)return;
    if(In.Command==1&&G.InCashRange(P)&&G.Pay==Payment::Offered)G.TakeCash();
@@ -115,8 +115,8 @@ struct FHalicRoom {
    return;
   }
   if(In.Command==1){
-   if(G.State==Halic::Job::Waiting&&(P-G.Pos).Size()<135){G.Interact(false,true);return;}
-   if(P.X>=-3685&&P.X<=-3505&&FMath::Min(FMath::Abs(P.Y-Halic::Bakery+160),FMath::Abs(P.Y-Halic::Bakery-250))<135){G.OrderBatch();return;}
+   if(G.NearCourier(P)){G.Interact(false,true);return;}
+   if(G.AtBakery(P)){G.OrderBatch();return;}
    if(Near&&!G.Stocking)G.OpenGlass=!G.OpenGlass;
    return;
   }
@@ -223,7 +223,7 @@ struct FHalicRoom {
   if(Menu||Paused||G.Closed)return;
   auto Press=[PC](FKey K){return PC->WasInputKeyJustPressed(K);};
   int Cmd=0;
-  const bool Near=(G.XY(PC->GetPawn())-Halic::SalesCounter-G.CartOffset).Size()<185+G.Wing();
+  const bool Near=G.AtDisplay(PC);
   G.FocusBuyer=Near?G.Waiting:-1;G.ByCart=Near;G.CanHandOver=Near&&G.Filled();
   G.Station.Tongs=G.Station.Sack=Near&&G.Waiting>=0&&!G.Paying();
   if(G.Station.Tongs){
@@ -255,15 +255,16 @@ struct FHalicRoom {
     else Cmd=5;
    }
   }else{
-   if(G.Stocking&&PC->IsInputKeyDown(EKeys::E))Cmd=6;
+   if(G.Stocking&&Near&&PC->IsInputKeyDown(EKeys::E))Cmd=6;
    else if(Press(EKeys::E))Cmd=1;
    else if(Press(EKeys::F))Cmd=2;
    else if(Press(EKeys::LeftMouseButton))Cmd=3;
    else if(Press(EKeys::R))Cmd=4;
    G.ByBuyer=G.InCashRange(G.XY(PC->GetPawn()));
    if(G.Paying())Hint=G.PaymentHint();
-   else if(G.Stocking)Hint=TEXT("Vitrinde E basılı tut · Simit diz");
-   else if(G.State==Halic::Job::Waiting)Hint=TEXT("E   Kuryeden teslim al");
+   else if(G.Stocking)Hint=Near?TEXT("E basılı tut · Simit diz"):TEXT("Vitrine yaklaş");
+   else if(G.NearCourier(G.XY(PC->GetPawn())))Hint=TEXT("E   Kuryeden teslim al");
+   else if(G.State==Halic::Job::Waiting&&!G.Stock)Hint=TEXT("Kuryeye yaklaş");
    else if(G.Stock==0)Hint=G.State==Halic::Job::Outbound?TEXT("Kurye yolda"):TEXT("Pastanede E ile simit sipariş et");
    else if(!Near)Hint=TEXT("Servis için simit arabasına yaklaş");
    else if(!G.OpenGlass)Hint=TEXT("E   Camı aç");

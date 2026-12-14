@@ -251,7 +251,7 @@ bool CanGripCart(APlayerController* PC)const{
  const FVector2D D=FVector2D(P)-FVector2D(CartBounds.GetCenter())-CartOffset;
  // Grip either broad face or an end, without reaching through the display.
  const double X=FMath::Abs(D.X),Y=FMath::Abs(D.Y);
- return FMath::Abs(P.Z-275.)<42.&&((X>=68&&X<=178&&Y<115+Wing())||(X<=90&&Y>=133+Wing()&&Y<=224+Wing()));
+ return FMath::Abs(P.Z-275.)<42.&&((X>=68&&X<=178&&Y<=145+Wing())||(X<=130&&Y>=120+Wing()&&Y<=224+Wing()));
 }
 void ReleaseCart(){
  if(CartDriver.IsValid())CartDriver->SetIgnoreMoveInput(false);
