@@ -389,9 +389,12 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    Game.CardTest=FParse::Param(FCommandLine::Get(),TEXT("HalicPosTest"));
    Game.TillTest=Game.CardTest||FParse::Param(FCommandLine::Get(),TEXT("HalicCashTest"));
    LifeTest=FParse::Param(FCommandLine::Get(),TEXT("HalicLifeTest"));
-   if(Game.Ready)Game.Resume(PC,FParse::Param(FCommandLine::Get(),TEXT("HalicAppsTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGroundTest"))||LifeTest||Room.Testing||FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||MenuTest||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")));
+   if(Game.Ready)Game.Resume(PC,FParse::Param(FCommandLine::Get(),TEXT("HalicAppsTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGroundTest"))||LifeTest||Room.Testing||FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")),MenuTest);
    if(Game.Ready)Life.Init(Game,PC);
    PrevView=PC->GetControlRotation();Preferences(true);
+   if(Game.Ready&&Game.AtTitle){
+    Toggle(PC);Page=Panel::Title;Focus=Game.HasSave?0:1;
+   }
   }
   if(Game.Ready&&FParse::Param(FCommandLine::Get(),TEXT("HalicGroundTest"))&&Game.Clock>1){
    static bool Placed=false;

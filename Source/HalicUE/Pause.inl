@@ -1,5 +1,5 @@
 // Pause state is separate from the day-end screen and the phone.
-enum class Panel { Hidden, Pause, Options, Confirm };
+enum class Panel { Hidden, Title, Restart, Pause, Options, Confirm };
 Panel Page=Panel::Hidden;
 int Focus=0,Drag=-1,Music=45,Effects=70,Sense=100,Quality=2;
 bool MenuTest=false,PrefsError=false;
@@ -76,7 +76,7 @@ void Toggle(APlayerController* PC){
  PC->SetShowMouseCursor(Open);
  if(Open){
   PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
-  int X,Y;PC->GetViewportSize(X,Y);PC->SetMouseLocation(X/2,Y/2);
+  int X,Y;PC->GetViewportSize(X,Y);PC->SetMouseLocation(X/2,Game.AtTitle?Y/6:Y/2);
  }else PC->SetInputMode(FInputModeGameOnly());
 }
 void Change(int Row,int Step,int Absolute=-1){
@@ -91,29 +91,56 @@ void Change(int Row,int Step,int Absolute=-1){
  Preferences(false);
 }
 void SelectRow(APlayerController* PC,int Row){
+ if(Page==Panel::Title){
+  if(Row==0&&!Game.HasSave)return;
+  if(Row==1&&(Game.HasSave||Game.ReadOnly)){Page=Panel::Restart;Focus=0;return;}
+  if(Row==2){Page=Panel::Options;Focus=0;return;}
+  if(Row==3){Page=Panel::Confirm;Focus=0;return;}
+ }else if(Page==Panel::Restart&&Row==0){Page=Panel::Title;Focus=1;return;}
+ if(Page==Panel::Title||Page==Panel::Restart){
+  const bool Load=Page==Panel::Title&&Row==0;
+  Toggle(PC);
+  Game.AtTitle=false;
+  if(Load){Game.RestoreDay(PC);PrevView=PC->GetControlRotation();}
+  else{
+   Game.ReadOnly=false;
+   Game.Save();
+   if(Game.WriteFailed||Game.ReadOnly){
+    Game.AtTitle=true;Toggle(PC);Page=Panel::Title;Focus=Game.HasSave?0:1;
+   }
+  }
+  return;
+ }
  if(Page==Panel::Pause){
   if(Row==0){Toggle(PC);return;}
   Page=Row==1?Panel::Options:Panel::Confirm;Focus=0;
  }else if(Page==Panel::Options&&Row<4){
   Change(Row,Row==3&&Quality==2?-2:1);
  }else if(Page==Panel::Confirm&&Row==1){
+  if(Game.AtTitle){FPlatformMisc::RequestExit(false);return;}
   Game.Save();
   if(!Game.ReadOnly&&!Game.WriteFailed)FPlatformMisc::RequestExit(false);
   else Focus=0;
- }else{Focus=Page==Panel::Options?1:2;Page=Panel::Pause;}
+ }else if(Game.AtTitle){Focus=Page==Panel::Options?2:3;Page=Panel::Title;}
+ else{Focus=Page==Panel::Options?1:2;Page=Panel::Pause;}
 }
 void Layout(float W,float H){
  PanelScale=FMath::Min(W/620.f,H/650.f);
+ if(Page==Panel::Title){
+  Origin=FVector2D(FMath::Max(12.f*PanelScale,(W-520*PanelScale)*.17f),H*.5-260*PanelScale);
+  return;
+ }
  Origin=FVector2D(W*.5-260*PanelScale,H*.5-(Page==Panel::Options?263:205)*PanelScale);
 }
-int Rows()const{return Page==Panel::Options?5:Page==Panel::Pause?3:2;}
-float RowY(int I)const{return (Page==Panel::Confirm?190.f:132.f)+I*68;}
+int Rows()const{return Page==Panel::Title?4:Page==Panel::Options?5:Page==Panel::Pause?3:2;}
+float RowY(int I)const{return (Page==Panel::Title?176.f:(Page==Panel::Confirm||Page==Panel::Restart)?190.f:132.f)+I*68;}
 bool MenuInput(APlayerController* PC){
  auto Down=[PC](FKey K){return PC->WasInputKeyJustPressed(K);};
  if(Click.IsValid()&&FPlatformTime::Seconds()>ClickEnd){Click->Stop();Click.Reset();}
  if(Down(EKeys::Escape)){
   Drag=-1;
-  if(Page==Panel::Options||Page==Panel::Confirm)SelectRow(PC,Page==Panel::Options?4:0);
+  if(Page==Panel::Title)SelectRow(PC,3);
+  else if(Page==Panel::Options||Page==Panel::Confirm||Page==Panel::Restart)SelectRow(PC,Page==Panel::Options?4:0);
   else Toggle(PC);
   return true;
  }
@@ -137,6 +164,7 @@ bool MenuInput(APlayerController* PC){
   if(!P.Equals(Cursor,.01)||Press){
    Cursor=P;
    if(P.X>=32&&P.X<=488&&Drag<0)for(int I=0;I<Rows();I++){
+    if(Page==Panel::Title&&!Game.HasSave&&!I)continue;
     if(P.Y<RowY(I)||P.Y>RowY(I)+56)continue;
     Focus=I;
     if(Press){
@@ -157,6 +185,7 @@ bool MenuInput(APlayerController* PC){
  if(Drag>=0&&!PC->IsInputKeyDown(EKeys::LeftMouseButton)){if(Drag==1)Audio(true);Drag=-1;}
  if(Down(EKeys::Down))Focus=(Focus+1)%Rows();
  if(Down(EKeys::Up))Focus=(Focus+Rows()-1)%Rows();
+ if(Page==Panel::Title&&!Game.HasSave&&Focus==0)Focus=Down(EKeys::Up)?3:1;
  if(Page==Panel::Options&&Focus<4){
   if(Down(EKeys::Right))Change(Focus,1);
   if(Down(EKeys::Left))Change(Focus,-1);
@@ -168,7 +197,8 @@ void DrawMenu(AHUD* HUD,UCanvas* C,float W,float H){
  using namespace HalicUI;
  Layout(W,H);
  const bool Opt=Page==Panel::Options,Quit=Page==Panel::Confirm;
- const float Height=Opt?526:410;
+ const bool Title=Page==Panel::Title,Restart=Page==Panel::Restart;
+ const float Height=Title?520:Opt?526:410;
  auto Box=[&](float X,float Y,float Width,float Size,FLinearColor Col){
   HUD->DrawRect(Col,Origin.X+X*PanelScale,Origin.Y+Y*PanelScale,Width*PanelScale,Size*PanelScale);
  };
@@ -177,13 +207,21 @@ void DrawMenu(AHUD* HUD,UCanvas* C,float W,float H){
   FVector2D B=T.Fit(C,Max*PanelScale);
   C->DrawItem(T,Origin.X+X*PanelScale-Align*B.X,Origin.Y+Y*PanelScale-.5*B.Y);
  };
- HUD->DrawRect(FLinearColor(.002f,.009f,.015f,.64f),0,0,W,H);
+ HUD->DrawRect(FLinearColor(.002f,.009f,.015f,Title?.33f:.64f),0,0,W,H);
  Box(0,7,520,Height,FLinearColor(0,0,0,.28f));Box(0,0,520,Height,Ink);Box(0,0,520,4,Gold);
- int M=420+int(Game.Elapsed*3);
+ if(Title){
+  Txt(TEXT("İSTANBUL    /    HALİÇ"),36,40,15,Gold,true);
+  Txt(TEXT("Haliç Simit"),32,97,46,Cream,true);
+  Txt(Game.WriteFailed?TEXT("Oyun kaydedilemedi. Tekrar dene."):Game.ReadOnly?TEXT("Kayıt okunamadı. Yeni oyun için onay gerekli."):Game.HasSave?TEXT("Kaldığın yerden devam et veya yeni bir oyun başlat."):TEXT("İlk gününe başlamak için Yeni Oyun’u seç."),36,143,15,Muted);
+ }else{
+ int M=420+int((Game.AtTitle?Game.PreviewSave.Seconds:Game.Elapsed)*3);
  Txt(TEXT("HALİÇ   /   SİMİT"),32,37,14,Gold,true);
- Txt(FString::Printf(TEXT("%d. gün    %02d:%02d"),Game.Day,M/60,M%60),488,37,15,Muted,false,1);
- Txt(Opt?TEXT("Ayarlar"):Quit?TEXT("Oyundan çıkılsın mı?"):TEXT("Oyun duraklatıldı"),32,83,30,Cream,true);
- if(Quit)Txt(Game.WriteFailed||Game.ReadOnly?TEXT("Kayıt yapılamıyor. Çıkış iptal edildi."):TEXT("İlerlemen kaydedilecek. Kaldığın yerden devam edebilirsin."),32,138,15,Muted);
+ if(!Game.AtTitle)Txt(FString::Printf(TEXT("%d. gün    %02d:%02d"),Game.Day,M/60,M%60),488,37,15,Muted,false,1);
+ Txt(Restart?TEXT("Yeni oyuna başlansın mı?"):Opt?TEXT("Ayarlar"):Quit?TEXT("Oyundan çıkılsın mı?"):TEXT("Oyun duraklatıldı"),32,83,30,Cream,true);
+ if(Restart)Txt(TEXT("Mevcut kaydın yerine yeni bir oyun kaydedilecek."),32,138,15,Muted);
+ if(Quit)Txt(Game.AtTitle?TEXT("Kayıt dosyan değişmeyecek."):Game.WriteFailed||Game.ReadOnly?TEXT("Kayıt yapılamıyor. Çıkış iptal edildi."):TEXT("İlerlemen kaydedilecek. Kaldığın yerden devam edebilirsin."),32,138,15,Muted);
+ }
+ const TCHAR* MainRows[]={TEXT("Devam Et"),TEXT("Yeni Oyun"),TEXT("Ayarlar"),TEXT("Çıkış")};
  const TCHAR* Titles[]={TEXT("Devam et"),TEXT("Ayarlar"),TEXT("Kaydet ve çık")};
  const TCHAR* Settings[]={TEXT("Müzik sesi"),TEXT("Oyun sesi"),TEXT("Fare hassasiyeti"),TEXT("Görüntü kalitesi"),TEXT("Geri")};
  const TCHAR* Levels[]={TEXT("Düşük"),TEXT("Orta"),TEXT("Yüksek")};
@@ -192,7 +230,16 @@ void DrawMenu(AHUD* HUD,UCanvas* C,float W,float H){
   float Y=RowY(I);
   Box(32,Y,456,56,Active&&!Control?Gold:Active?Border:FLinearColor(.022f,.059f,.068f));
   if(Control&&Active)Box(32,Y,3,56,Gold);
-  Txt(Opt?Settings[I]:Quit?(I?TEXT("Kaydet ve çık"):TEXT("Vazgeç")):Titles[I],Control?48:260,Y+28,Control?16:18,Active&&!Control?Ink:Cream,true,Control?0:.5f);
+  if(Title){
+   Txt(MainRows[I],52,Y+28,19,Active?Ink:(!I&&!Game.HasSave)?Muted:Cream,true);
+   if(!I){
+    const auto& R=Game.PreviewSave;
+    int Minutes=420+int(R.Seconds*3);
+    Txt(Game.HasSave?FString::Printf(TEXT("%d. gün   %02d:%02d   /   %d TL"),R.Date,Minutes/60,Minutes%60,R.Money):TEXT("Kayıt yok"),468,Y+28,15,Active?Ink:Muted,false,1,260);
+   }else if(Active)Txt(TEXT("›"),465,Y+26,25,Ink,true,1);
+   continue;
+  }
+  Txt(Opt?Settings[I]:(Quit||Restart)?(I?(Restart?TEXT("Yeni oyuna başla"):Game.AtTitle?TEXT("Çıkış"):TEXT("Kaydet ve çık")):TEXT("Vazgeç")):Titles[I],Control?48:260,Y+28,Control?16:18,Active&&!Control?Ink:Cream,true,Control?0:.5f);
   if(Opt&&I<3){
    int V=I==0?Music:I==1?Effects:Sense;
    float A=I==2?(V-25)/175.f:V/100.f;
@@ -203,16 +250,29 @@ void DrawMenu(AHUD* HUD,UCanvas* C,float W,float H){
    Txt(Levels[J],256+J*87,Y+28,14,J==Quality?Ink:Cream,true,.5f);
   }
  }
- Txt(PrefsError?TEXT("Ayarlar kaydedilemedi"):Opt?TEXT("Fare veya yön tuşları ile ayarla    /    Esc  Geri"):Quit?TEXT("Esc   Vazgeç"):TEXT("Esc   Devam et     /     Enter   Seç"),260,Height-31,14,Muted,false,.5f);
+ Txt(PrefsError?TEXT("Ayarlar kaydedilemedi"):Opt?TEXT("Fare veya yön tuşları ile ayarla    /    Esc  Geri"):Title?TEXT("Yön tuşları   /   Enter   Seç     ·     Esc   Çıkış"):(Quit||Restart)?TEXT("Esc   Vazgeç"):TEXT("Esc   Devam et     /     Enter   Seç"),260,Height-31,14,Muted,false,.5f);
 }
 void MenuProbe(APlayerController* PC){
- static int Stage=0;
+ static int Stage=-4;
+ static bool Frozen=false,Cancel=false,Started=false;
  static double T=0,At=0,CityTime=0;
  double Now=Game.World->GetTimeSeconds();
  if(Now-T<1.3)return;
  T=Now;
  auto Shot=[](const TCHAR* N){FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/N),false,false);};
  switch(Stage++){
+ case -4:Shot(TEXT("TitleQA.png"));At=Game.Clock;CityTime=Game.City->GetCurrentTime().AsSeconds();break;
+ case -3:
+  Frozen=Page==Panel::Title&&Game.Clock==At&&CityTime==Game.City->GetCurrentTime().AsSeconds();
+  SelectRow(PC,2);SelectRow(PC,4);SelectRow(PC,3);SelectRow(PC,0);
+  Cancel=Page==Panel::Title;
+  if(Game.HasSave){SelectRow(PC,1);Cancel&=Page==Panel::Restart;SelectRow(PC,0);}
+  break;
+ case -2:
+  SelectRow(PC,Game.HasSave?0:1);
+  Started=Page==Panel::Hidden&&!Game.AtTitle&&Game.Generation>0;
+  break;
+ case -1:break;
  case 0:Toggle(PC);At=Game.Clock;CityTime=Game.City->GetCurrentTime().AsSeconds();break;
  case 1:Shot(TEXT("MenuPause.png"));break;
  case 2:SelectRow(PC,1);Change(0,1);Change(1,-1);Change(2,1);break;
@@ -223,7 +283,7 @@ void MenuProbe(APlayerController* PC){
   if(Game.Clock==At&&Game.City->GetCurrentTime().AsSeconds()==CityTime&&Page==Panel::Pause)SelectRow(PC,0);
   break;
  case 7:
-  FFileHelper::SaveStringToFile(FString::Printf(TEXT("Resume=%d Before=%.2f After=%.2f Error=%d"),int(Page==Panel::Hidden),At,Game.Clock,int(PrefsError)),*(FPaths::ProjectSavedDir()/TEXT("MenuQA.txt")));
+  FFileHelper::SaveStringToFile(FString::Printf(TEXT("Title=%d Cancel=%d Started=%d Load=%d Resume=%d Before=%.2f After=%.2f Error=%d"),Frozen,Cancel,Started,Game.HasSave,int(Page==Panel::Hidden),At,Game.Clock,int(PrefsError)),*(FPaths::ProjectSavedDir()/TEXT("MenuQA.txt")));
   FPlatformMisc::RequestExit(false);break;
  }
 }

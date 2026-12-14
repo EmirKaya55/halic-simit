@@ -8,6 +8,8 @@ Haliç kıyısında geçen, birinci şahıs kameralı simitçilik oyunu. Pastane
 
 [Releases](../../releases) bölümünden Windows x64 ZIP dosyasını indir. Arşivin tamamını çıkar ve HalicSimit klasöründeki **HalicUE.exe** dosyasını çalıştır. Engine ve HalicUE klasörlerini uygulamayla birlikte tut. Oynamak için Unreal Editor gerekmez.
 
+Açılışta ana menü gelir. **Devam Et** son sağlam kaydın gününü, saatini ve bakiyeni gösterir. Kayıt yoksa **Yeni Oyun** seçilidir. Mevcut kaydın üzerine yazmadan önce onay istenir. **Ayarlar** ve **Çıkış** ana menüden de kullanılabilir.
+
 | Tuş | İşlev |
 | --- | --- |
 | WASD ve fare | Yürü ve etrafa bak |

@@ -28,6 +28,9 @@ struct Record {
  Ledger Accounts;
  uint32 Checksum;
 };
+// Preview only until the player explicitly starts or continues.
+Record PreviewSave{};
+bool AtTitle=false,HasSave=false,UsedBackup=false;
 static uint32 Digest(const Record& R){
  return FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,Checksum));
 }
@@ -140,7 +143,7 @@ void Snapshot(Record& R,APlayerController* PC)const{
  R.Checksum=Digest(R);
 }
 void Save(){
- if(!Ready||ReadOnly||NoSave||!World.IsValid())return;
+ if(AtTitle||!Ready||ReadOnly||NoSave||!World.IsValid())return;
  auto* PC=World->GetFirstPlayerController();
  if(!PC||!PC->GetPawn())return;
  LastWrite=Clock;
@@ -189,7 +192,7 @@ void UpdateSun(){
  }
  if(Sky.IsValid())Sky->SetIntensity(2.2f-.2f*Noon-.34f*Dusk);
 }
-void Resume(APlayerController* PC,bool Skip){
+void Resume(APlayerController* PC,bool Skip,bool ProbeMenu){
  UWorld* W=World.Get();
  Home=PC->GetPawn()->GetActorLocation();HomeView=PC->GetControlRotation();
  for(TActorIterator<ALevelSequenceActor> It(W);It;++It){City=It->GetSequencePlayer();break;}
@@ -205,15 +208,24 @@ void Resume(APlayerController* PC,bool Skip){
  const FString Dir=FPaths::ProjectSavedDir()/TEXT("SaveGames");
  IFileManager::Get().MakeDirectory(*Dir,true);
  Prefix=Dir/(Test?TEXT("TestDay02"):W->WorldType==EWorldType::PIE?TEXT("EditorDay"):TEXT("Halic"));
+ AtTitle=!Test;
+ if(ProbeMenu)Prefix=Dir/TEXT("TitleMenuQA");
  Record A{},B{};
  const bool ExistsA=IFileManager::Get().FileExists(*Slot(0)),ExistsB=IFileManager::Get().FileExists(*Slot(1));
  const bool GoodA=Read(0,A),GoodB=Read(1,B);
  if(!GoodA&&!GoodB){
   ReadOnly=ExistsA||ExistsB;
-  if(!ReadOnly)Save();
+  if(!AtTitle&&!ReadOnly)Save();
   return;
  }
- const Record& R=GoodA&&(!GoodB||A.Serial>B.Serial)?A:B;
+ HasSave=true;
+ PreviewSave=GoodA&&(!GoodB||A.Serial>B.Serial)?A:B;
+ Generation=PreviewSave.Serial;
+ UsedBackup=(ExistsA&&!GoodA)||(ExistsB&&!GoodB);
+ if(!AtTitle)RestoreDay(PC);
+}
+void RestoreDay(APlayerController* PC){
+ const Record& R=PreviewSave;
  Goods=R.Items;Book=R.Accounts;
  if(R.Version<9||Book.Legacy==1){
   Book.Revenue=R.Sales*15+ExtraTotal(false);
@@ -258,7 +270,7 @@ void Resume(APlayerController* PC,bool Skip){
  }
  if(Closed)Freeze(PC,true);
  UpdateSun();
- Say((ExistsA&&!GoodA)||(ExistsB&&!GoodB)?TEXT("Yedek kayıt yüklendi"):TEXT("Kayıttan devam ediliyor"));
+ Say(UsedBackup?TEXT("Yedek kayıt yüklendi"):TEXT("Kayıttan devam ediliyor"));
 }
 int DailyProfit()const{return Book.Revenue-Sold*10-ExtraTotal(true)+TipTotal-UpgradeSpend;}
 void Run(APlayerController* PC,double Dt){
