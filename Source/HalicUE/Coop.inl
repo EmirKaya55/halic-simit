@@ -19,8 +19,9 @@ struct FHalicRoom {
   float Remaining=0,Tap=0;
  };
  static_assert(sizeof(Frame)<1200);
+#include "SteamRoom.inl"
  struct Peer {
-  TSharedPtr<FInternetAddr> Addr;
+  Endpoint Addr;
   Body Where;
   double Seen=0;
   uint32 Last=0,Ack=0;
@@ -46,6 +47,7 @@ struct FHalicRoom {
  static uint32 IP(const FInternetAddr& A){uint32 N=0;A.GetIp(N);return N;}
  static bool Same(const FInternetAddr& A,const FInternetAddr& B){return IP(A)==IP(B)&&A.GetPort()==B.GetPort();}
  void Close(){
+  DropLobby();
   if(Socket){Socket->Close();Net->DestroySocket(Socket);Socket=nullptr;}
   for(auto& P:Players){
    for(auto* A:P.Parts)if(IsValid(A))A->Destroy();
@@ -74,7 +76,7 @@ struct FHalicRoom {
    Code=Code.TrimStartAndEnd().Mid(8);
    if(Code.Split(TEXT("-"),&Left,&Right)&&FGuid::ParseExact(Right,EGuidFormats::Digits,Key)&&Key.IsValid())Addr->SetIp(*Left,Valid);
    if(!Valid||!Private(IP(*Addr))){Tell(TEXT("Davet geçersiz · Aynı ağ veya VPN gerekli"));return false;}
-   Addr->SetPort(Port);Players[0].Addr=Addr;
+   Addr->SetPort(Port);Players[0].Addr.Lan=Addr;
   }
   Socket=Net->CreateSocket(NAME_DGram,TEXT("HalicCoop"),FNetworkProtocolTypes::IPv4);
   auto Bind=Net->CreateInternetAddr(FNetworkProtocolTypes::IPv4);
@@ -90,7 +92,13 @@ struct FHalicRoom {
   FPlatformApplicationMisc::ClipboardCopy(*Invite());
   Tell(TEXT("Davet kopyalandı · ")+Addresses[Index]+TEXT(" · F9 adres değiştir"));
  }
- template<class T> void Send(const T& Packet,const FInternetAddr& Addr){
+ template<class T> void Send(const T& Packet,const Endpoint& To){
+  if(To.User){
+   SteamNetworkingIdentity Id;Id.SetSteamID64(To.User);
+   SteamNetworkingMessages()->SendMessageToUser(Id,&Packet,sizeof(T),k_nSteamNetworkingSend_Unreliable|k_nSteamNetworkingSend_AutoRestartBrokenSession,Channel);
+   return;
+  }
+  const auto& Addr=*To.Lan;
   int32 Bytes=0;Socket->SendTo(reinterpret_cast<const uint8*>(&Packet),sizeof(T),Bytes,Addr);
  }
  void Action(Shop& G,const Input& In,APlayerController* PC){
@@ -124,12 +132,12 @@ struct FHalicRoom {
    G.Tip.Bagging=true;G.Tip.ReadyAt=G.Clock+.65;
   }else if(In.Command==4&&G.Filled())G.OfferPayment();
  }
- void Accept(Shop& G,APlayerController* PC,const Input& In,TSharedPtr<FInternetAddr> From,double Now){
-  if(!In.Me.Valid()||!Private(IP(*From)))return;
+ void Accept(Shop& G,APlayerController* PC,const Input& In,const Endpoint& From,double Now){
+  if(!In.Me.Valid()||(!From.User&&!Private(IP(*From.Lan))))return;
   int I=1;
-  for(;I<4;I++)if(Players[I].Addr&&Same(*Players[I].Addr,*From))break;
+  for(;I<4;I++)if(Players[I].Addr&&Players[I].Addr.Matches(From))break;
   if(I==4)for(I=1;I<4&&Players[I].Addr;I++){}
-  if(I==4){Frame Full{};Full.H.Key=Key;Full.Slot=-1;Send(Full,*From);return;}
+  if(I==4){Frame Full{};Full.H.Key=Key;Full.Slot=-1;Send(Full,From);return;}
   Peer& P=Players[I];
   if(In.H.Seq<=P.Last)return;
   P.Where=In.Me;P.Addr=From;P.Seen=Now;P.Last=In.H.Seq;Mask|=1<<I;
@@ -143,12 +151,12 @@ struct FHalicRoom {
   F.Tap=G.TapTime;
   for(int I=0;I<4;I++){
    auto& P=Players[I];
-   if(I&&Now-P.Seen>8){P.Addr.Reset();P.Last=P.Ack=0;Mask&=~(1<<I);}
+   if(I&&(Now-P.Seen>8||(P.Addr.User&&!Member(P.Addr.User)))){P.Addr.Reset();P.Last=P.Ack=0;Mask&=~(1<<I);}
    F.All[I]=P.Where;
   }
   F.Mask=Mask;
   for(int I=1;I<4;I++)if(Players[I].Addr){
-   F.Slot=I;F.Ack=Players[I].Ack;Send(F,*Players[I].Addr);
+   F.Slot=I;F.Ack=Players[I].Ack;Send(F,Players[I].Addr);
   }
  }
  void Apply(Shop& G,APlayerController* PC,const Frame& F,double Now){
@@ -276,8 +284,8 @@ struct FHalicRoom {
  }
 
  void Leave(Shop& G){
-  if(Socket&&!Host){
-   Pending.H.Seq=++Sequence;Pending.Command=9;Send(Pending,*Players[0].Addr);
+  if(Active()&&!Host){
+   Pending.H.Seq=++Sequence;Pending.Command=9;Send(Pending,Players[0].Addr);
   }
   if(Joined){
    Backing=true;
@@ -286,7 +294,7 @@ struct FHalicRoom {
   if(Host){
    G.Save();
    Frame End{};End.H.Key=Key;End.Slot=-2;
-   for(int I=1;I<4;I++)if(Players[I].Addr)Send(End,*Players[I].Addr);
+   for(int I=1;I<4;I++)if(Players[I].Addr)Send(End,Players[I].Addr);
   }
   Close();
  }
@@ -294,29 +302,32 @@ struct FHalicRoom {
   if(Backing||!PC->GetPawn())return true;
   if(G.Steps.IsEmpty())return false;
   double Now=FPlatformTime::Seconds();
-  if(Socket&&PC->WasInputKeyJustPressed(EKeys::F8)){
+  if(!QA)SteamTick(G,PC,Menu,Now);
+  if(Backing)return true;
+  if(Active()&&PC->WasInputKeyJustPressed(EKeys::F8)){
    Leave(G);Tell(TEXT("Oda kapandı"));return Backing;
   }
-  if(!Menu&&!G.Closed&&!G.PhoneOpen&&!G.TillOpen&&!QA){
-   if(PC->WasInputKeyJustPressed(EKeys::F6)&&(Host||(!Socket&&Start(true))))Copy();
+  if(!Menu&&!G.Closed&&!G.PhoneOpen&&!G.TillOpen&&!QA&&!Busy()&&!Lobby.IsValid()){
+   if(PC->WasInputKeyJustPressed(EKeys::F10)&&(Host||(!Socket&&Start(true))))Copy();
    if(Host&&PC->WasInputKeyJustPressed(EKeys::F9)){Index=(Index+1)%Addresses.Num();Copy();}
-   if(!Socket&&PC->WasInputKeyJustPressed(EKeys::F7)){
+   if(!Socket&&PC->WasInputKeyJustPressed(EKeys::F11)){
     FString Code;FPlatformApplicationMisc::ClipboardPaste(Code);Start(false,Code);
    }
   }
-  if(!Socket)return false;
+  if(!Active())return false;
   const auto L=PC->GetPawn()->GetActorLocation();
   Body Me{float(L.X),float(L.Y),float(L.Z),float(PC->GetControlRotation().Yaw)};
+  Menu=Menu||Overlay||Picking;
   LocalMenu=Menu;
   if(Host){Players[0].Where=Me;Paused=Menu;}
   for(int J=0;J<48;J++){
    uint8 Buffer[1400];int32 N=0;
-   auto From=Net->CreateInternetAddr(FNetworkProtocolTypes::IPv4);
-   if(!Socket->RecvFrom(Buffer,sizeof(Buffer),N,*From))break;
+   Endpoint From;
+   if(!Receive(Buffer,N,From))break;
    if(Host&&N==sizeof(Input)){
     Input In;FMemory::Memcpy(&In,Buffer,sizeof(In));
     if(In.H.Magic==Header{}.Magic&&In.H.Key==Key)Accept(G,PC,In,From,Now);
-   }else if(!Host&&N==sizeof(Frame)&&Same(*Players[0].Addr,*From)){
+   }else if(!Host&&N==sizeof(Frame)&&Players[0].Addr.Matches(From)){
     Frame F;FMemory::Memcpy(&F,Buffer,sizeof(F));
     if(F.H.Magic!=Header{}.Magic||F.H.Key!=Key)continue;
     if(F.Slot==-2){Leave(G);Tell(TEXT("Oda kapandı"));return Backing;}
@@ -324,15 +335,15 @@ struct FHalicRoom {
     Apply(G,PC,F,Now);
    }
   }
-  if(!Host&&Now-LastSeen>10){Leave(G);Tell(TEXT("Bağlantı yok · Daveti ve ağı kontrol et"));return Backing;}
+  if(!Host&&Now-LastSeen>(Lobby.IsValid()&&!Joined?25:10)){Leave(G);Tell(TEXT("Bağlantı yok · Daveti ve ağı kontrol et"));return Backing;}
   if(Joined)Guest(G,PC,Dt,Menu);
   if(Now-Sent>=.05){
    Sent=Now;
    if(Host)Broadcast(G,PC,Now);
-   else{Pending.H.Seq=++Sequence;Pending.Me=Me;Send(Pending,*Players[0].Addr);}
+   else{Pending.H.Seq=++Sequence;Pending.Me=Me;Send(Pending,Players[0].Addr);}
   }
   if(Host||Joined)Avatars(G,Dt);
-  return !Host;
+  return !Host||Picking||Overlay;
  }
 
  // Loopback only. Exercise the actual wire format without opening a LAN room.
@@ -367,7 +378,7 @@ struct FHalicRoom {
      else{In.Id=2;In.Command=2;}
     }
    }
-   In.H.Seq=++R.Sequence;R.Send(In,*R.Players[0].Addr);
+   In.H.Seq=++R.Sequence;R.Send(In,R.Players[0].Addr);
    Frame F{};int32 N=0;auto Src=Net->CreateInternetAddr(FNetworkProtocolTypes::IPv4);
    while(R.Socket->RecvFrom(reinterpret_cast<uint8*>(&F),sizeof(F),N,*Src)){
     if(N!=sizeof(F)||F.H.Key!=Key)continue;
@@ -388,8 +399,9 @@ struct FHalicRoom {
  void Draw(AHUD* HUD,UCanvas* Canvas,float W,float H){
   using namespace HalicUI;
   const float S=FMath::Min(W/1024.f,H/720.f);
-  FString Status=TEXT("F6   Oda aç     ·     F7   Davete katıl");
-  if(Socket){
+  FString Status=TEXT("F6 Steam lobisi   ·   F10 / F11 Yerel ağ");
+  DrawFriends(HUD,Canvas,W,H);
+  if(Active()){
    int Count=0;
    for(int I=0;I<4;I++)if(Mask&(1<<I)){
     ++Count;
@@ -402,10 +414,10 @@ struct FHalicRoom {
      Canvas->DrawItem(Name,V.X-Size.X*.5,V.Y);
     }
    }
-   Status=FString::Printf(TEXT("%d/4   ·   %s"),Count,Host?TEXT("F6 Davet   F9 Ağ   F8 Kapat"):Joined?(Paused?TEXT("Oyun duraklatıldı"):TEXT("Misafir   F8 Odadan ayrıl")):TEXT("Bağlanıyor   F8 İptal"));
+   Status=FString::Printf(TEXT("%d/4   ·   %s"),Count,Host?(Lobby.IsValid()?TEXT("Steam   F7 Davet   F5 Liste   F8 Kapat"):TEXT("F10 Davet   F9 Ağ   F8 Kapat")):Joined?(Paused?TEXT("Oyun duraklatıldı"):TEXT("Misafir   F8 Odadan ayrıl")):TEXT("Bağlanıyor   F8 İptal"));
   }
   if(FPlatformTime::Seconds()<MessageUntil)Status=Message;
-  FTextItem T(Status,14*S,true,Socket?Mint:Cream);
+  FTextItem T(Status,14*S,true,Active()?Mint:Cream);
   auto Size=T.Fit(Canvas,W*.42f);
   float X=W-Size.X-32*S,Y=H*.12f;
   HUD->DrawRect(Ink,X-10*S,Y-5*S,Size.X+20*S,Size.Y+10*S);

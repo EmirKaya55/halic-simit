@@ -1,4 +1,7 @@
 #include "CoreMinimal.h"
+THIRD_PARTY_INCLUDES_START
+#include "steam/steam_api.h"
+THIRD_PARTY_INCLUDES_END
 #include "Sockets.h"
 #include "SocketSubsystem.h"
 #include "IPAddress.h"
@@ -358,7 +361,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    MenuTest=FParse::Param(FCommandLine::Get(),TEXT("HalicMenuTest"));
    Game.CardTest=FParse::Param(FCommandLine::Get(),TEXT("HalicPosTest"));
    Game.TillTest=Game.CardTest||FParse::Param(FCommandLine::Get(),TEXT("HalicCashTest"));
-   if(Game.Ready)Game.Resume(PC,FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||MenuTest||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")));
+   if(Game.Ready)Game.Resume(PC,Room.Testing||FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||MenuTest||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")));
    PrevView=PC->GetControlRotation();Preferences(true);
   }
   if(Preview)Coast::Preview(W,PC);
@@ -819,7 +822,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   }
  }
  public:
- void StartupModule() override {TearDown=FWorldDelegates::OnWorldBeginTearDown.AddRaw(this,&FHalicModule::Finish);Overlay=AHUD::OnHUDPostRender.AddRaw(this,&FHalicModule::Draw);Handle=FWorldDelegates::OnWorldPostActorTick.AddRaw(this,&FHalicModule::Update);}
- void ShutdownModule() override {FWorldDelegates::OnWorldBeginTearDown.Remove(TearDown);AHUD::OnHUDPostRender.Remove(Overlay);FWorldDelegates::OnWorldPostActorTick.Remove(Handle);}
+ void StartupModule() override {Room.InitSteam();TearDown=FWorldDelegates::OnWorldBeginTearDown.AddRaw(this,&FHalicModule::Finish);Overlay=AHUD::OnHUDPostRender.AddRaw(this,&FHalicModule::Draw);Handle=FWorldDelegates::OnWorldPostActorTick.AddRaw(this,&FHalicModule::Update);}
+ void ShutdownModule() override {Room.StopSteam();FWorldDelegates::OnWorldBeginTearDown.Remove(TearDown);AHUD::OnHUDPostRender.Remove(Overlay);FWorldDelegates::OnWorldPostActorTick.Remove(Handle);}
 };
 IMPLEMENT_PRIMARY_GAME_MODULE(FHalicModule, HalicUE, "HalicUE");

@@ -23,11 +23,23 @@ Haliç kıyısında geçen, birinci şahıs kameralı simitçilik oyunu. Pastane
 
 ## Arkadaşlarla oyna (2–4 kişi)
 
-Herkes aynı Windows sürümünü açsın. Aynı yerel ağa bağlanın veya farklı evlerden oynarken Tailscale gibi ortak bir özel IPv4 ağı kullanın. Steam hesabı gerekmez. Oyun kendi başına internet üzerinden bağlantı kurmaz. Oda UDP 27841 kullanır. Daveti yalnızca güvendiğin kişilerle paylaş. Yerel ağdaki oyun paketleri şifrelenmez.
+### Steam test lobisi
 
-1. Meydandayken **F6** ile oda aç. Panoya kopyalanan HALIC14 kodunu arkadaşlarına özel mesajla gönder.
-2. Birden çok ağ varsa **F9** sonraki adresle yeni bir kod kopyalar. Ortak ağdaki adresi kullan. **F6** aynı daveti tekrar kopyalar.
-3. Arkadaşların davet metnini kopyalayıp kendi oyunlarında **F7** tuşuna bassın. Ekranda bağlı oyuncu sayısı görünür.
+1. Herkes kendi Steam hesabına giriş yapsın. Steam oyun içi arayüzünü etkinleştirin ve aynı sürümün **HalicUE.exe** dosyasını iki bilgisayarda da açın. Bu test sürümü App ID 480 kullandığından Steam'de Spacewar görünebilir. Daveti oyun açıkken kabul edin.
+2. Ev sahibi meydanda **F6** ile dört kişilik arkadaş lobisi oluştursun. Hazır mesajından sonra **F7** ile Steam arkadaş listesini açıp davet göndersin.
+   - **F5** doğrudan oyun içindeki Steam arkadaş seçicisini açar. Sol ve sağ oklarla çevrimiçi arkadaşını seçip **Enter** ile davet gönder. **F5** listeyi kapatır. Steam arayüzü devre dışıysa **F7** de bu listeyi açar.
+3. Misafir başka bir odada değilken daveti Steam üzerinden kabul etsin. Bağlantı kurulunca oyuncu sayısı güncellenir. **F8** ile ayrılabilirsiniz. Ev sahibi ayrılırsa oturum sona erer.
+4. İlk denemede oyuncu sayısının iki ekranda da 2/4 olduğunu, hareketleri ve bir satıştan sonra kasa ile stoğun eşleştiğini kontrol edin.
+
+Steam oturumu Steam Networking Messages kullanır. Yerel ağ kodu veya Tailscale gerekmez. Kaynaktan derlerken Unreal Engine 5.8 Steamworks SDK'sını kullanın ve steam_api64.dll dosyasını Shipping EXE'sinin yanına koyun. App ID 480 yalnızca geliştirme testi içindir.
+
+### Yerel ağ seçeneği
+
+Herkes aynı Windows sürümünü açsın. Aynı yerel ağa bağlanın veya farklı evlerden oynarken Tailscale gibi ortak bir özel IPv4 ağı kullanın. Steam hesabı gerekmez. Oda UDP 27841 kullanır. Daveti yalnızca güvendiğin kişilerle paylaş. Yerel ağdaki oyun paketleri şifrelenmez.
+
+1. Meydandayken **F10** ile oda aç. Panoya kopyalanan HALIC14 kodunu arkadaşlarına özel mesajla gönder.
+2. Birden çok ağ varsa **F9** sonraki adresle yeni bir kod kopyalar. Ortak ağdaki adresi kullan. **F10** aynı daveti tekrar kopyalar.
+3. Arkadaşların davet metnini kopyalayıp kendi oyunlarında **F11** tuşuna bassın. Ekranda bağlı oyuncu sayısı görünür.
 4. Ev sahibi **F8** ile odayı kapatır ve tek başına devam eder. Misafir **F8** ile kendi kaydına döner. Bağlantı kurulurken aynı tuş denemeyi iptal eder. Oda kapanırsa veya bağlantı 10 saniye boyunca kesilirse misafirler kendi oyunlarına döner.
 
 Ortak gün, kasa, stok ve yükseltmeler ev sahibinin kaydında kalır. Misafirin kendi kaydı ayrıdır. Telefon, ürün siparişleri, tezgâh taşıma, yükseltmeler ve ertesi güne geçme ev sahibindedir. Ev sahibi menüyü açınca servis durur.
