@@ -502,9 +502,18 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    }else if(Stage==3&&Game.CanHandOver){
     Game.Handle(PC,Key::Give,true);
     PC->GetPawn()->TeleportTo(FVector(-6010,Halic::Cart+119,275),FRotator::ZeroRotator,false,true);
-    PC->SetControlRotation(FRotator(-12,-24,0));T=Game.Clock;Stage++;
+    PC->SetControlRotation(FRotator(0,180,0));T=Game.Clock;Stage++;
    }else if(Stage==4&&Game.Clock>T+.55){
-    Shot(TEXT("PosDevice.png"));Game.PaymentInput(PC,true,false);Stage++;
+    Shot(TEXT("PosDevice.png"));
+    APawn* Pawn=PC->GetPawn();
+    const FVector Before=Pawn->GetActorLocation();
+    Pawn->TeleportTo(Game.PosPoint()+FVector(-500,0,-41),FRotator::ZeroRotator,false,true);
+    Game.PaymentInput(PC,true,false);
+    bool Blocked=!Game.TillOpen;
+    Pawn->TeleportTo(Game.PosPoint()+FVector(-210,0,-41),FRotator::ZeroRotator,false,true);
+    Game.PaymentInput(PC,true,false);
+    Report+=FString::Printf(TEXT("PosFarBlocked=%d PosBehind=%d "),Blocked,Game.TillOpen);
+    Pawn->TeleportTo(Before,FRotator::ZeroRotator,false,true);Stage++;
    }else if(Stage==5&&Game.Clock>T+1.1){
     Game.PosButton(PC,4);Game.PosButton(PC,5);Game.PosButton(PC,11);
     Report+=FString::Printf(TEXT("Wrong=%d Cash=%d Sold=%d "),int(Game.TillOpen&&!Game.TillError.IsEmpty()),Game.Cash,Game.Sold);

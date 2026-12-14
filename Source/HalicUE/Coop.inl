@@ -108,7 +108,7 @@ struct FHalicRoom {
   if(G.Paying()){
    if(In.Buyer!=G.Waiting||G.TillOpen)return;
    if(In.Command==1&&G.InCashRange(P)&&G.Pay==Payment::Offered)G.TakeCash();
-   else if(In.Command==5&&G.Pay==Payment::Counting&&(G.CardOrder()?(P-FVector2D(G.TillPoint())).Size()<185:G.InTillRange(P))){
+   else if(In.Command==5&&G.Pay==Payment::Counting&&G.InTillRange(P)){
     const int Correct=G.CardOrder()?G.Due():G.Tender-G.Due();
     if(In.Value==Correct){G.Selected=Correct;G.Pay=Payment::Returning;G.TapTime=0;G.Save();}
    }else if(In.Command==4&&G.InCashRange(P)&&!G.CardOrder()&&G.Pay==Payment::Returning)G.Sell(G.Waiting);
@@ -200,7 +200,7 @@ struct FHalicRoom {
   const int LocalChange=G.Selected;
   G.ShowInventory();G.RestorePayment(R.Reserved);G.TapTime=F.Tap;
   if(G.TillOpen){
-   if(SameBuyer&&G.Pay==Payment::Counting&&!G.CardOrder())G.Selected=LocalChange;
+   if(SameBuyer&&G.Pay==Payment::Counting)G.Selected=LocalChange;
    else G.SetTill(PC,false);
   }
   for(int J=0;J<F.Picked;J++)G.Rings[G.Stock-1-J]->SetActorHiddenInGame(true);
@@ -232,10 +232,10 @@ struct FHalicRoom {
   }else G.Station.ResetTools();
   if(LastBuyer!=G.Waiting){LastBuyer=G.Waiting;Typed=0;}
   FString Hint;
-  if(G.Pay==Payment::Counting&&!G.CardOrder()&&(G.TillOpen||Press(EKeys::E))){
+  if(G.Pay==Payment::Counting&&(G.TillOpen||Press(EKeys::E))){
    G.PaymentInput(PC,Press(EKeys::E),false);
    if(G.Pay==Payment::Returning){
-    // Only the host can confirm the change and advance the transaction.
+    // Only the host can confirm payment and advance the transaction.
     Typed=G.Selected;G.Pay=Payment::Counting;Cmd=5;
    }
    Hint=G.PaymentHint();
@@ -244,13 +244,13 @@ struct FHalicRoom {
    for(int I=0;I<10;I++)if(Press(Keys[I])&&Typed<100)Typed=10*Typed+I;
    if(Press(EKeys::BackSpace))Typed/=10;
    Hint=FString::Printf(TEXT("Kasada %s gir   %d TL   |   Enter   ·   Silme Backspace"),G.CardOrder()?TEXT("POS tutarını"):TEXT("para üstünü"),Typed);
+   G.AtTill=G.InTillRange(G.XY(PC->GetPawn()));
+   if(!Typed)Hint=G.PaymentHint();
    if(!G.CardOrder()){
-    G.AtTill=G.InTillRange(G.XY(PC->GetPawn()));
-    if(!Typed)Hint=G.PaymentHint();
     Hint=FString::Printf(TEXT("%d TL alındı   ·   "),G.Tender)+Hint;
    }
    if(Press(EKeys::Enter)){
-    if(G.CardOrder()?(G.XY(PC->GetPawn())-FVector2D(G.TillPoint())).Size()>=185:!G.InTillRange(G.XY(PC->GetPawn())))Tell(TEXT("Kasaya yaklaş"));
+    if(!G.InTillRange(G.XY(PC->GetPawn())))Tell(G.CardOrder()?TEXT("POS cihazına yaklaş"):TEXT("Kasaya yaklaş"));
     else if(Typed!=(G.CardOrder()?G.Due():G.Tender-G.Due())){Tell(TEXT("Tutar yanlış"));Typed=0;}
     else Cmd=5;
    }
@@ -390,11 +390,13 @@ struct FHalicRoom {
    if(!I){
     In.Id=1;In.Command=1;
     if(Glass&&G.Waiting==0){
+     if(!G.Paying())G.Requests[0].Card=FParse::Param(FCommandLine::Get(),TEXT("RoomCard"));
      In.Buyer=0;
      if(G.Pay==Payment::Returning){In.Id=7;In.Command=4;}
      else if(G.Pay==Payment::Counting){
-      In.Id=6;In.Command=5;In.Value=G.Tender-G.Due();
-      In.Me.X=G.TillPoint().X-210;In.Me.Y=G.TillPoint().Y;
+      In.Id=6;In.Command=5;In.Value=G.CardOrder()?G.Due():G.Tender-G.Due();
+      const FVector Device=G.CardOrder()?G.PosPoint():G.TillPoint();
+      In.Me.X=Device.X-210;In.Me.Y=Device.Y;
      }else if(G.Paying()){In.Id=5;In.Command=1;In.Me.X=-5680.f;}
      else if(G.Filled()){In.Id=4;In.Command=4;}
      else if(G.Tip.Active()){In.Id=3;In.Command=3;}

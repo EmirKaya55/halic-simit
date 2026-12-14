@@ -96,7 +96,7 @@ Bazı müşteriler simit yanında stoktaki bir üründen bir adet ister. Sipari�
 
 ### Kartla ödeme
 
-Müşteri kartla ödeyecekse kasanın yanındaki POS cihazına bakıp **E** tuşuna bas. Satış tutarını TL cinsinden klavyeyle veya cihazın ekranına tıklayarak gir. **Backspace** son rakamı siler. **Enter** veya **Onayla** ile tutarı kontrol et. Yanlış tutarda ücret alınmaz. Doğruysa müşteri kartını temassız okutur, satış ve bahşiş kasaya eklenir. Ödeme yöntemi ve girilen tutar kaydedilir.
+Müşteri kartla ödeyecekse kasanın yanındaki POS cihazına yaklaşıp **E** tuşuna bas. Satış tutarını TL cinsinden klavyeyle veya cihazın ekranına tıklayarak gir. **Backspace** son rakamı siler. **Enter** veya **Onayla** ile tutarı kontrol et. Yanlış tutarda ücret alınmaz. Doğruysa müşteri kartını temassız okutur, satış ve bahşiş kasaya eklenir. Ödeme yöntemi ve girilen tutar kaydedilir.
 
 ### Nakit ödeme
 
