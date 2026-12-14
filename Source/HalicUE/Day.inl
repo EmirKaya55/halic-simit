@@ -101,6 +101,10 @@ bool ValidRecord(const Record& R)const{
  if(R.Unloading>1)return false;
  if(R.Version!=10||!R.Business.Valid()||R.Business.BakedSales>R.Sales||!ValidLedger(R.Accounts)||R.Checksum!=Digest(R))return false;
  const auto& G=R.Items;
+ const int Drink=(R.Padding>>5)&7,LeftInBox=(R.Padding>>8)&7;
+ if(LeftInBox){
+  if(Drink<2||Drink>5||LeftInBox>PackSize||!(G.Unlocked&(1<<Drink))||G.Units[Drink]>12-LeftInBox||G.Delivery>=2)return false;
+ }else if(Drink)return false;
  if(G.Points<0||G.Points>10000000||G.Progress<0||G.Progress>=500||(G.Unlocked&~62))return false;
  if(G.Extra<0||G.Extra>5||G.Delivery<0||G.Delivery>5)return false;
  if(G.Extra&&(R.Client<0||G.Units[G.Extra]<1))return false;
@@ -143,9 +147,12 @@ void Snapshot(Record& R,APlayerController* PC)const{
  R.Magic=0x484C4331;R.Version=10;R.Business=Firm;R.Accounts=Book;R.Items=Goods;R.Serial=Generation+1;
  R.Reserved=(OpenGlass?1u:0u)|(uint32((PaidBatch-BaseBatch)/StepBatch)<<1);if(Waiting>=0)R.Reserved|=uint32(Requested()-1)<<3;
  R.Reserved|=PaymentBits();
+ if(CoolerOpen)R.Reserved|=1u<<29;
  if(!OnDuty)R.Reserved|=Preparing;
  if(!Closed&&Elapsed>=Duration)R.Reserved|=AfterHours;
  R.Padding=uint32(FMath::Clamp(FMath::CeilToInt(NextBuyer-Clock),0,30));
+ // Low five bits store the queue delay. The next six persist a partial drink crate.
+ R.Padding|=uint32(BoxDrink<<5)|uint32(BoxLeft<<8);
  R.Unloading=Stocking;R.OffsetX=CartOffset.X;R.OffsetY=CartOffset.Y;
  R.Date=Day;R.Seconds=Elapsed;R.Money=Cash;R.Count=Stock;R.Sales=Sold;
  const auto P=PC->GetPawn()->GetActorLocation();
@@ -255,10 +262,12 @@ void RestoreDay(APlayerController* PC){
  if(R.Version<8)Earn(R.Sales*15);
  Generation=R.Serial;Day=R.Date;Elapsed=R.Seconds;
  OnDuty=!(R.Reserved&Preparing);
- NextBuyer=Clock+FMath::Min(R.Padding,30u);
+ NextBuyer=Clock+FMath::Min(R.Padding&31u,30u);
+ BoxDrink=(R.Padding>>5)&7;BoxLeft=(R.Padding>>8)&7;
  Closed=Elapsed>=Duration&&!(R.Reserved&AfterHours);
  TipTotal=R.Version>=7?R.Tips:(R.Version>=3?int(R.AtCart>>16)*5:0);
  if(R.Version>=7){
+  CoolerOpen=(R.Reserved&(1u<<29))!=0;Shutter=CoolerOpen?1.:0.;
   OpenGlass=(R.Reserved&1)!=0;Lift=OpenGlass?1.:0.;SlideGlass(0);
   for(int I=0;I<12;I++)Walkers[I].Phase=R.WalkPhase[I];
   Waiting=R.Client;

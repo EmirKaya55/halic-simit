@@ -3,7 +3,8 @@ bool CanHandOver=false;
 bool NeedNext()const{
  return Waiting>=0&&(!Tip.Active()||Tip.Ready(Clock))&&Tip.Packed(Clock)<Requested();
 }
-bool Filled()const{
+bool Filled()const{return BagReady()&&(Extra()<2||Tip.Drink);}
+bool BagReady()const{
  return Waiting>=0&&Tip.Buyer==Waiting&&Tip.Ready(Clock)&&Tip.Packed(Clock)==Requested();
 }
 void Sell(int I){
@@ -20,7 +21,7 @@ void Sell(int I){
  for(int N=0;N<Count;N++)Rings[--Stock]->SetActorHiddenInGame(true);
  const int Revenue=Due(),Before=Goods.Points;
  const FString Receipt=Basket();
- if(Extra()){--Goods.Units[Extra()];++Goods.Today[Extra()];}
+ if(Extra()){ServedTo[Extra()]=I;--Goods.Units[Extra()];++Goods.Today[Extra()];}
  Book.Revenue+=Revenue;++Book.Customers;Feedback(FMath::Clamp(Amount+1,2,5));
  if(Firm.Homemade)Firm.BakedSales+=Count;
  if(!Stock)Firm.Homemade=0;
@@ -59,6 +60,10 @@ void Handle(APlayerController* PC,Action Key,bool AtCart,bool Remote=false){
   return;
  }
  if(Key==Action::Use){
+  if((Goods.Unlocked&60)&&AimCooler(PC)){
+   if(!Remote)ToggleCooler();
+   return;
+  }
   if(ToolTarget)Key=ToolTarget==1?Action::Tongs:Action::Bag;
   else if(!Remote&&LookingGlass&&Pane){
    OpenGlass=!OpenGlass;
@@ -68,6 +73,12 @@ void Handle(APlayerController* PC,Action Key,bool AtCart,bool Remote=false){
  if(ByTools&&!Tip.Active()){
   if(Key==Action::Tongs)Station.Tongs=!Station.Tongs;
   if(Key==Action::Bag)Station.Sack=!Station.Sack;
+ }
+ if(Key==Action::Pick&&!Remote&&AtCart&&(WantsDrink()||(BoxLeft&&!Tip.Active()&&AimCooler(PC)))){
+  if(!CoolerReady())Say(TEXT("Alt dolaba bak · E ile aç"));
+  else if(AimCooler(PC))CoolerAction(P,WantsDrink()?Extra():BoxDrink);
+  else Say(TEXT("Alt dolaba bak · F ile içeceği al"));
+  return;
  }
  if(Key==Action::Pick&&AtCart&&NeedNext()&&Stock>=Requested()&&Station.Sack&&Station.Tongs){
   if(!OpenGlass||Lift<.99)Say(TEXT("Ön camı aç"));

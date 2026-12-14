@@ -6,6 +6,12 @@ Haliç kıyısında geçen, birinci şahıs kameralı simitçilik oyunu. Pastane
 
 Meydanda kediler ve köpekler dolaşır, güvercinler yem arar. Martılar kıyı boyunca süzülür. Hayvanlar şehir animasyonuyla birlikte hareket eder ve oyuncunun yolunu kapatmaz.
 
+## Şubeler ve üretim
+
+**P → İşletme → Şubeler, maaşlar ve pastane** üzerinden araba satın al, çalışan işe al ve İskele, Meydan ya da Sahil tezgâhını aç. Her şube için bir araba ve bir çalışan gerekir. Şubeler mesai boyunca satış yapar. Kira, elektrik ve ödenmemiş maaşlar gün sonunda kasadan düşer. Yetersiz bakiye borç olarak devreder.
+
+Pastaneyi açtıktan sonra vitrin boşken 144 TL karşılığında 24 simit üretip vitrinde **E** ile diz.
+
 ## Windows'ta oyna
 
 [Releases](../../releases) bölümünden Windows x64 ZIP dosyasını indir. Arşivin tamamını çıkar ve HalicSimit klasöründeki **HalicUE.exe** dosyasını çalıştır. Engine ve HalicUE klasörlerini uygulamayla birlikte tut. Oynamak için Unreal Editor gerekmez.
@@ -75,7 +81,7 @@ Boş vitrin için pastanede **E** ile veya telefondan sipariş verebilirsin. Her
 
 Her 500 TL tamamlanmış satış için 1 puan kazanırsın. Bahşişler hariç tutulur. Harcamalar ve gün değişimi ilerlemeyi düşürmez. Eski kayıtlarda geçerli günün simit satışları hesaba katılır.
 
-**P → Geliştirme** ekranından istediğin ürünü seçip 1 puanla aç. **P → Sipariş** ekranında açık bir ürün seçip altılı paket sipariş et. Kuryenin yanındayken **E** ile teslim alınca üst rafa dizilir. Her ürün için raf kapasitesi 12 adettir.
+**P → Geliştirme** ekranından istediğin ürünü seçip 1 puanla aç. **P → Sipariş** ekranında açık bir ürün seçip altılı paket sipariş et. Kuryenin yanındayken **E** ile koliyi al. Poğaça üst rafa yerleşir. Ayran, su, meyve suyu ve kola için arabanın alt dolabına bak. **E** ile sürgülü kapağı aç veya kapat. Kapak açıkken her **F** basışında koliden bir içecek yerleştir. Kalan koli kaydedilir. Her ürün için raf kapasitesi 12 adettir.
 
 | Ürün | 6 adet alış | Tek satış |
 | --- | ---: | ---: |
@@ -85,7 +91,7 @@ Her 500 TL tamamlanmış satış için 1 puan kazanırsın. Bahşişler hariç t
 | Meyve suyu | 72 TL | 20 TL |
 | Kola | 90 TL | 25 TL |
 
-Bazı müşteriler simit yanında stoktaki bir üründen bir adet ister. Siparişte görünen ek ürün **R** ile kese tesliminde otomatik verilir. Kasa ve POS toplamı ek ürünü içerir.
+Bazı müşteriler simit yanında stoktaki bir üründen bir adet ister. Simitleri paketledikten sonra içecek istenmişse açık dolaba bakıp **F** ile istenen içeceği al. **R** ile müşteriye keseyi ve içeceği birlikte ver. Poğaça keseyle birlikte verilir. Kasa ve POS toplamı ek ürünü içerir.
 
 ## Telefon uygulamaları
 

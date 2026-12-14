@@ -119,6 +119,16 @@ void DrawInteractionHints(AHUD* HUD,UCanvas* Canvas,float W,float H){
  if(Game.AtBakery(P)&&!Game.Stock&&Game.State==Halic::Job::Idle){
   Box({-3595,Halic::Bakery+(P.Y<Halic::Bakery?-160.:250.),290},{24,48,10},TEXT("E"),TEXT("Sipariş ver"));return;
  }
+ if(Near&&(Game.Goods.Unlocked&60)&&(Game.AimCooler(PC)||((Game.WantsDrink()||Game.BoxLeft)&&!Game.CoolerOpen))){
+  Mesh(Game.Latch,TEXT("E"),Game.CoolerOpen?TEXT("Dolabı kapat"):TEXT("Dolabı aç"));
+  if(!Game.CoolerReady())return;
+ }
+ if(Near&&(Game.WantsDrink()||(!Game.Tip.Active()&&Game.BoxLeft))){
+  const int Id=Game.WantsDrink()?Game.Extra():Game.BoxDrink;
+  const auto Slot=Game.BottleSlot(Id,Game.Goods.Units[Id]-int(Game.WantsDrink()));
+  Box(Slot+FVector(0,0,6),{5,5,7},TEXT("F"),Game.WantsDrink()?TEXT("İçeceği al"):TEXT("Dolaba diz"));
+  if(Game.WantsDrink()||Game.AimCooler(PC))return;
+ }
  if(!Near&&!Game.ByTools)return;
  if(Game.Tip.Active()&&!Game.Tip.Bagging&&Near){
   Mesh(Game.Station.Bag,TEXT("Sol tık"),TEXT("Keseye koy"));return;
