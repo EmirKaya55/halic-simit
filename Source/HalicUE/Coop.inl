@@ -333,6 +333,7 @@ struct FHalicRoom {
   if(G.Steps.IsEmpty())return false;
   double Now=FPlatformTime::Seconds();
   if(!QA)SteamTick(G,PC,Menu,Now);
+  if(G.AtTitle&&Host)return true; // Wait for the host save before sending snapshots.
   if(Backing)return true;
   if(Active()&&PC->WasInputKeyJustPressed(EKeys::F8)){
    Leave(G);Tell(TEXT("Oda kapandı"));return Backing;

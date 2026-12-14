@@ -10,6 +10,8 @@ Haliç kıyısında geçen, birinci şahıs kameralı simitçilik oyunu. Pastane
 
 Açılışta ana menü gelir. **Devam Et** son sağlam kaydın gününü, saatini ve bakiyeni gösterir. Kayıt yoksa **Yeni Oyun** seçilidir. Mevcut kaydın üzerine yazmadan önce onay istenir. **Ayarlar** ve **Çıkış** ana menüden de kullanılabilir.
 
+**Online** menüsünden dört kişilik Steam lobisi kurup oyunda **F7** ile arkadaşını davet et. Misafir Steam davetini kabul ettikten sonra **Steam davetine katıl** seçeneğini kullanır. Yerel ağda **Yerel oda oluştur** davet kodunu panoya kopyalar. Arkadaşın kodu kopyalayıp **Kodla katıl** seçeneğini kullanabilir. Ev sahibinin kaydı kullanılır.
+
 | Tuş | İşlev |
 | --- | --- |
 | WASD ve fare | Yürü ve etrafa bak |

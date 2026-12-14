@@ -1,5 +1,5 @@
 // Pause state is separate from the day-end screen and the phone.
-enum class Panel { Hidden, Title, Restart, Pause, Options, Confirm };
+enum class Panel { Hidden, Title, Network, Restart, Pause, Options, Confirm };
 Panel Page=Panel::Hidden;
 int Focus=0,Drag=-1,Music=45,Effects=70,Sense=100,Quality=2;
 bool MenuTest=false,PrefsError=false;
@@ -91,11 +91,37 @@ void Change(int Row,int Step,int Absolute=-1){
  Preferences(false);
 }
 void SelectRow(APlayerController* PC,int Row){
+ if(Page==Panel::Network){
+  if(Row==4){
+   if(Room.Active()||Room.Busy())Room.Close();
+   Room.MessageUntil=0;Page=Panel::Title;Focus=2;return;
+  }
+  if(Room.Busy()||Room.Active())return;
+  if((Row==0||Row==2)&&Game.ReadOnly){Room.Tell(TEXT("Önce geçerli bir kayıt oluştur."));return;}
+  if(Row==0||Row==2)Room.InviteLobby.Clear();
+  if(Row==0)Room.CreateSteam();
+  else if(Row==1){
+   if(!Room.Online||!SteamUser()->BLoggedOn())Room.Tell(TEXT("Steam’i açıp oyunu yeniden başlat."));
+   else if(Room.InviteLobby.IsValid()){
+    Room.Entry.Set(SteamMatchmaking()->JoinLobby(Room.InviteLobby),&Room,&FHalicRoom::Entered);
+    Room.InviteLobby.Clear();Room.Tell(TEXT("Steam davetine bağlanılıyor…"));
+   }else{
+    Room.Tell(TEXT("Steam’de daveti kabul et, sonra Katıl’ı seç."));
+    if(SteamUtils()->IsOverlayEnabled())SteamFriends()->ActivateGameOverlay("friends");
+   }
+  }else if(Row==2){if(Room.Start(true))Room.Copy();}
+  else{
+   FString Code;FPlatformApplicationMisc::ClipboardPaste(Code);
+   if(Room.Start(false,Code)){Room.InviteLobby.Clear();Room.Tell(TEXT("Odaya bağlanılıyor…"));}
+  }
+  return;
+ }
  if(Page==Panel::Title){
   if(Row==0&&!Game.HasSave)return;
   if(Row==1&&(Game.HasSave||Game.ReadOnly)){Page=Panel::Restart;Focus=0;return;}
-  if(Row==2){Page=Panel::Options;Focus=0;return;}
-  if(Row==3){Page=Panel::Confirm;Focus=0;return;}
+  if(Row==2){Page=Panel::Network;Focus=Room.InviteLobby.IsValid()?1:0;Room.MessageUntil=0;return;}
+  if(Row==3){Page=Panel::Options;Focus=0;return;}
+  if(Row==4){Page=Panel::Confirm;Focus=0;return;}
  }else if(Page==Panel::Restart&&Row==0){Page=Panel::Title;Focus=1;return;}
  if(Page==Panel::Title||Page==Panel::Restart){
   const bool Load=Page==Panel::Title&&Row==0;
@@ -121,25 +147,34 @@ void SelectRow(APlayerController* PC,int Row){
   Game.Save();
   if(!Game.ReadOnly&&!Game.WriteFailed)FPlatformMisc::RequestExit(false);
   else Focus=0;
- }else if(Game.AtTitle){Focus=Page==Panel::Options?2:3;Page=Panel::Title;}
+ }else if(Game.AtTitle){Focus=Page==Panel::Options?3:4;Page=Panel::Title;}
  else{Focus=Page==Panel::Options?1:2;Page=Panel::Pause;}
 }
 void Layout(float W,float H){
  PanelScale=FMath::Min(W/620.f,H/650.f);
- if(Page==Panel::Title){
-  Origin=FVector2D(FMath::Max(12.f*PanelScale,(W-520*PanelScale)*.17f),H*.5-260*PanelScale);
+ if(Page==Panel::Title||Page==Panel::Network){
+  Origin=FVector2D(FMath::Max(12.f*PanelScale,(W-520*PanelScale)*.17f),H*.5-294*PanelScale);
   return;
  }
  Origin=FVector2D(W*.5-260*PanelScale,H*.5-(Page==Panel::Options?263:205)*PanelScale);
 }
-int Rows()const{return Page==Panel::Title?4:Page==Panel::Options?5:Page==Panel::Pause?3:2;}
-float RowY(int I)const{return (Page==Panel::Title?176.f:(Page==Panel::Confirm||Page==Panel::Restart)?190.f:132.f)+I*68;}
+int Rows()const{return (Page==Panel::Title||Page==Panel::Network||Page==Panel::Options)?5:Page==Panel::Pause?3:2;}
+float RowY(int I)const{return ((Page==Panel::Title||Page==Panel::Network)?176.f:(Page==Panel::Confirm||Page==Panel::Restart)?190.f:132.f)+I*68;}
 bool MenuInput(APlayerController* PC){
+ if(Page==Panel::Network&&(Room.Host||Room.Joined)){
+  if(Room.Joined){
+   Toggle(PC);Game.AtTitle=false;
+  }else{
+   Page=Panel::Title;SelectRow(PC,Game.HasSave?0:1);
+   if(Game.AtTitle)Room.Close();
+  }
+  return true;
+ }
  auto Down=[PC](FKey K){return PC->WasInputKeyJustPressed(K);};
  if(Click.IsValid()&&FPlatformTime::Seconds()>ClickEnd){Click->Stop();Click.Reset();}
  if(Down(EKeys::Escape)){
   Drag=-1;
-  if(Page==Panel::Title)SelectRow(PC,3);
+  if(Page==Panel::Title||Page==Panel::Network)SelectRow(PC,4);
   else if(Page==Panel::Options||Page==Panel::Confirm||Page==Panel::Restart)SelectRow(PC,Page==Panel::Options?4:0);
   else Toggle(PC);
   return true;
@@ -185,7 +220,7 @@ bool MenuInput(APlayerController* PC){
  if(Drag>=0&&!PC->IsInputKeyDown(EKeys::LeftMouseButton)){if(Drag==1)Audio(true);Drag=-1;}
  if(Down(EKeys::Down))Focus=(Focus+1)%Rows();
  if(Down(EKeys::Up))Focus=(Focus+Rows()-1)%Rows();
- if(Page==Panel::Title&&!Game.HasSave&&Focus==0)Focus=Down(EKeys::Up)?3:1;
+ if(Page==Panel::Title&&!Game.HasSave&&Focus==0)Focus=Down(EKeys::Up)?4:1;
  if(Page==Panel::Options&&Focus<4){
   if(Down(EKeys::Right))Change(Focus,1);
   if(Down(EKeys::Left))Change(Focus,-1);
@@ -198,7 +233,8 @@ void DrawMenu(AHUD* HUD,UCanvas* C,float W,float H){
  Layout(W,H);
  const bool Opt=Page==Panel::Options,Quit=Page==Panel::Confirm;
  const bool Title=Page==Panel::Title,Restart=Page==Panel::Restart;
- const float Height=Title?520:Opt?526:410;
+ const bool Network=Page==Panel::Network;
+ const float Height=(Title||Network)?588:Opt?526:410;
  auto Box=[&](float X,float Y,float Width,float Size,FLinearColor Col){
   HUD->DrawRect(Col,Origin.X+X*PanelScale,Origin.Y+Y*PanelScale,Width*PanelScale,Size*PanelScale);
  };
@@ -209,7 +245,12 @@ void DrawMenu(AHUD* HUD,UCanvas* C,float W,float H){
  };
  HUD->DrawRect(FLinearColor(.002f,.009f,.015f,Title?.33f:.64f),0,0,W,H);
  Box(0,7,520,Height,FLinearColor(0,0,0,.28f));Box(0,0,520,Height,Ink);Box(0,0,520,4,Gold);
- if(Title){
+ if(Network){
+  Txt(TEXT("HALİÇ SİMİT    /    1–4 OYUNCU"),36,40,15,Gold,true);
+  Txt(TEXT("Online"),32,97,44,Cream,true);
+  const bool Pending=Room.Busy()||Room.Active();
+  Txt(FPlatformTime::Seconds()<Room.MessageUntil?Room.Message:Pending?TEXT("Bağlanılıyor…"):Room.InviteLobby.IsValid()?TEXT("Steam davetin hazır. Katıl’ı seç."):TEXT("Oda açarsan kendi kaydınla oynarsın."),36,143,15,Muted);
+ }else if(Title){
   Txt(TEXT("İSTANBUL    /    HALİÇ"),36,40,15,Gold,true);
   Txt(TEXT("Haliç Simit"),32,97,46,Cream,true);
   Txt(Game.WriteFailed?TEXT("Oyun kaydedilemedi. Tekrar dene."):Game.ReadOnly?TEXT("Kayıt okunamadı. Yeni oyun için onay gerekli."):Game.HasSave?TEXT("Kaldığın yerden devam et veya yeni bir oyun başlat."):TEXT("İlk gününe başlamak için Yeni Oyun’u seç."),36,143,15,Muted);
@@ -221,7 +262,7 @@ void DrawMenu(AHUD* HUD,UCanvas* C,float W,float H){
  if(Restart)Txt(TEXT("Mevcut kaydın yerine yeni bir oyun kaydedilecek."),32,138,15,Muted);
  if(Quit)Txt(Game.AtTitle?TEXT("Kayıt dosyan değişmeyecek."):Game.WriteFailed||Game.ReadOnly?TEXT("Kayıt yapılamıyor. Çıkış iptal edildi."):TEXT("İlerlemen kaydedilecek. Kaldığın yerden devam edebilirsin."),32,138,15,Muted);
  }
- const TCHAR* MainRows[]={TEXT("Devam Et"),TEXT("Yeni Oyun"),TEXT("Ayarlar"),TEXT("Çıkış")};
+ const TCHAR* MainRows[]={TEXT("Devam Et"),TEXT("Yeni Oyun"),TEXT("Online"),TEXT("Ayarlar"),TEXT("Çıkış")};
  const TCHAR* Titles[]={TEXT("Devam et"),TEXT("Ayarlar"),TEXT("Kaydet ve çık")};
  const TCHAR* Settings[]={TEXT("Müzik sesi"),TEXT("Oyun sesi"),TEXT("Fare hassasiyeti"),TEXT("Görüntü kalitesi"),TEXT("Geri")};
  const TCHAR* Levels[]={TEXT("Düşük"),TEXT("Orta"),TEXT("Yüksek")};
@@ -230,6 +271,13 @@ void DrawMenu(AHUD* HUD,UCanvas* C,float W,float H){
   float Y=RowY(I);
   Box(32,Y,456,56,Active&&!Control?Gold:Active?Border:FLinearColor(.022f,.059f,.068f));
   if(Control&&Active)Box(32,Y,3,56,Gold);
+  if(Network){
+   const TCHAR* NetRows[]={TEXT("Steam lobisi oluştur"),TEXT("Steam davetine katıl"),TEXT("Yerel oda oluştur"),TEXT("Kodla katıl"),TEXT("Geri")};
+   const TCHAR* Help[]={TEXT("F7 ile davet et"),TEXT("Steam arkadaşları"),TEXT("Kod kopyalanır"),TEXT("Panodan"),TEXT("Esc")};
+   Txt(I==4&&(Room.Active()||Room.Busy())?TEXT("Bağlantıyı iptal et"):NetRows[I],52,Y+28,18,Active?Ink:Cream,true,0,257);
+   Txt(Help[I],468,Y+28,14,Active?Ink:Muted,false,1,150);
+   continue;
+  }
   if(Title){
    Txt(MainRows[I],52,Y+28,19,Active?Ink:(!I&&!Game.HasSave)?Muted:Cream,true);
    if(!I){
@@ -250,7 +298,7 @@ void DrawMenu(AHUD* HUD,UCanvas* C,float W,float H){
    Txt(Levels[J],256+J*87,Y+28,14,J==Quality?Ink:Cream,true,.5f);
   }
  }
- Txt(PrefsError?TEXT("Ayarlar kaydedilemedi"):Opt?TEXT("Fare veya yön tuşları ile ayarla    /    Esc  Geri"):Title?TEXT("Yön tuşları   /   Enter   Seç     ·     Esc   Çıkış"):(Quit||Restart)?TEXT("Esc   Vazgeç"):TEXT("Esc   Devam et     /     Enter   Seç"),260,Height-31,14,Muted,false,.5f);
+ Txt(Network?TEXT("Enter   Seç     ·     Esc   Geri"):PrefsError?TEXT("Ayarlar kaydedilemedi"):Opt?TEXT("Fare veya yön tuşları ile ayarla    /    Esc  Geri"):Title?TEXT("Yön tuşları   /   Enter   Seç     ·     Esc   Çıkış"):(Quit||Restart)?TEXT("Esc   Vazgeç"):TEXT("Esc   Devam et     /     Enter   Seç"),260,Height-31,14,Muted,false,.5f);
 }
 void MenuProbe(APlayerController* PC){
  static int Stage=-4;
@@ -261,15 +309,19 @@ void MenuProbe(APlayerController* PC){
  T=Now;
  auto Shot=[](const TCHAR* N){FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/N),false,false);};
  switch(Stage++){
- case -4:Shot(TEXT("TitleQA.png"));At=Game.Clock;CityTime=Game.City->GetCurrentTime().AsSeconds();break;
+ case -4:SelectRow(PC,2);Shot(TEXT("OnlineQA.png"));At=Game.Clock;CityTime=Game.City->GetCurrentTime().AsSeconds();break;
  case -3:
-  Frozen=Page==Panel::Title&&Game.Clock==At&&CityTime==Game.City->GetCurrentTime().AsSeconds();
-  SelectRow(PC,2);SelectRow(PC,4);SelectRow(PC,3);SelectRow(PC,0);
-  Cancel=Page==Panel::Title;
+  SelectRow(PC,4);Frozen=Page==Panel::Title&&Game.Clock==At&&CityTime==Game.City->GetCurrentTime().AsSeconds();
+  SelectRow(PC,2);
+  Cancel=Page==Panel::Network&&Rows()==5;
+  SelectRow(PC,4);SelectRow(PC,3);SelectRow(PC,4);SelectRow(PC,4);SelectRow(PC,0);
+  Cancel&=Page==Panel::Title;
   if(Game.HasSave){SelectRow(PC,1);Cancel&=Page==Panel::Restart;SelectRow(PC,0);}
   break;
  case -2:
-  SelectRow(PC,Game.HasSave?0:1);
+  Room.QA=true;SelectRow(PC,2);
+  if(Room.Start(true)){MenuInput(PC);Room.Close();}else Cancel=false;
+  Room.QA=false;
   Started=Page==Panel::Hidden&&!Game.AtTitle&&Game.Generation>0;
   break;
  case -1:break;
