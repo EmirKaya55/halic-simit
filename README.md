@@ -100,7 +100,7 @@ Müşteri kartla ödeyecekse kasanın yanındaki POS cihazına bakıp **E** tuş
 
 ### Nakit ödeme
 
-1. Müşterinin uzattığı banknotu **E** ile al. Kese masasının karşısındaki sağ üst kasaya yaklaş, kasaya bak ve **E** ile çekmeceyi aç.
+1. Müşterinin uzattığı banknotu **E** ile al. Kese masasının karşısındaki sağ üst kasaya yaklaş ve **E** ile çekmeceyi aç.
 2. Alınan nakitten satış tutarını çıkar. Ekrandaki banknotlara tıkla veya **1–5** ile sırasıyla 5, 10, 20, 50 ve 100 TL ekle. **Backspace** seçimi sıfırlar. **Enter** tutarı kontrol eder. Yanlışsa tekrar sayabilirsin.
 3. Müşteriye yaklaş ve **R** ile para üstünü ver. Satış ve bahşiş kasaya bir kez eklenir. Ödeme sırasında oyunu kapatırsan müşteri, banknot ve seçtiğin tutar korunur. Sonraki müşteri için maşa ve yeni bir kese al.
 

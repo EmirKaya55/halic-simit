@@ -566,10 +566,21 @@ class FHalicModule final : public FDefaultGameModuleImpl {
       Game.PaymentInput(PC,true,false);
       Report+=FString::Printf(TEXT("FarBlocked=%d Across=%d "),FarBlocked,Game.Pay==Halic::Shop::Payment::Counting);
       Pawn->TeleportTo(StartPoint,FRotator::ZeroRotator,false,true);
-      Aim(Game.TillPoint());break;
+      PC->SetControlRotation(FRotator(0,180,0));break;
      }
      case 6:Shot(TEXT("SagKasa.png"));break;
-     case 7:Game.PaymentInput(PC,true,false);Game.TillButton(PC,3);Game.TillButton(PC,6);
+     case 7:{
+      APawn* Pawn=PC->GetPawn();
+      FVector Before=Pawn->GetActorLocation();
+      Pawn->TeleportTo(Game.TillPoint()+FVector(500,0,-43),FRotator::ZeroRotator,false,true);
+      Game.PaymentInput(PC,true,false);
+      bool Blocked=!Game.TillOpen;
+      Pawn->TeleportTo(Game.TillPoint()+FVector(-210,0,-43),FRotator::ZeroRotator,false,true);
+      Game.PaymentInput(PC,true,false);
+      Report+=FString::Printf(TEXT("TillFar=%d TillBehind=%d "),Blocked,Game.TillOpen);
+      Pawn->TeleportTo(Before,FRotator::ZeroRotator,false,true);
+     }
+     Game.TillButton(PC,3);Game.TillButton(PC,6);
       Report+=FString::Printf(TEXT("Wrong=%d Cash=%d Sold=%d Save=%d "),int(Game.TillOpen&&!Game.TillError.IsEmpty()),Game.Cash,Game.Sold,Check());break;
      case 8:Game.TillButton(PC,5);Game.TillButton(PC,3);Game.TillButton(PC,2);break;
      case 9:Shot(TEXT("ParaUstu.png"));break;

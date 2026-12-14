@@ -148,10 +148,15 @@ void TakeCash(){
  Say(FString::Printf(TEXT("%d TL alındı   ·   Sağdaki kasaya geç"),Tender));
  Save();
 }
+// Resolve cash access from the pawn, independent of camera pitch and zoom.
+bool InTillRange(FVector2D P)const{
+ return (P-FVector2D(TillPoint())).Size()<=235.;
+}
 void PaymentInput(APlayerController* PC,bool Use,bool Give){
  FVector Eye;FRotator View;PC->GetPlayerViewPoint(Eye,View);
  const FVector To=(CardOrder()?PosPoint():TillPoint())-Eye;
- AtTill=To.Size()<178&&View.Vector().Dot(To.GetSafeNormal())>.85;
+ AtTill=CardOrder()?(To.Size()<178&&View.Vector().Dot(To.GetSafeNormal())>.85)
+                   :InTillRange(XY(PC->GetPawn()));
  ByBuyer=InCashRange(XY(PC->GetPawn()));
  if(TillOpen){
   if(Use){SetTill(PC,false);return;}
@@ -227,6 +232,6 @@ FString PaymentHint()const{
  }
  if(Pay!=Payment::Counting&&!ByBuyer)return TEXT("Para alışverişi için müşteriye yaklaş");
  if(Pay==Payment::Offered)return FString::Printf(TEXT("E   ·   Müşteriden %d TL al"),Tender);
- if(Pay==Payment::Counting)return AtTill?TEXT("E   ·   Kasayı aç"):TEXT("Sağdaki kasaya yaklaş ve bak");
+ if(Pay==Payment::Counting)return AtTill?TEXT("E   ·   Kasayı aç"):TEXT("Sağdaki kasaya yaklaş   ·   E ile aç");
  return FString::Printf(TEXT("R   ·   Müşteriye %d TL para üstü ver"),Selected);
 }
