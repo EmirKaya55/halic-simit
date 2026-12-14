@@ -167,7 +167,7 @@ void Freeze(APlayerController* PC,bool Stop){
 void BeginDay(APlayerController* PC){
  ArchiveDay();
  Freeze(PC,false);
- UpgradeSpend=0;TipTotal=0;if(Waiting>=0)Depart(Waiting,false);TeamBag=false;Tip={};FocusBuyer=-1;
+ UpgradeSpend=0;TipTotal=0;if(Waiting>=0)Depart(Waiting,false);ServiceOwner=-1;Tip={};FocusBuyer=-1;
  for(auto& Total:Goods.Today)Total=0;
  ++Day;Elapsed=0;Sold=0;Closed=false;Until=0;
  for(auto& Request:Requests)Request={};
@@ -276,7 +276,7 @@ void Run(APlayerController* PC,double Dt){
  UpdateSun();
  if(Elapsed>=Duration){
   ReleaseCart();
-  TeamBag=false;Tip={};FocusBuyer=-1;
+  ServiceOwner=-1;Tip={};FocusBuyer=-1;
   if(Stocking)UpdateStocking(PC,false,0);
   Station.ResetTools();
   ShowInventory();

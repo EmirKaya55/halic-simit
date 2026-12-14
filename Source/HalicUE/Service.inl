@@ -66,7 +66,7 @@ void Handle(APlayerController* PC,Action Key,bool AtCart){
  }
  if(Key==Action::Pick&&AtCart&&NeedNext()&&Stock>=Requested()&&Station.Sack&&Station.Tongs){
   if(!OpenGlass||Lift<.99)Say(TEXT("Ön camı aç"));
-  else {Until=0;Tip.Start(Waiting,Clock,Requests[Waiting].TipUntil);}
+  else {ServiceOwner=LocalSlot;Until=0;Tip.Start(Waiting,Clock,Requests[Waiting].TipUntil);}
  }
  if(Tip.Active()&&!Tip.Bagging&&Key==Action::Pack){
   Tip.Bagging=true;Tip.ReadyAt=FMath::Max(Clock,Tip.PickedAt+.34)+TipOrder::WrapSeconds;
@@ -77,9 +77,13 @@ void Handle(APlayerController* PC,Action Key,bool AtCart){
  }
 }
 void Serve(APlayerController* PC,bool AtCart,bool Simulate,bool Used=false){
- if(!Paying()){
+ if(!MyService()){
+  Station.ResetTools();CanHandOver=false;FocusBuyer=-1;
+  LookingGlass=ByTools=ByCart=false;ToolTarget=0;
+  if(Tip.Active())Rings[Stock-Tip.Reserved()]->SetActorHiddenInGame(true);
+ }else if(!Paying()){
  const bool Available=(AtCart||Simulate)&&!Stocking&&!PhoneOpen&&Stock>0&&Waiting>=0&&Elapsed<Duration;
- if(!Available&&Tip.Active()&&!TeamBag){Tip={};ShowInventory();Say(TEXT("Teslim edilmedi · Simit stokta kaldı"));}
+ if(!Available&&Tip.Active()){ServiceOwner=-1;Tip={};ShowInventory();Say(TEXT("Teslim edilmedi · Simit stokta kaldı"));}
  CanHandOver=Available&&Filled();
  FocusBuyer=Available?Waiting:-1;
  Action Key=Action::None;

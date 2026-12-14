@@ -95,7 +95,9 @@ struct Shop
   for(int I=0;I<48;++I)Rings[I]->SetActorHiddenInGame(I>=Stock);
  }
 #include "Goods.inl"
-bool TeamBag=false;
+// Session only. The cart is shared, the active customer's hands and controls are private.
+int ServiceOwner=-1,LocalSlot=0;
+bool MyService()const{return ServiceOwner<0||ServiceOwner==LocalSlot;}
 #include "Queue.inl"
 #include "Phone.inl"
 #include "Day.inl"
@@ -351,7 +353,10 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    if(Game.PhoneOpen){if(Game.Page==Halic::Shop::App::Home)Game.DrawPhone(HUD,Font,W,H);else if(Game.Page>=Halic::Shop::App::Bank)DrawBusiness(HUD,Canvas,W,H);else DrawCatalog(HUD,Canvas,W,H);return;}
    if(Game.TillOpen){if(Game.CardOrder())DrawPos(HUD,Canvas,W,H);else DrawTill(HUD,Canvas,W,H);return;}
    Room.Draw(HUD,Canvas,W,H);DrawInteractionHints(HUD,Canvas,W,H);
-   if(Game.Paying())DrawPayment(HUD,Canvas,W,H);else DrawCustomerRequests(HUD,Canvas,W,H);
+   if(!Game.MyService()){
+    HalicUI::FTextItem Busy(FString::Printf(TEXT("Oyuncu %d serviste"),Game.ServiceOwner+1),16*FMath::Min(W/1024.f,H/720.f),true,HalicUI::Gold);
+    const auto Size=Busy.Fit(Canvas,W*.45f);Canvas->DrawItem(Busy,(W-Size.X)*.5,H*.15);
+   }else if(Game.Paying())DrawPayment(HUD,Canvas,W,H);else DrawCustomerRequests(HUD,Canvas,W,H);
   }
   const float S=FMath::Min(W/620.f,H/640.f);
   const float PadX=16.f*S,PadY=8.f*S;

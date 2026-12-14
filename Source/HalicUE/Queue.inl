@@ -65,7 +65,7 @@ void Depart(int I,bool Served){
  R.Bought=Served;R.VisibleUntil=Clock+1.15;
  R.TipUntil=0;
  Walkers[I].Phase=.001;
- TeamBag=false;Goods.Extra=0;Waiting=-1;FocusBuyer=-1;Tip={};CanHandOver=false;
+ ServiceOwner=-1;Goods.Extra=0;Waiting=-1;FocusBuyer=-1;Tip={};CanHandOver=false;
 }
 void QueueStep(double Dt){
  if(Steps.IsEmpty())return;

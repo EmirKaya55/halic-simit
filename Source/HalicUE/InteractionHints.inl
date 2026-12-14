@@ -94,6 +94,7 @@ void DrawInteractionHints(AHUD* HUD,UCanvas* Canvas,float W,float H){
  auto Buyer=[&](FString Verb){
   Box(Game.Buyers[Game.Waiting]->GetActorLocation()+FVector(0,0,103),{19,24,45},TEXT("R"),Verb);
  };
+ if(!Game.MyService())return;
  if(Game.Paying()){
   if(Game.Pay==Halic::Shop::Payment::Counting&&Game.InTillRange(P)){
    if(Game.CardOrder())Mesh(Game.Terminal,TEXT("E"),TEXT("POS"));
@@ -130,7 +131,7 @@ void DrawInteractionHints(AHUD* HUD,UCanvas* Canvas,float W,float H){
   if(!Game.Station.Sack)Mesh(Game.Station.Bag,TEXT("2"),TEXT("Kese"));
  }
  if(!Near)return;
- if(Game.OpenGlass&&Game.Lift>=.99&&Game.NeedNext()&&Game.Station.Tongs&&Game.Station.Sack&&Game.Stock>=Game.Requested()&&Game.Stock>Game.Tip.Reserved()){
+ if(Game.OpenGlass&&Game.Lift>=.99&&Game.NeedNext()&&(Guest||(Game.Station.Tongs&&Game.Station.Sack))&&Game.Stock>=Game.Requested()&&Game.Stock>Game.Tip.Reserved()){
   auto R=Game.Rings[Game.Stock-1-Game.Tip.Reserved()]->GetComponentsBoundingBox(true);
   Box(R.GetCenter(),R.GetExtent(),TEXT("F"),TEXT("Simit al"));
  }else if(!Game.Tip.Active()&&(Guest||!Game.ToolTarget)){

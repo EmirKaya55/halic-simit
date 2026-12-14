@@ -88,7 +88,6 @@ void RestorePayment(uint32 Bits){
  for(int I=0;I<Requested();I++)Rings[Stock-1-I]->SetActorHiddenInGame(true);
 }
 void OfferPayment(){
- TeamBag=false;
  if(!Filled()||Paying())return;
  Pay=Payment::Offered;
  Tender=Due()==15?20:50;
@@ -153,6 +152,7 @@ bool InTillRange(FVector2D P)const{
  return (P-FVector2D(CardOrder()?PosPoint():TillPoint())).Size()<=235.;
 }
 void PaymentInput(APlayerController* PC,bool Use,bool Give){
+ if(!MyService())return;
  AtTill=InTillRange(XY(PC->GetPawn()));
  ByBuyer=InCashRange(XY(PC->GetPawn()));
  if(TillOpen){
@@ -194,6 +194,13 @@ void ShowMoney(APlayerController* PC,double Dt){
   Note->SetVisibility(false);
   if(Numerals)Numerals->SetVisibility(false);
   TapCard(Dt);return;
+ }
+ if(Paying()&&Pay!=Payment::Offered&&!MyService()){
+  Holding[Waiting]=Clock+8;
+  Note->SetVisibility(false);
+  if(Numerals)Numerals->SetVisibility(false);
+  Station.Grips[1]->SetVisibility(false);
+  return;
  }
  Note->SetVisibility(Paying()&&!TillOpen);
  if(Numerals)Numerals->SetVisibility(Paying()&&!TillOpen);

@@ -37,14 +37,14 @@ Steam oturumu Steam Networking Messages kullanır. Yerel ağ kodu veya Tailscale
 
 Herkes aynı Windows sürümünü açsın. Aynı yerel ağa bağlanın veya farklı evlerden oynarken Tailscale gibi ortak bir özel IPv4 ağı kullanın. Steam hesabı gerekmez. Oda UDP 27841 kullanır. Daveti yalnızca güvendiğin kişilerle paylaş. Yerel ağdaki oyun paketleri şifrelenmez.
 
-1. Meydandayken **F10** ile oda aç. Panoya kopyalanan HALIC14 kodunu arkadaşlarına özel mesajla gönder.
+1. Meydandayken **F10** ile oda aç. Panoya kopyalanan HALIC18 kodunu arkadaşlarına özel mesajla gönder.
 2. Birden çok ağ varsa **F9** sonraki adresle yeni bir kod kopyalar. Ortak ağdaki adresi kullan. **F10** aynı daveti tekrar kopyalar.
 3. Arkadaşların davet metnini kopyalayıp kendi oyunlarında **F11** tuşuna bassın. Ekranda bağlı oyuncu sayısı görünür.
 4. Ev sahibi **F8** ile odayı kapatır ve tek başına devam eder. Misafir **F8** ile kendi kaydına döner. Bağlantı kurulurken aynı tuş denemeyi iptal eder. Oda kapanırsa veya bağlantı 10 saniye boyunca kesilirse misafirler kendi oyunlarına döner.
 
 Ortak gün, kasa, stok ve yükseltmeler ev sahibinin kaydında kalır. Misafirin kendi kaydı ayrıdır. Telefon, ürün siparişleri, tezgâh taşıma, yükseltmeler ve ertesi güne geçme ev sahibindedir. Ev sahibi menüyü açınca servis durur.
 
-Misafirler pastane tezgâhında **E** ile simit siparişi verebilir. Kuryede **E** ile teslim alıp vitrinde **E** tuşunu basılı tutarak simitleri diz. Tezgâhta **E** camı açıp kapatır. Müşteri beklerken maşa ve kese otomatik gelir. **F** ile al, **sol tık** ile paketle ve adet tamamlanınca **R** ile ver. Nakit için **E** ile parayı al. Kasa yanında üst sıra rakamlarıyla para üstünü veya POS tutarını yazıp **Enter** ile onayla. **Backspace** son rakamı siler. Nakit para üstünü **R** ile ver.
+Misafirler pastane tezgâhında **E** ile simit siparişi verebilir. Kuryede **E** ile teslim alıp vitrinde **E** tuşunu basılı tutarak simitleri diz. Tezgâhta **E** camı açıp kapatır. Misafir ilk simidi F ile aldığında maşa ve kese eline gelir. İlk simidi alan oyuncu paketleme ve ödemeyi tamamlar. Diğer oyuncuların eline ürün veya para geçmez. Servis yapan misafir ayrılırsa teslim edilmemiş simitler vitrinde kalır, teslim edilmiş siparişin ödemesini ev sahibi tamamlar. Tüm oyuncular aynı sürümü kullanmalı. **F** ile al, **sol tık** ile paketle ve adet tamamlanınca **R** ile ver. Nakit için **E** ile parayı al. Kasa yanında üst sıra rakamlarıyla para üstünü veya POS tutarını yazıp **Enter** ile onayla. **Backspace** son rakamı siler. Nakit para üstünü **R** ile ver.
 
 ## Duraklatma ve ayarlar
 
