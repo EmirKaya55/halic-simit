@@ -251,6 +251,11 @@ struct FHalicRoom {
    else if(!G.OpenGlass)Hint=TEXT("E   Camı aç");
    else Hint=TEXT("F  Al   /   Sol tık  Keseye koy   /   R  Teslim");
   }
+  if(G.Stocking||G.Carried){
+   bool Placing=Near&&Cmd==6&&G.Stocking;
+   G.PlacementTime=Placing?FMath::Fmod(G.PlacementTime+Dt,.42):0.;
+   G.StockPose(PC,Placing);
+  }
   if(Cmd&&!Pending.Command){Pending.Id++;Pending.Command=Cmd;Pending.Value=Typed;Pending.Buyer=G.Waiting;}
   G.Label(0,FString::Printf(TEXT("%d. gün   |   %d TL   |   %d simit   |   %d satış"),G.Day,G.Cash,G.Stock-(G.Paying()?G.Requested():0),G.Sold));
   G.Label(1,Hint);G.Label(2,TEXT(""));G.Label(3,TEXT(""));

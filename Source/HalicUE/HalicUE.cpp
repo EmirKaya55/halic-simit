@@ -305,9 +305,12 @@ struct FTextItem : FCanvasTextItem
 }
 
 #include "Coop.inl"
+#include "ShopLife.inl"
 class FHalicModule final : public FDefaultGameModuleImpl {
  Halic::Shop Game;
  FHalicRoom Room;
+ FShopLife Life;
+ bool LifeTest=false;
  FDelegateHandle Handle,Overlay,TearDown;
 #include "DayUI.inl"
 #include "CustomerUI.inl"
@@ -315,7 +318,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
 #include "CatalogUI.inl"
 #include "PosUI.inl"
 #include "Pause.inl"
- void Finish(UWorld* W){if(Game.World.Get()==W){Game.Save();Room.Close();}}
+ void Finish(UWorld* W){if(Game.World.Get()==W){Life.Stop();Game.Save();Room.Close();}}
  void Draw(AHUD* HUD,UCanvas* Canvas){
   if(!Game.Ready||!HUD||Game.World.Get()!=HUD->GetWorld())return;
   // OnHUDPostRender supplies DebugCanvas, which is omitted from shipping captures.
@@ -361,7 +364,9 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    MenuTest=FParse::Param(FCommandLine::Get(),TEXT("HalicMenuTest"));
    Game.CardTest=FParse::Param(FCommandLine::Get(),TEXT("HalicPosTest"));
    Game.TillTest=Game.CardTest||FParse::Param(FCommandLine::Get(),TEXT("HalicCashTest"));
-   if(Game.Ready)Game.Resume(PC,Room.Testing||FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||MenuTest||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")));
+   LifeTest=FParse::Param(FCommandLine::Get(),TEXT("HalicLifeTest"));
+   if(Game.Ready)Game.Resume(PC,LifeTest||Room.Testing||FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||MenuTest||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")));
+   if(Game.Ready)Life.Init(Game,PC);
    PrevView=PC->GetControlRotation();Preferences(true);
   }
   if(Preview)Coast::Preview(W,PC);
@@ -369,10 +374,39 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   if(Game.Ready){
    if(FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))&&!Room.Backing)Room.Probe(Game,PC);
    const bool Menu=MenuInput(PC);
-   if(Room.Pump(Game,PC,FMath::Min(.25f,Delta),Menu)||Menu)return;
+   if(Room.Pump(Game,PC,FMath::Min(.25f,Delta),Menu)||Menu){
+    if(Room.Joined&&!Menu&&!Room.Backing)Life.Update(Game,PC,FMath::Min(.25f,Delta),Effects);
+    return;
+   }
   }
   const int Balance=Game.Cash;
-  if(Game.Ready){Game.Run(PC,FMath::Min(.25f,Delta));if(Game.Test)TestDay(PC);}
+  if(Game.Ready){Game.Run(PC,FMath::Min(.25f,Delta));Life.Update(Game,PC,FMath::Min(.25f,Delta),Effects,LifeTest);
+   if(Game.Test)TestDay(PC);
+   if(LifeTest){
+    static int Pass=0;
+    auto Shot=[](const TCHAR* Name){FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/Name),false,false);};
+    if(!Pass){
+     PC->GetPawn()->TeleportTo(FVector(-5965,Halic::Cart,275),FRotator::ZeroRotator,false,true);
+     PC->SetControlRotation(FRotator(0,0,0));Game.OpenGlass=false;Pass++;
+     Life.Sound(Game,0,true);
+    }else if(Pass==1&&Game.Clock>1){Shot(TEXT("LifeGlass.png"));Pass++;}
+    else if(Pass==2&&Game.Clock>2.5){PC->SetControlRotation(FRotator(-82,0,0));Pass++;}
+    else if(Pass==3&&Game.Clock>3){Shot(TEXT("LifeFeet.png"));Pass++;}
+    else if(Pass==4&&Game.Clock>3.5){PC->SetControlRotation(FRotator(0,0,0));Pass=40;}
+    else if(Pass==40&&Game.Clock>4){
+     PC->SetControlRotation(FRotator(0,0,0));Game.BeginStocking();Game.UpdateStocking(PC,true,.21);Life.Update(Game,PC,.01,Effects);Shot(TEXT("LifeRing.png"));Pass=5;
+    }else if(Pass==5&&Game.Clock>5){
+     Game.Stocking=false;Game.Stock=12;Game.Waiting=0;Game.Requests[0].Quantity=1;Game.Tender=100;
+     Game.Pay=Halic::Shop::Payment::Counting;Game.SetTill(PC,true);Pass++;
+    }else if(Pass==6&&Game.Clock>5.6){Game.TillButton(PC,3);Pass++;}
+    else if(Pass==7&&Game.Clock>5.85){Shot(TEXT("LifeCash.png"));Pass++;}
+    else if(Pass==8&&Game.Clock>7){
+     int Loaded=0;for(int N:Life.Len)if(N)Loaded++;
+     FString Result=FString::Printf(TEXT("Sounds=%d Dirt=%d Bill=%d Body=%d Ring=%d"),Loaded,Life.Dirt,Life.LastBill,Life.Vest!=nullptr,Game.Carried!=nullptr);
+     FFileHelper::SaveStringToFile(Result,*(FPaths::ProjectSavedDir()/TEXT("LifeQA.txt")));
+     Pass++;FPlatformMisc::RequestExit(false);
+    }
+   }}
 
   if(Game.Ready&&FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))){
    static int Stage=0;

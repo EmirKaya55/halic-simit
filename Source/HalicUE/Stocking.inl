@@ -2,7 +2,7 @@
 bool Stocking=false,StockingComplete=false;
 double PlacementTime=0;
 AStaticMeshActor* Carried=nullptr;
-TWeakObjectPtr<USkeletalMeshComponent> PlayerMesh;
+
 
 AStaticMeshActor* StockingProp(AActor* Source){
  auto* Original=Source->FindComponentByClass<UStaticMeshComponent>();
@@ -41,15 +41,7 @@ bool AtDisplay(APlayerController* PC)const{
 void UpdateStocking(APlayerController* PC,bool Placing,double Dt){
  constexpr double Interval=.42;
  if(Placing){
-  if(!Carried)Carried=StockingProp(Rings[0]);
-  if(!PlayerMesh.IsValid()){
-   TInlineComponentArray<USkeletalMeshComponent*> Meshes(PC->GetPawn());
-   for(auto* Mesh:Meshes){
-    if(!Mesh->DoesSocketExist(TEXT("hand_r")))continue;
-    PlayerMesh=Mesh;
-    if(Mesh->bOnlyOwnerSee)break;
-   }
-  }
+
   PlacementTime+=Dt;
   if(PlacementTime>=Interval){
    PlacementTime-=Interval;
@@ -61,13 +53,22 @@ void UpdateStocking(APlayerController* PC,bool Placing,double Dt){
    }
   }
  }else PlacementTime=0;
+ StockPose(PC,Placing);
+}
+void StockPose(APlayerController* PC,bool Placing){
+ if(Placing&&!Carried)Carried=StockingProp(Rings[0]);
  if(!Carried)return;
- const bool HoldingRing=Stocking&&Placing&&PlayerMesh.IsValid()&&PlacementTime>.06;
+ const bool HoldingRing=Stocking&&Placing&&PlacementTime>.01;
  Carried->SetActorHiddenInGame(!HoldingRing);
  if(HoldingRing){
-  auto* Source=Rings[0]->FindComponentByClass<UStaticMeshComponent>();
+  auto* Source=Rings[Stock]->FindComponentByClass<UStaticMeshComponent>();
+  FVector Eye;FRotator View;PC->GetPlayerViewPoint(Eye,View);
+  double T=FMath::SmoothStep(0.,.405,PlacementTime);
+  FVector From=Eye+View.RotateVector(FVector(41,19,-29));
+  FVector To=Source->Bounds.Origin;
+  FVector Path=FMath::Lerp(From,To,T)+FVector(0,0,22*FMath::Sin(T*UE_DOUBLE_PI));
   FTransform PoseInHand=Source->GetComponentTransform();
-  PoseInHand.AddToTranslation(PlayerMesh->GetSocketLocation(TEXT("hand_r"))-Source->Bounds.Origin);
+  PoseInHand.AddToTranslation(Path-To);
   Carried->SetActorTransform(PoseInHand);
  }
 }

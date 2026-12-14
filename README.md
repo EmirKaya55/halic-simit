@@ -80,6 +80,13 @@ Her 500 TL tamamlanmış satış için 1 puan kazanırsın. Bahşişler hariç t
 
 Bazı müşteriler simit yanında stoktaki bir üründen bir adet ister. Siparişte görünen ek ürün **R** ile kese tesliminde otomatik verilir. Kasa ve POS toplamı ek ürünü içerir.
 
+## Tezgâh animasyonları ve sesler
+
+- Tezgâhta **V** ile müşteriyi karşıla. Ödeme sırasında aynı tuşla afiyet dile. Müşteriler siparişlerini, ek ürünü ve ödeme biçimini seslendirir. Replikler Windows Türkçe Tolga sesiyle üretildi.
+- Kapalı ön camdaki izleri silmek için tezgâha yaklaşıp cama bak ve **C** tuşunu basılı tut. Satışlarla yeni izler oluşur. Temizlik oyuncuya özel görsel bir etkileşimdir, kazancı etkilemez.
+- Koliyi aldıktan sonra vitrinde **E** tuşunu basılı tut. Simitler elden rafa tek tek taşınır. Aşağı bakınca önlüğünü, pantolonunu ve adımlarını görebilirsin.
+- Kasa ekranında seçtiğin banknotlar para üstüne doğru hareket eder. Kasa açılışı, para sayma, kese hışırtısı, POS onayı, temizlik, raf ve konuşma sesleri ayarlardaki oyun sesi düzeyini kullanır.
+
 ## Hızlı servis
 
 1. Ön cama bak ve **E** ile yukarı kaydır. Aynı tuşla kapatabilirsin. Camın konumu kaydedilir.

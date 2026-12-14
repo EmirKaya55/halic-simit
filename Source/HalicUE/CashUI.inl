@@ -30,6 +30,14 @@ void DrawTill(AHUD* HUD,UCanvas* Canvas,float W,float H){
   Text(FString::FromInt(I+1),L+18,202,12,18,Cream);
   Text(FString::Printf(TEXT("%d TL"),Game.Bills[I]),L+48,237,20,86,Ink);
  }
+ if(Game.Selected&&Life.Time-Life.BillTime<.48&&Life.LastBill>0){
+  int K=0;while(K<4&&Game.Bills[K]!=Life.LastBill)++K;
+  const float P=FMath::SmoothStep(0.,.48,Life.Time-Life.BillTime);
+  float L=FMath::Lerp(25.f+106*K,422.f,P),T=185-42*P-8*FMath::Sin(P*UE_PI);
+  Box(L+3,T+4,96,46,Ink);Box(L,T,96,46,Palette[K]);
+  Box(L+5,T+5,86,2,Ink);Box(L+5,T+39,86,2,Ink);
+  Text(FString::Printf(TEXT("%d TL"),Life.LastBill),L+48,T+23,16,82,Ink);
+ }
  Text(Game.TillError.IsEmpty()?TEXT("Bahşiş ayrıca eklenir."):Game.TillError,285,288,15,514,Game.TillError.IsEmpty()?Muted:FLinearColor(1,.41,.27));
  Box(25,310,185,52,Hover==5?Gold:Border);
  Text(TEXT("Sil   ·   Backspace"),117,336,15,167,Hover==5?Ink:Cream);

@@ -1,0 +1,188 @@
+// Presentation only. Follow the same shop state for the owner and guests.
+struct FShopLife {
+ using Shop=Halic::Shop;
+ using Mesh=UProceduralMeshComponent;
+ TArray<uint8> AudioData;
+ int Off[20]{},Len[20]{};
+ struct Track {TWeakObjectPtr<UAudioComponent> Audio;double End=0;};
+ Track Tracks[6];
+ TArray<int> Speech;
+ int Volume=0,Buyer=-1,Sales=-1,Stock=-1,Counted=0,LastBill=0;
+ bool Drawer=false,Bagging=false,Paid=false,Approved=false;
+ double BillTime=-1,Time=0,Wipe=0,Stride=0,Motion=0,NextRub=0;
+ FVector Prev=FVector::ZeroVector;
+ Mesh *Vest=nullptr,*Leg[2]{},*Shoes[2]{},*Cloth=nullptr,*Dust[9]{};
+ void Stop(){
+  for(auto& T:Tracks)if(T.Audio.IsValid())T.Audio->Stop();
+ }
+ void Sound(Shop& G,int Id,bool Voice=false){
+  if(!Volume||Id<0||Id>=20||!Len[Id])return;
+  int N=Voice?0:1;
+  if(!Voice)for(int I=2;I<6;I++)if(Tracks[I].End<Tracks[N].End)N=I;
+  auto& T=Tracks[N];
+  if(T.Audio.IsValid())T.Audio->Stop();
+  auto* S=NewObject<USoundWaveProcedural>();
+  S->SetSampleRate(16000);S->NumChannels=1;S->Duration=INDEFINITELY_LOOPING_DURATION;
+  S->QueueAudio(AudioData.GetData()+Off[Id],Len[Id]);
+  T.Audio=UGameplayStatics::SpawnSound2D(G.World.Get(),S,Volume/100.f);
+  T.End=Time+Len[Id]/32000.+.10;
+ }
+ void Init(Shop& G,APlayerController* PC){
+  Stop();*this=FShopLife{};
+  Prev=PC->GetPawn()->GetActorLocation();
+  FFileHelper::LoadFileToArray(AudioData,*(FPaths::ProjectContentDir()/TEXT("Halic/ShopSounds.bin")));
+  int Pos=0;
+  for(int I=0;I<20&&Pos+4<=AudioData.Num();I++){
+   int Size=0;FMemory::Memcpy(&Size,AudioData.GetData()+Pos,4);Pos+=4;
+   if(Size<=0||Size>AudioData.Num()-Pos)break;
+   Off[I]=Pos;Len[I]=Size;Pos+=Size;
+  }
+  if(!G.Station.Bread)return;
+  auto Make=[&](Halic::PropMesh& P){
+   auto* M=Halic::ServingStation::Part<Mesh>(G.Station.Bread->GetOwner());
+   P.Build(M,G.Station.Bread->GetMaterial(0));M->SetCastShadow(false);M->SetVisibility(false);return M;
+  };
+  const FColor Wine(126,32,44),Gold(239,168,73),Pants(40,49,69),Boot(50,34,28);
+  Halic::PropMesh Body;
+  Body.Block({0,0,104},{29,39,31},Wine);
+  Body.Block({14,0,93},{4,39,21},Wine);
+  Body.Block({15,0,110},{2,40,3},Gold);
+  Body.Block({16,0,99},{2,23,10},FColor(93,24,34));
+  Body.Block({17,0,104},{1,24,1},Gold);
+  Vest=Make(Body);
+  TInlineComponentArray<USkeletalMeshComponent*> Meshes(PC->GetPawn());
+  for(auto* M:Meshes)if(M->DoesSocketExist(TEXT("hand_r"))){
+   M->SetCastHiddenShadow(true);M->SetOwnerNoSee(true);
+  }
+  for(int I=0;I<2;I++){
+   Halic::PropMesh Foot;
+   Foot.Block({0,0,66},{18,17,48},Pants);
+   Foot.Block({0,0,29},{15,15,41},Pants);
+   Leg[I]=Make(Foot);
+   Foot=Halic::PropMesh{};
+   Foot.Block({4,0,7},{26,14,11},Boot);
+   Foot.Block({6,0,2},{30,15,4},FColor(27,25,27));
+   for(int J=0;J<3;J++)Foot.Block({6.+3*J,0,12.7},{1,10,1},FColor(200,181,153));
+   Shoes[I]=Make(Foot);
+  }
+  Halic::PropMesh Rag;
+  Rag.Block({0,0,0},{2,22,14},FColor(36,137,150));
+  for(int I:{-1,1})Rag.Block({-1.1,8.*I,0},{.4,1,14},FColor(219,241,211));
+  for(int I=-3;I<=3;I++)Rag.Block({-1.,2.*I,0},{1,1,13},FColor(52,156,162));
+  Cloth=Make(Rag);
+  for(auto& M:Dust){
+   Halic::PropMesh Spot;
+   for(int J=0;J<5;J++)Spot.Block({0.,J*1.5,FMath::Sin(J*4.)*1.7},{.4,1.3,.65},FColor(194,145,78));
+   M=Make(Spot);
+  }
+ }
+ void BodyPose(APlayerController* PC,double Dt){
+  FVector Eye;FRotator View;PC->GetPlayerViewPoint(Eye,View);
+  const FVector P=PC->GetPawn()->GetActorLocation();
+  const double D=FVector::Dist2D(P,Prev);
+  const FRotator Facing(0,View.Yaw,0);
+  const FVector Local=Facing.UnrotateVector(P-Prev);
+  Prev=P;
+  Stride+=FMath::Min(D,35.)*.049;
+  Motion=FMath::FInterpTo(Motion,FMath::Clamp(D/FMath::Max(.01,Dt)/200.,0.,1.),Dt,12.);
+  const double Floor=P.Z-PC->GetPawn()->GetSimpleCollisionHalfHeight();
+  const FVector Base=FVector(Eye.X,Eye.Y,Floor)-Facing.Vector()*25;
+  bool Show=FRotator::NormalizeAxis(View.Pitch)<-22;
+  Vest->SetVisibility(Show);
+  Vest->SetWorldLocationAndRotation(Base+FVector(0,0,.42*FMath::Sin(Time*3)),Facing);
+  for(int I=0;I<2;I++){
+   auto* M=Leg[I];M->SetVisibility(Show);
+   double Wave=Stride+I*UE_DOUBLE_PI;
+   double Swing=Motion*FMath::Sin(Wave)*(Local.X<0?-1:1);
+   FRotator Tilt(15.+12.*Swing,View.Yaw,0);
+   FVector Hip=Base+Facing.RotateVector(FVector(0,I?10:-10,88));
+   FVector Ankle=Hip-Tilt.RotateVector(FVector(0,0,88));
+   Ankle.Z=Floor+Motion*5*FMath::Max(0.,FMath::Cos(Wave));
+   Shoes[I]->SetVisibility(Show);
+   Shoes[I]->SetWorldLocationAndRotation(Ankle,Facing);
+   M->SetWorldScale3D(FVector(1.,1.,(Hip-Ankle).Size()/88.));
+   M->SetWorldLocationAndRotation(Ankle,Tilt);
+  }
+ }
+ int Dirt=3;
+ bool WasCleaning=false;
+ void Reach(Shop& G,FVector Eye,FRotator View,FVector Target){
+  auto* Grip=G.Station.Grips[1];
+  const FVector From=Eye+View.RotateVector(FVector(-5,26,-42));
+  const FRotator Aim=(Target-From).Rotation();
+  Grip->SetVisibility(true);
+  Grip->SetWorldScale3D(FVector(FMath::Max(.82,(Target-From).Size()/33.),.96,.96));
+  Grip->SetWorldLocationAndRotation(Target-Aim.Vector()*6,Aim);
+ }
+ void Clean(Shop& G,APlayerController* PC,double Dt,bool Test){
+  FVector Eye;FRotator View;PC->GetPlayerViewPoint(Eye,View);
+  FVector Center=FVector(-5846,Halic::Cart,343)+FVector(G.CartOffset,0);
+  const bool Can=!G.Stocking&&!G.Paying()&&!G.Tip.Active()&&!G.Pushing&&!G.PhoneOpen&&G.Lift<.01&&
+    FVector::Dist(Eye,Center)<192&&View.Vector().Dot((Center-Eye).GetSafeNormal())>.67;
+  bool Work=Can&&Dirt&&(Test||PC->IsInputKeyDown(EKeys::C));
+  auto* Grip=G.Station.Grips[1];
+  if(WasCleaning&&!Work&&!G.Paying()&&!G.Station.Tongs)Grip->SetVisibility(false);
+  WasCleaning=Work;Cloth->SetVisibility(Work);
+  if(Can&&Dirt&&!Work&&G.Clock>=G.Until)G.Label(2,TEXT("C basılı tut   ·   Tezgâh camını sil"));
+  if(Work){
+   G.Station.ResetTools();
+   Wipe=FMath::Min(1.,Wipe+Dt/1.65);
+   if(Time>=NextRub){NextRub=Time+.34;Sound(G,18);}
+   const double A=Wipe*6*UE_DOUBLE_PI;
+   FVector At=Center+FVector(-2,-72+144*Wipe,15*FMath::Sin(A));
+   Cloth->SetWorldLocationAndRotation(At,FRotator(0,0,12*FMath::Cos(A)));
+   Reach(G,Eye,View,At+FVector(-3,0,0));
+   if(Wipe>=1){Dirt=0;G.Say(TEXT("Tezgâh tertemiz"));}
+  }else Wipe=0;
+  for(int I=0;I<9;I++){
+   auto* M=Dust[I];int K=(I*5)%9;
+   M->SetVisibility(I<Dirt&&Wipe<(K+1)/10.);
+   M->SetWorldLocation(Center+FVector(0,-66.+16*K,66*FMath::SmoothStep(0.,1.,G.Lift)+11*FMath::Sin((K+1)*.6*UE_DOUBLE_PI)));
+  }
+ }
+ void Update(Shop& G,APlayerController* PC,double Dt,int FX,bool Test=false){
+  Time+=Dt;Volume=FX;
+  for(auto& T:Tracks)if(T.Audio.IsValid()){
+   if(Time>=T.End||!Volume){T.Audio->Stop();T.Audio.Reset();}
+   else T.Audio->SetVolumeMultiplier(Volume/100.f);
+  }
+  if(!Vest||G.Closed)return;
+  BodyPose(PC,Dt);
+  FVector Eye;FRotator View;PC->GetPlayerViewPoint(Eye,View);
+  bool Near=FVector::Dist(Eye,FVector(Halic::SalesCounter+G.CartOffset,335))<520;
+  if(!Near||!FX)Speech.Reset();
+  if(G.Waiting!=Buyer){
+   Buyer=G.Waiting;
+   if(Buyer>=0&&Near&&!G.Paying()){
+    Speech.Add(G.Requested()-1);
+    if(G.Extra())Speech.Add(6+G.Extra());
+   }
+  }
+  if(G.Paying()&&!Paid&&Near){Speech.Reset();Speech.Add(G.CardOrder()?3:4);}
+  Paid=G.Paying();
+  if(Sales>=0&&G.Sold>Sales){
+   Dirt=FMath::Min(9,Dirt+2);
+   if(Near){Speech.Reset();Speech.Add(5+G.Sold%2);Speech.Add(12);}
+  }
+  Sales=G.Sold;
+  if(PC->WasInputKeyJustPressed(EKeys::V)&&Near){Speech.Insert(G.Paying()?12:13,0);}
+  if(Speech.Num()&&Time>=Tracks[0].End){Sound(G,Speech[0],true);Speech.RemoveAt(0);}
+  bool Open=G.TillOpen&&!G.CardOrder();
+  if(Open&&!Drawer)Sound(G,14);
+  Drawer=Open;
+  if(Open&&G.Selected>Counted){LastBill=G.Selected-Counted;BillTime=Time;Sound(G,17);}
+  Counted=G.Selected;
+  bool Beep=Paid&&G.CardOrder()&&G.TapTime>=.94;
+  if(Beep&&!Approved&&Near)Sound(G,15);
+  Approved=Beep;
+  if(!Bagging&&G.Tip.Bagging&&Near)Sound(G,16);
+  Bagging=G.Tip.Bagging;
+  if(Stock>=0&&G.Stock>Stock&&Near)Sound(G,19);
+  Stock=G.Stock;
+  Clean(G,PC,Dt,Test);
+  if(G.Stocking&&G.Carried&&!G.Carried->IsHidden()){
+   const auto At=G.Carried->GetStaticMeshComponent()->Bounds.Origin;
+   Reach(G,Eye,View,At+FVector(-6,4,-2));
+  }
+ }
+};
