@@ -89,6 +89,12 @@ void DrawInteractionHints(AHUD* HUD,UCanvas* Canvas,float W,float H){
  };
  auto Collect=[&](){
  const auto Offset=FVector(Game.CartOffset,0);
+ if(!Game.Visiting()&&!Game.Pushing){
+  const int Pet=Game.PetFocus(PC);
+  if(Pet>=0){
+   for(const auto& A:Life.Wildlife.Flock)if(A.Id==Pet)Mesh(A.Body,TEXT("K"),TEXT("Sev   ·   H  Simit ver"));
+  }else for(const auto& A:Life.Wildlife.Flock)if(A.Kind==3&&PC->GetControlRotation().Vector().Dot((A.Body->GetComponentLocation()-PC->GetPawn()->GetActorLocation()).GetSafeNormal())>.95){Mesh(A.Body,TEXT("T"),TEXT("Simit at"));break;}
+ }
  const bool Guest=Room.Joined;
  const bool Near=Game.AtDisplay(PC);
  auto Buyer=[&](FString Verb){

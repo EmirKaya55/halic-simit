@@ -9,14 +9,14 @@ struct FHalicRoom {
   bool Valid()const{return FMath::Abs(X)<100000&&FMath::Abs(Y)<100000&&FMath::Abs(Z)<50000&&FMath::Abs(Yaw)<720;}
   FVector At()const{return {X,Y,Z};}
  };
- struct Header {FGuid Key;uint32 Magic=0x48431801,Seq=0;};
+ struct Header {FGuid Key;uint32 Magic=0x48432000,Seq=0;};
  struct Input {
   Header H;Body Me;uint32 Id=0;int32 Command=0,Value=0,Buyer=-1,Tools=0;
  };
  struct Frame {
   Header H;Shop::Record Data;Body All[4];
-  uint32 Ack=0;int32 Visitors=0,Owner=-1,Slot=0,Mask=0,Pause=0,Picked=0,Bagging=0;
-  float Remaining=0,Tap=0;
+  uint32 Ack=0,Rejected=0;int32 Visitors=0,Owner=-1,Slot=0,Mask=0,Pause=0,Picked=0,Bagging=0;
+  float Remaining=0,Tap=0;Shop::Visit Treat{};float Delays[5]{};
  };
  static_assert(sizeof(Frame)<1200);
 #include "SteamRoom.inl"
@@ -24,7 +24,7 @@ struct FHalicRoom {
   Endpoint Addr;
   Body Where;
   double Seen=0;
-  uint32 Last=0,Ack=0;
+  uint32 Last=0,Ack=0,Rejected=0;
   int Tools=0;
   AStaticMeshActor* Parts[11]{};
   FVector Smooth=FVector::ZeroVector;
@@ -73,7 +73,7 @@ struct FHalicRoom {
    if(QA)Addresses.Add(TEXT("127.0.0.1"));
   }else{
    FString Left,Right;bool Valid=false;
-   if(Code.Len()>80||!Code.TrimStartAndEnd().StartsWith(TEXT("HALIC20-"))){Tell(TEXT("Önce HALIC20 davetini kopyala"));return false;}
+   if(Code.Len()>80||!Code.TrimStartAndEnd().StartsWith(TEXT("HALIC21-"))){Tell(TEXT("Önce HALIC21 davetini kopyala"));return false;}
    Code=Code.TrimStartAndEnd().Mid(8);
    if(Code.Split(TEXT("-"),&Left,&Right)&&FGuid::ParseExact(Right,EGuidFormats::Digits,Key)&&Key.IsValid())Addr->SetIp(*Left,Valid);
    if(!Valid||!Private(IP(*Addr))){Tell(TEXT("Davet geçersiz · Aynı ağ veya VPN gerekli"));return false;}
@@ -88,7 +88,7 @@ struct FHalicRoom {
   Host=Hosting;Mask=1;Started=LastSeen=FPlatformTime::Seconds();
   Pending.H.Key=Key;MessageUntil=0;return true;
  }
- FString Invite()const{return TEXT("HALIC20-")+Addresses[Index]+TEXT("-")+Key.ToString(EGuidFormats::Digits);}
+ FString Invite()const{return TEXT("HALIC21-")+Addresses[Index]+TEXT("-")+Key.ToString(EGuidFormats::Digits);}
  void Copy(){
   FPlatformApplicationMisc::ClipboardCopy(*Invite());
   Tell(TEXT("Davet kopyalandı · ")+Addresses[Index]+TEXT(" · F9 adres değiştir"));
@@ -103,6 +103,10 @@ struct FHalicRoom {
   int32 Bytes=0;Socket->SendTo(reinterpret_cast<const uint8*>(&Packet),sizeof(T),Bytes,Addr);
  }
  void Action(Shop& G,const Input& In,APlayerController* PC,int Sender){
+  if(In.Command>=10&&In.Command<=12){
+   if(Paused||!G.Meet(In.Command,In.Value,Sender,In.Me.At(),In.Me.Yaw))Players[Sender].Rejected=In.Id;
+   return;
+  }
   if(G.ServiceOwner>=0&&G.ServiceOwner!=Sender)return;
   if(G.Closed||G.Pushing||G.PhoneOpen||Paused||!In.Command)return;
   const FVector2D P(In.Me.X,In.Me.Y);
@@ -168,7 +172,7 @@ struct FHalicRoom {
    auto& P=Players[I];
    if(P.Addr&&(Now-P.Seen>8||(P.Addr.User&&!Member(P.Addr.User)))){
     if(G.ServiceOwner==I)ReleaseService(G);
-    P.Addr.Reset();P.Last=P.Ack=0;P.Tools=0;Mask&=~(1<<I);
+    P.Addr.Reset();P.Last=P.Ack=P.Rejected=0;P.Tools=0;Mask&=~(1<<I);
    }
   }
   for(int I=0;I<12;I++)if(G.Walkers[I].Visits)F.Visitors|=1<<I;
@@ -176,19 +180,23 @@ struct FHalicRoom {
   G.Snapshot(F.Data,PC);
   F.Picked=G.Tip.Reserved();F.Bagging=G.Tip.Bagging;F.Remaining=FMath::Clamp(G.Tip.ReadyAt-G.Clock,0.,1.);
   F.Tap=G.TapTime;
+  if(G.Visiting()){F.Treat=G.Treat;F.Treat.Age=G.Clock-G.VisitStart;}
+  for(int I=0;I<5;I++)F.Delays[I]=G.Delays[I];
   for(int I=0;I<4;I++){
    auto& P=Players[I];
    F.All[I]=P.Where;
   }
   F.Mask=Mask;
   for(int I=1;I<4;I++)if(Players[I].Addr){
-   F.Slot=I;F.Ack=Players[I].Ack;Send(F,Players[I].Addr);
+   F.Slot=I;F.Ack=Players[I].Ack;F.Rejected=Players[I].Rejected;Send(F,Players[I].Addr);
   }
  }
  void Apply(Shop& G,APlayerController* PC,const Frame& F,double Now){
   const auto& R=F.Data;
   if(F.H.Seq<=LastFrame||F.Slot<1||F.Slot>3||R.Version!=9||!G.ValidRecord(R)||R.Unloading>1)return;
   for(auto& B:F.All)if(!B.Valid())return;
+  if(!F.Treat.Valid())return;
+  for(float T:F.Delays)if(!(T>=0&&T<1.e7))return;
   if(F.Owner< -1||F.Owner>3||F.Picked<0||F.Picked>3||F.Picked>R.Count||!(F.Remaining>=0&&F.Remaining<=1)||!(F.Tap>=0&&F.Tap<2.35))return;
   if(!Joined){
    G.Save();G.NoSave=true;Joined=true;
@@ -198,8 +206,11 @@ struct FHalicRoom {
    PC->GetPawn()->TeleportTo(G.Home+FVector(0,(F.Slot-2)*85.,0),G.HomeView,false,false);
   }
   LastSeen=Now;LastFrame=F.H.Seq;Mask=F.Mask;Slot=F.Slot;Paused=F.Pause!=0;
+  G.Treat=F.Treat;G.VisitStart=G.Clock-F.Treat.Age;
+  for(int I=0;I<5;I++)G.Delays[I]=F.Delays[I];
   G.LocalSlot=Slot;G.ServiceOwner=F.Owner;
   const bool OpenCheckout=Pending.Command==7&&Pending.Id<=F.Ack&&Pending.Buyer==R.Client&&F.Owner==Slot;
+  if(Pending.Command>=10&&F.Rejected==Pending.Id)Tell(Pending.Command==12?TEXT("Açık bir zemine doğru tekrar dene"):TEXT("Hayvana yaklaş ve tekrar dene"));
   if(Pending.Id<=F.Ack)Pending.Command=0;
   for(int I=0;I<4;I++)Players[I].Where=F.All[I];
   G.OnDuty=!(R.Reserved&Shop::Preparing);
@@ -305,6 +316,12 @@ struct FHalicRoom {
    bool Placing=Near&&Cmd==6&&G.Stocking;
    G.PlacementTime=Placing?FMath::Fmod(G.PlacementTime+Dt,.42):0.;
    G.StockPose(PC,Placing);
+  }
+  if(int Mode=G.AnimalKey(PC)){
+   int Target=G.PetFocus(PC);
+   FString Reason=G.VisitError(Mode,Target);
+   if(!Reason.IsEmpty())Tell(Reason);
+   else if(!Pending.Command){Pending.Id++;Pending.Command=Mode;Pending.Value=Target;Pending.Buyer=-1;}
   }
   if(Cmd&&!Pending.Command){Pending.Id++;Pending.Command=Cmd;Pending.Value=Typed;Pending.Buyer=G.Waiting;}
   const int Minutes=420+int(G.Elapsed*3);

@@ -4,7 +4,7 @@ Haliç kıyısında geçen, birinci şahıs kameralı simitçilik oyunu. Pastane
 
 ![Haliç meydanı](docs/Halic-Meydan.png)
 
-Meydanda kediler ve köpekler dolaşır, güvercinler yem arar. Martılar kıyı boyunca süzülür. Hayvanlar şehir animasyonuyla birlikte hareket eder ve oyuncunun yolunu kapatmaz.
+Meydanda kediler ve köpekler dolaşır, güvercinler yem arar. Martılar kıyı boyunca süzülür. Hayvanlar şehir animasyonuyla birlikte hareket eder ve oyuncunun yolunu kapatmaz. Besleme başına vitrinden bir simit düşer. Müşterinin siparişi ve yeni koli bütçesi korunur. Aynı anda bir hayvan etkileşimi yapılabilir.
 
 ## Windows'ta oyna
 
@@ -23,6 +23,8 @@ Açılışta ana menü gelir. **Devam Et** son sağlam kaydın gününü, saatin
 | Sol tık | Sağ alttaki telefonda Sipariş veya Geliştirme uygulamasını aç. İşlem düğmesine tıkla. Alt çubuktan geri dön veya kapat. |
 | G | Arabanın önüne veya arkasına yaklaşarak tut. WASD ile it, tekrar G ile bırak. |
 | F / R | Arabada müşteri için simit hazırla / teslim et |
+| K / H | Yakındaki kedi veya köpeğe bakıp K ile sev, H ile simit ver |
+| T | Açık zemine simit at, martılar gelip yesin |
 | B | Tezgâhta mesaiyi başlat veya 19.00’da günü kapat |
 | Enter | Gün sonu ekranından ertesi sabaha geç |
 | Esc | Duraklat, alt menüden geri dön veya oyuna devam et |
@@ -44,7 +46,7 @@ Steam oturumu Steam Networking Messages kullanır. Yerel ağ kodu veya Tailscale
 
 Herkes aynı Windows sürümünü açsın. Aynı yerel ağa bağlanın veya farklı evlerden oynarken Tailscale gibi ortak bir özel IPv4 ağı kullanın. Steam hesabı gerekmez. Oda UDP 27841 kullanır. Daveti yalnızca güvendiğin kişilerle paylaş. Yerel ağdaki oyun paketleri şifrelenmez.
 
-1. Meydandayken **F10** ile oda aç. Panoya kopyalanan HALIC20 kodunu arkadaşlarına özel mesajla gönder.
+1. Meydandayken **F10** ile oda aç. Panoya kopyalanan HALIC21 kodunu arkadaşlarına özel mesajla gönder.
 2. Birden çok ağ varsa **F9** sonraki adresle yeni bir kod kopyalar. Ortak ağdaki adresi kullan. **F10** aynı daveti tekrar kopyalar.
 3. Arkadaşların davet metnini kopyalayıp kendi oyunlarında **F11** tuşuna bassın. Ekranda bağlı oyuncu sayısı görünür.
 4. Ev sahibi **F8** ile odayı kapatır ve tek başına devam eder. Misafir **F8** ile kendi kaydına döner. Bağlantı kurulurken aynı tuş denemeyi iptal eder. Oda kapanırsa veya bağlantı 10 saniye boyunca kesilirse misafirler kendi oyunlarına döner.

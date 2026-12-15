@@ -31,7 +31,7 @@ struct FQuayWildlife {
   Mesh *Body=nullptr,*Head=nullptr,*Tail=nullptr,*Feet[4]{},*Wings[2]{};
   FVector2D Center;
   double Radius=0,Scale=1,Phase=0;
-  int Kind=0;
+  int Kind=0,Id=0;
  };
  TArray<Animal> Flock;
  Mesh* Make(Shop& G,const Shape& S){
@@ -125,6 +125,8 @@ struct FQuayWildlife {
      W.Face(V(X,46,3.3),V(X-3,46,3),V(X-10,64-K*2.,0),V(X-8,65-K*2.,0),Ink,true);
     }
     A.Wings[(S+1)/2]=Make(G,W);
+    Shape L;L.Cone({0,0,0},{0,0,-9},1.,.75,Sun);L.Oval({2,0,-9},{3,1.6,.64},Sun);
+    A.Feet[(S+1)/2]=Make(G,L);A.Feet[(S+1)/2]->SetVisibility(false);
    }else{
     B.Oval({-3,4.5*S,1},{12,3.3,5.6},Wing,14);
     for(int K=0;K<2;K++)B.Oval({-5.-K*3,7.*S,1.-K},{1.1,.8,4},Ink,25);
@@ -155,7 +157,7 @@ struct FQuayWildlife {
   const FVector2D Sites[]={{-5260,-3660},{-6200,-2750},{-4690,-4470},{-5200,-2580},{-5650,-4740},
     {-6150,-4150},{-6180,-4260},{-6280,-4100},{-5380,-3140},{-5230,-3090},{-5340,-3010}};
   for(int I=0;I<16;I++){
-   Animal A;
+   Animal A;A.Id=I;
    A.Kind=I<3?0:I<5?1:I<11?2:3;
    A.Scale=A.Kind==0?.92+.06*I:A.Kind==1?1.48+.12*(I-3):A.Kind==2?.82:1.18;
    A.Phase=I*2.401+3.;
@@ -175,12 +177,85 @@ struct FQuayWildlife {
    if(A.Kind<2)Pet(G,A,I);else Bird(G,A,I);
    Flock.Add(A);
   }
-  Move(G);
+  BuildTreats(G);Move(G);
+ }
+ Mesh *Sleeve=nullptr,*Snack=nullptr,*Palm=nullptr,*Love=nullptr,*Crumbs[8]{};
+ void BuildTreats(Shop& G){
+  Shape Ring,Hand,Heart;
+  for(int I=0;I<24;I++){
+   const double Angle=I*Tau/24;
+   const FVector P(8*FMath::Cos(Angle),8*FMath::Sin(Angle),0);
+   Ring.Oval(P,{2.6,2.6,2.3},I%2?FColor(197,99,38):FColor(217,130,56));
+   Ring.Oval(P+FVector(0,0,2.2),{.36,.64,.24},Milk);
+  }
+  Snack=Make(G,Ring);
+  for(auto& M:Crumbs){
+   Shape Bit;Bit.Oval({0,0,0},{3.8,2.7,2.5},{203,112,45});Bit.Oval({1,0,1.1},{2.8,2,1.6},Milk);M=Make(G,Bit);
+  }
+  const FColor Skin(227,169,125),Red(240,58,93);
+  Hand.Oval({0,0,0},{6,4.4,2.15},Skin);
+  for(int I=0;I<4;I++)Hand.Oval({6.,I*2.-3,0},{5.-FMath::Abs(I-1.5),1.05,1.18},Skin);
+  Hand.Oval({1,-4,0},{4.1,1.9,1.6},Skin);
+  Shape Arm;
+  Arm.Cone({0,0,0},{40,0,0},7,4.3,{44,104,116});
+  Arm.Cone({37,0,0},{41,0,0},4.6,4.4,{28,66,78});
+  Sleeve=Make(G,Arm);
+  Palm=Make(G,Hand);
+  for(int S:{-1,1})Heart.Oval({0,2.7*S,2},{2.4,3.7,3.8},Red);
+  Heart.Cone({0,0,1},{0,0,-6},5.7,.3,Red);
+  Love=Make(G,Heart);
+ }
+ void AnimateTreat(Shop& G,double Age){
+  const auto& Event=G.Treat;
+  const int Mode=G.Visiting()?Event.Mode:0;
+  const bool Toss=Mode==12,Feed=Toss||Mode==11;
+  const double Land=Toss?.84:.42,Bite=Toss?2.55:1.04;
+  Snack->SetVisibility(Feed&&Age<Bite);
+  if(Feed&&Age<Bite){
+   double T=FMath::Clamp(Age/Land,0.,1.);
+   FVector P=FMath::Lerp(Event.Source(),Event.Food(),T);
+   P.Z+=(Toss?455:55)*T*(1-T);
+   Snack->SetWorldLocationAndRotation(P,FRotator(0,360*T,Toss?360*T:0));
+  }
+  for(int J=0;J<8;J++){
+   const bool Show=Feed&&Age>=Bite&&Age<Bite+(J+1)*(Toss?.235:.21);
+   Crumbs[J]->SetVisibility(Show);
+   if(Show){
+    const double A=J*Tau/8;
+    Crumbs[J]->SetWorldLocationAndRotation(Event.Food()+FVector(FMath::Cos(A),FMath::Sin(A),0)*(Toss?13.:6.),FRotator(0,J*45,0));
+   }
+  }
+  const bool Stroke=Mode==10&&Event.Player==G.LocalSlot;
+  Sleeve->SetVisibility(Stroke);Palm->SetVisibility(Stroke);Love->SetVisibility(Mode==10&&Age>.25);
+  if(Mode==10){
+   const auto Pet=G.PetAt[Event.Target];
+   const double Scale=Event.Target<3?1.:1.6;
+   const FRotator Facing(0,Event.Yaw,0);
+   const double Mix=FMath::SmoothStep(0.,.38,Age)*(1-FMath::SmoothStep(1.75,2.2,Age));
+   const FVector Top=Pet+Facing.RotateVector(FVector(16+7*FMath::Sin(Age*9),0,30)*Scale);
+   if(Stroke){
+    auto* PC=G.World->GetFirstPlayerController();
+    FVector Eye;FRotator View;PC->GetPlayerViewPoint(Eye,View);
+    const FVector Start=Eye+View.RotateVector(FVector(6,24,-32));
+    const FVector End=FMath::Lerp(Start+View.Vector()*10,Top,Mix);
+    const FVector Wrist=End-FRotator(0,Event.Yaw+180,0).Vector()*4;
+    Sleeve->SetWorldTransform(FTransform((Wrist-Start).Rotation(),Start,FVector((Wrist-Start).Size()/40,1,1)));
+    Palm->SetWorldLocationAndRotation(End,FRotator(-9,Event.Yaw+180,4));
+   }
+   Love->SetWorldLocationAndRotation(Pet+Facing.RotateVector(FVector(0,20,39*Scale+Age*11)),FRotator(38,Event.Yaw,0));
+   Love->SetWorldScale3D(FVector(Mix*(1+.13*FMath::Sin(10*Age))));
+  }
  }
  void Move(Shop& G){
   const double Seconds=G.City.IsValid()?G.City->GetCurrentTime().AsSeconds():G.Clock;
-  const double U=Seconds*Tau/54.;
+  const double Age=FMath::Max(0.,G.Clock-G.VisitStart);
+  const auto& Event=G.Treat;
   for(auto& A:Flock){
+   const bool Petting=G.Visiting()&&Event.Target==A.Id;
+   const double Delay=A.Id<5?G.Delays[A.Id]-(Petting?Event.Length()-Age:0.):0.;
+   const double U=(Seconds-Delay)*Tau/54.;
+   const double Ease=Petting?FMath::SmoothStep(0.,.36,Age)*(1.-FMath::SmoothStep(Event.Length()-.45,Event.Length(),Age)):0.;
+   const double Eat=Event.Mode==11?Ease*FMath::SmoothStep(.3,.85,Age):0.;
    const bool Gull=A.Kind==3,Pigeon=A.Kind==2,Dog=A.Kind==1;
    const double D=FMath::Sin(A.Phase)<0?-1.:1.;
    const double Q=U*(Gull?2:Pigeon?2:1)+A.Phase;
@@ -192,20 +267,45 @@ struct FQuayWildlife {
    FVector2D Offset=FVector2D(P)-FVector2D(-5800,Halic::Cart)-G.CartOffset;
    if(!Gull&&Offset.Size()<312)P+=FVector(Offset.GetSafeNormal(),0)*(312-Offset.Size());
    const double Step=Angle*D*FMath::RoundToDouble(Tau*A.Radius/(A.Scale*(Pigeon?16.:38.)));
-   const double Motion=FMath::Min(1.,Run*1.7);
+   const double Motion=FMath::Min(1.,Run*1.7)*(1-Ease);
    const double Beat=U*146+A.Phase;
    const double Flap=FMath::SmoothStep(-.1,.65,FMath::Cos(5*Q));
    const double Bob=Gull?0.:Motion*FMath::Square(FMath::Sin(Step))*.95;
    if(Gull)P.Z=670+780*FMath::SmoothStep(2350.,4300.,-P.Y)+65*FMath::Sin(Q*2)+16*(A.Phase-29)+Flap*3*FMath::Sin(Beat);
-   const FRotator Base(Gull?4*FMath::Cos(Q*2)-D*C*25*FMath::SmoothStep(2350.,3150.,-P.Y)*(1-FMath::SmoothStep(3350.,4300.,-P.Y)):0,FMath::RadiansToDegrees(Angle)+90*D,Gull?12*D:0);
+   FRotator Base(Gull?4*FMath::Cos(Q*2)-D*C*25*FMath::SmoothStep(2350.,3150.,-P.Y)*(1-FMath::SmoothStep(3350.,4300.,-P.Y)):0,FMath::RadiansToDegrees(Angle)+90*D,Gull?12*D:0);
+   if(A.Id<5){
+    Base.Yaw+=FRotator::NormalizeAxis(Event.Yaw-Base.Yaw)*Ease;
+    G.PetAt[A.Id]=P+FVector(0,0,25*A.Scale);
+   }
+   double Landing=0,Pecking=0;
+   if(Gull&&G.Visiting()&&Event.Mode==12&&A.Id<=12){
+    const double Side=A.Id==11?1.:-1.;
+    const double T=Age-(Side<0?.22:0.);
+    Landing=FMath::SmoothStep(.15,2.3,T)*(1-FMath::SmoothStep(4.48,6.7,T));
+    Pecking=FMath::SmoothStep(2.18,2.6,T)*(1-FMath::SmoothStep(4.15,4.5,T))*(.5+.5*FMath::Cos(T*16));
+    const FVector Spot=Event.Food()+FRotator(0,Event.Yaw,0).RotateVector({0,27*Side,15});
+    const double Approach=(Spot-P).Rotation().Yaw;
+    const double Yaw=Event.Yaw-Side*90;
+    const double Turn=Approach+FRotator::NormalizeAxis(Yaw-Approach)*FMath::SmoothStep(1.3,2.25,T);
+    Base.Yaw+=FRotator::NormalizeAxis(Turn-Base.Yaw)*FMath::SmoothStep(.1,.75,T)*(1-FMath::SmoothStep(4.5,5.65,T));
+    Base.Pitch=FMath::Lerp(Base.Pitch,-26.*Pecking,Landing);
+    P=FMath::Lerp(P,Spot,Landing);P.Z+=FMath::Sin(UE_DOUBLE_PI*Landing)*180;
+   }
    auto Pose=[&](Mesh* M,FVector Local,FRotator Rot=FRotator::ZeroRotator){
     M->SetWorldTransform(FTransform(Base.Quaternion()*Rot.Quaternion(),P+Base.RotateVector(Local*A.Scale),FVector(A.Scale)));
    };
    const double Height=(Gull?0.:Pigeon?13.:25.)+Bob;
-   Pose(A.Body,{0,0,Height});
+   Pose(A.Body,{0,0,Height-3*Eat},{-19*Eat,0,0});
    if(Gull){
-    Pose(A.Head,{12,0,6});
-    for(int J=0;J<2;J++)Pose(A.Wings[J],{0,J?4.:-4.,1},{0,0,(J?1.:-1.)*(-6+Flap*38*FMath::Sin(Beat))});
+    Pose(A.Head,{12,0,6-9*Pecking},{-36*Pecking,0,0});
+    for(int J=0;J<2;J++){
+     A.Feet[J]->SetVisibility(Landing>.96);
+     if(Landing>.96)Pose(A.Feet[J],{0,J?3.:-3.,-6});
+    }
+    for(int J=0;J<2;J++){
+     Pose(A.Wings[J],{0,J?4.:-4.,1},{0,(J?1.:-1.)*80*Landing,(J?1.:-1.)*(-6+Flap*38*FMath::Sin(Beat))*(1-Landing)});
+     A.Wings[J]->SetWorldScale3D(FVector(A.Scale)*(1-.73*Landing));
+    }
    }else if(Pigeon){
     double Peck=(1.-Motion)*FMath::Square(FMath::Sin(U*49+A.Phase));
     Pose(A.Head,{9+Motion*FMath::Sin(Step*2)+4*Peck,0,Height+9-15*Peck},{-55*Peck,0,0});
@@ -215,8 +315,9 @@ struct FQuayWildlife {
     }
    }else{
     const double Look=FMath::Sin(U*13+A.Phase);
-    Pose(A.Head,{21,0,Height+16+Look},{-6+Look*6,(1.-Motion)*40*Look+4*FMath::Sin(Step),Look*4});
-    Pose(A.Tail,{-19,0,Height+4},{Dog?-12.:-24.,(Dog?34.:18.)*FMath::Sin(U*(Dog?94:28)+A.Phase),0});
+    const double Nod=Eat*(.5+.5*FMath::Cos(Age*14));
+    Pose(A.Head,{21+6*Eat,0,Height+16+Look-25*Eat-4*Nod},{-6+Look*6-35*Eat+10*(Ease-Eat),((1.-Motion)*40*Look+4*FMath::Sin(Step))*(1-Ease),Look*4+Ease*8});
+    Pose(A.Tail,{-19,0,Height+4},{Dog?-12.:-24.,(Dog?34.:18.)*FMath::Sin(U*(Dog?94:28)+A.Phase+Ease*Age*9),0});
     for(int J=0;J<4;J++){
      const double V=(J==0||J==3)?1.:-1.;
      const double Swing=Motion*V*FMath::Sin(Step);
@@ -225,5 +326,6 @@ struct FQuayWildlife {
     }
    }
   }
+  AnimateTreat(G,Age);
  }
 };
