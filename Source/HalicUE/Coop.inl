@@ -9,7 +9,7 @@ struct FHalicRoom {
   bool Valid()const{return FMath::Abs(X)<100000&&FMath::Abs(Y)<100000&&FMath::Abs(Z)<50000&&FMath::Abs(Yaw)<720;}
   FVector At()const{return {X,Y,Z};}
  };
- struct Header {FGuid Key;uint32 Magic=0x48432000,Seq=0;};
+ struct Header {FGuid Key;uint32 Magic=0x48432100,Seq=0;};
  struct Input {
   Header H;Body Me;uint32 Id=0;int32 Command=0,Value=0,Buyer=-1,Tools=0;
  };
@@ -128,6 +128,11 @@ struct FHalicRoom {
    return;
   }
   if(!Near)return;
+  if(In.Command==13&&G.NearCooler(P)){G.ToggleCooler();return;}
+  if(In.Command==8){
+   if(!G.Tip.Active()||(In.Buyer==G.Waiting&&G.Left()>0&&G.ServiceOwner==Sender))G.CoolerAction(P,In.Value);
+   return;
+  }
   if(In.Command==6&&G.Stocking){
    if(G.Clock-LastPlace>=.41){LastPlace=G.Clock;G.UpdateStocking(PC,true,.42);G.UpdateStocking(PC,false,0);}
    return;
@@ -178,7 +183,7 @@ struct FHalicRoom {
   for(int I=0;I<12;I++)if(G.Walkers[I].Visits)F.Visitors|=1<<I;
   F.Owner=G.ServiceOwner;
   G.Snapshot(F.Data,PC);
-  F.Picked=G.Tip.Reserved();F.Bagging=G.Tip.Bagging;F.Remaining=FMath::Clamp(G.Tip.ReadyAt-G.Clock,0.,1.);
+  F.Picked=G.Tip.Reserved();F.Bagging=int(G.Tip.Bagging)+2*int(G.Tip.Drink);F.Remaining=FMath::Clamp(G.Tip.ReadyAt-G.Clock,0.,1.);
   F.Tap=G.TapTime;
   if(G.Visiting()){F.Treat=G.Treat;F.Treat.Age=G.Clock-G.VisitStart;}
   for(int I=0;I<5;I++)F.Delays[I]=G.Delays[I];
@@ -193,7 +198,7 @@ struct FHalicRoom {
  }
  void Apply(Shop& G,APlayerController* PC,const Frame& F,double Now){
   const auto& R=F.Data;
-  if(F.H.Seq<=LastFrame||F.Slot<1||F.Slot>3||R.Version!=9||!G.ValidRecord(R)||R.Unloading>1)return;
+  if(F.H.Seq<=LastFrame||F.Slot<1||F.Slot>3||R.Version!=10||!G.ValidRecord(R)||R.Unloading>1)return;
   for(auto& B:F.All)if(!B.Valid())return;
   if(!F.Treat.Valid())return;
   for(float T:F.Delays)if(!(T>=0&&T<1.e7))return;
@@ -214,11 +219,11 @@ struct FHalicRoom {
   if(Pending.Id<=F.Ack)Pending.Command=0;
   for(int I=0;I<4;I++)Players[I].Where=F.All[I];
   G.OnDuty=!(R.Reserved&Shop::Preparing);
-  G.Day=R.Date;G.Elapsed=R.Seconds;G.Cash=R.Money;G.Goods=R.Items;G.Book=R.Accounts;G.Sold=R.Sales;G.Stock=R.Count;G.TipTotal=R.Tips;
+  G.Day=R.Date;G.Elapsed=R.Seconds;G.Cash=R.Money;G.Goods=R.Items;G.Book=R.Accounts;G.Firm=R.Business;G.SyncOutlets();G.Sold=R.Sales;G.Stock=R.Count;G.TipTotal=R.Tips;
   G.UpgradeSpend=120*((R.AtCart>>14)&3);G.PaidBatch=G.CapacityAt((R.Reserved>>1)&3);
   G.Stocking=R.Unloading!=0;G.CartLevel=(R.AtCart>>12)&3;
   if(G.CartOffset!=FVector2D(R.OffsetX,R.OffsetY))G.PlaceCart({R.OffsetX,R.OffsetY});
-  G.UpdateDisplay();G.OpenGlass=R.Reserved&1;
+  G.UpdateDisplay();G.CoolerOpen=(R.Reserved&(1u<<29))!=0;G.OpenGlass=R.Reserved&1;
   G.State=Halic::Job(R.Order);G.Pos={R.CourierX,R.CourierY};G.Angle=R.Theta;G.Phase=R.Stride;
   for(int I=0;I<12;I++){
    G.Runner[I]->SetActorHiddenInGame(R.Order==0||(R.Order==3&&I==11));
@@ -228,12 +233,13 @@ struct FHalicRoom {
   }
   if(R.Order)G.Pose();
   const bool SameBuyer=G.Waiting==R.Client;
+  G.BoxDrink=(R.Padding>>5)&7;G.BoxLeft=(R.Padding>>8)&7;
   G.Waiting=R.Client;G.Tip={};
   if(G.Waiting>=0){
    auto& Q=G.Requests[G.Waiting];
    Q.Quantity=1+((R.Reserved>>3)&3);Q.VisibleUntil=Q.TipUntil=G.Clock+R.Remaining;
    if(F.Picked){
-    G.Tip.Buyer=G.Waiting;G.Tip.Previous=F.Picked-1;G.Tip.Bagging=F.Bagging!=0;
+    G.Tip.Buyer=G.Waiting;G.Tip.Previous=F.Picked-1;G.Tip.Bagging=(F.Bagging&1)!=0;G.Tip.Drink=(F.Bagging&2)&&G.Extra()>=2;
     G.Tip.ReadyAt=G.Clock+F.Remaining;G.Tip.PickedAt=G.Clock-.4;
    }
   }
@@ -261,7 +267,7 @@ struct FHalicRoom {
    if(G.Holding[I]>G.Clock)G.Hands[I]->SetActorLocationAndRotation(G.Arm[I]->GetActorTransform().TransformPosition(FVector(0,0,-100)),G.Buyers[I]->GetActorRotation());
    G.Hands[I]->SetActorHiddenInGame(true);G.Station.Carry(I,G.Hands[I],G.Holding[I]>G.Clock);
   }
-  G.DisplayGoods();
+  G.SlideCooler(Dt);G.DisplayGoods();
   auto Press=[PC](FKey K){return PC->WasInputKeyJustPressed(K);};
   int Cmd=0;
   const bool Near=G.AtDisplay(PC);
@@ -281,7 +287,7 @@ struct FHalicRoom {
    FVector Eye;FRotator View;PC->GetPlayerViewPoint(Eye,View);
    G.Station.PoseTools(Eye,View,G.Tip,G.Clock,G.Tip.Active()?G.Rings[G.Stock-G.Tip.Reserved()]->GetComponentsBoundingBox(true).GetCenter():Eye);
   }else G.Station.ResetTools();
-  G.ShowMoney(PC,G.CardOrder()?0:Dt);
+  G.ShowMoney(PC,G.CardOrder()?0:Dt);G.PoseDrink(PC);
   if(Menu||Paused||G.Closed)return;
   if(LastBuyer!=G.Waiting||!G.MyService()){LastBuyer=G.Waiting;Typed=0;}
   if(!G.MyService()){G.AtTill=G.ByBuyer=false;}
@@ -306,7 +312,9 @@ struct FHalicRoom {
    }
   }else{
    if(G.Stocking&&Near&&PC->IsInputKeyDown(EKeys::E))Cmd=6;
+   else if(Press(EKeys::E)&&!G.Paying()&&!G.NearCourier(G.XY(PC->GetPawn()))&&(G.Goods.Unlocked&60)&&G.AimCooler(PC))Cmd=13;
    else if(Press(EKeys::E)&&(G.Paying()||!G.ToolTarget))Cmd=1;
+   else if(Press(EKeys::F)&&G.AimCooler(PC)&&(G.WantsDrink()||(!G.Tip.Active()&&G.BoxLeft)))Cmd=8;
    else if(Press(EKeys::F)&&Pending.Tools==3&&G.Lift>=.99&&Near)Cmd=2;
    else if(Press(EKeys::LeftMouseButton))Cmd=3;
    else if(Press(EKeys::R))Cmd=4;
@@ -323,7 +331,7 @@ struct FHalicRoom {
    if(!Reason.IsEmpty())Tell(Reason);
    else if(!Pending.Command){Pending.Id++;Pending.Command=Mode;Pending.Value=Target;Pending.Buyer=-1;}
   }
-  if(Cmd&&!Pending.Command){Pending.Id++;Pending.Command=Cmd;Pending.Value=Typed;Pending.Buyer=G.Waiting;}
+  if(Cmd&&!Pending.Command){Pending.Id++;Pending.Command=Cmd;Pending.Value=Cmd==8?(G.WantsDrink()?G.Extra():G.BoxDrink):Typed;Pending.Buyer=G.Waiting;}
   const int Minutes=420+int(G.Elapsed*3);
   G.Label(0,FString::Printf(TEXT("%d. gün  %02d:%02d   |   %d TL   |   %d simit   |   %d satış"),G.Day,Minutes/60,Minutes%60,G.Cash,G.Stock-(G.Paying()?G.Requested():0),G.Sold));
   G.Label(2,G.ShiftHint(true));G.Label(3,TEXT(""));
@@ -425,6 +433,7 @@ struct FHalicRoom {
 
  // Loopback only. Exercise the actual wire format without opening a LAN room.
  void Probe(Shop& G,APlayerController* PC){
+  const bool Drinks=FParse::Param(FCommandLine::Get(),TEXT("RoomDrinks"));
   static FHalicRoom C[4];
   static int Seen=0;
   static bool Full=false,Glass=false;
@@ -441,6 +450,9 @@ struct FHalicRoom {
     if(G.Trading()){G.AdvanceShift(1.1);if(!G.Trading()&&!G.Closed)Isolation|=8;}
    }
    G.Elapsed=0;
+   G.Firm.Carts=G.Firm.Staff=G.Firm.Paid=2;G.Firm.Open=5;G.Firm.Oven=1;G.SyncOutlets();
+   G.Elapsed=20;G.BranchTrade();
+   if(Drinks){G.Goods.Unlocked|=8;G.BoxDrink=3;G.BoxLeft=6;}
    Initial=G.Cash;G.Walkers[0].Phase=-.1;G.OpenGlass=false;G.Stock=24;G.ShowInventory();
    for(auto& R:C){R.QA=true;if(!R.Start(false,Invite())){FPlatformMisc::RequestExit(false);return;}}
   }
@@ -452,6 +464,12 @@ struct FHalicRoom {
    if(I==(G.Paying()?1:0)){
     In.Id=1;In.Command=1;
     if(Glass&&G.Waiting==0){
+     if(Drinks&&!G.CoolerReady()){
+      In.Id=2;In.Command=13;In.Me.X=-5980;
+     }else if(Drinks&&G.BoxLeft==6){
+      In.Id=3;In.Command=8;In.Value=3;In.Me.X=-5980;
+     }else{
+     if(Drinks)G.Goods.Extra=3;
      if(!G.Paying())G.Requests[0].Card=FParse::Param(FCommandLine::Get(),TEXT("RoomCard"));
      In.Buyer=0;
      if(G.Paying()&&G.ServiceOwner<0){
@@ -464,10 +482,11 @@ struct FHalicRoom {
       const FVector Device=G.CardOrder()?G.PosPoint():G.TillPoint();
       In.Me.X=Device.X-210;In.Me.Y=Device.Y;
      }else if(G.Paying()){In.Id=5;In.Command=1;In.Me.X=-5680.f;}
-     else if(G.Filled()){In.Id=4;In.Command=4;}
-     else if(G.Tip.Active()){In.Id=3;In.Command=3;}
+     else if(G.WantsDrink()){In.Id=6;In.Command=8;In.Value=3;In.Me.X=-5980;}
+     else if(G.Filled()){In.Id=7;In.Command=4;}
+     else if(G.Tip.Active()){In.Id=5;In.Command=3;}
      else{
-      In.Id=2;In.Command=2;In.Tools=3;
+      In.Id=4;In.Command=2;In.Tools=3;
       In.Me.X=G.Station.Tray.X;In.Me.Y=G.Station.Tray.Y;
       if(!Players[1].Tools){
        Action(G,In,PC,1);
@@ -475,6 +494,7 @@ struct FHalicRoom {
       }
      }
     }
+   }
    }
    if(I==(G.Paying()?1:0)&&G.ServiceOwner>0){
     const int Other=G.ServiceOwner==1?2:1;
@@ -498,12 +518,18 @@ struct FHalicRoom {
   }
   if(Age>7){
    auto& R=C[1];
-   if(G.ServiceOwner==-1&&G.Sold==1&&G.Stock==23&&G.Cash-Initial==20)Isolation|=4;
+   if(G.ServiceOwner==-1&&G.Sold==1&&G.Stock==23&&G.Cash-Initial==(Drinks?30:20))Isolation|=4;
    if(G.Waiting<0&&G.NextBuyer>G.Clock)Isolation|=32;
+   G.Firm={};G.SyncOutlets();
    R.Apply(G,PC,Latest,FPlatformTime::Seconds());
    if(R.Joined)R.Guest(G,PC,.016,false);
    FString Result=FString::Printf(TEXT("Mask=%d Clients=%d Full=%d Once=%d Joined=%d Stock=%d NoSave=%d Sold=%d Income=%d"),Mask,Seen,Full,Glass&&G.OpenGlass,R.Joined,G.Stock,G.NoSave,G.Sold,G.Cash-Initial);
    Result+=FString::Printf(TEXT(" Isolation=%d"),Isolation);
+   if(Drinks)Result+=FString::Printf(TEXT(" Drinks=%d"),int(G.CoolerOpen&&G.BoxLeft==5&&G.BoxDrink==3&&G.Goods.Today[3]==1&&!G.Goods.Units[3]));
+   G.Expand(70);
+   bool Synced=G.Firm.Carts==2&&G.Firm.Staff==2&&G.Firm.Paid==2&&G.Firm.Oven==1&&G.Firm.Open==5&&G.Firm.Remote()==4&&G.Firm.Cost==24;
+   for(int I=0;I<3;++I)Synced&=G.Outlets[I].IsValid()&&G.Outlets[I]->IsHidden()==(I==1);
+   Result+=FString::Printf(TEXT(" Enterprise=%d"),int(Synced));
    FFileHelper::SaveStringToFile(Result,*(FPaths::ProjectSavedDir()/TEXT("RoomQA.txt")));
    for(auto& Client:C)Client.Close();
    Close();Backing=true;FPlatformMisc::RequestExit(false);

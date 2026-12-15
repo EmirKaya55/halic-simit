@@ -250,6 +250,7 @@ void InitCart(UWorld* W){
  Hull->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
  Hull->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
  CartParts.Add(Body);
+ BuildOutlets(Body);
  for(int Row=0;Row<3;++Row){
   ShelfPose[Row]=Rings[Row*8]->GetActorTransform();
   ShelfBounds[Row]=Rings[Row*8]->GetComponentsBoundingBox(true);
@@ -303,7 +304,8 @@ bool CartPathClear(AActor* Pawn,FVector Delta,double Extra=0)const{
   return Block;
  };
  if(Blocked(Center+FVector(0,0,13),{56,110+Extension,133})||
-    (Goods.Unlocked&&Blocked(FVector(-5879,Cart,401)+FVector(CartOffset,0),{27,87,21}))||
+    ((Goods.Unlocked&60)&&Blocked(CoolerCenter(),{13,70,24}))||
+    (Has(1)&&Blocked(FVector(-5879,Cart,401)+FVector(CartOffset,0),{27,87,21}))||
     Blocked(Center+FVector(0,0,145),{83,132+Extension,8})||
     (Station.Bag&&Blocked(Shelf+FVector(0,0,4),{38,25,58})))return false;
  auto Supported=[&](FVector P){

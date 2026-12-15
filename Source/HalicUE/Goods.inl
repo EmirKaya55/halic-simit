@@ -57,6 +57,7 @@ void Unlock(int Id){
 void OrderGoods(int Id){
  if(!Has(Id))return Say(TEXT("Önce Geliştirme ekranından aç"));
  if(Stocking||State!=Job::Idle)return Say(TEXT("Önce mevcut teslimatı tamamla"));
+ if(Id>=2&&BoxLeft)return Say(TEXT("Önce içecek kolisini dolaba diz"));
  if(Goods.Units[Id]>PackSize)return Say(TEXT("Rafta yeterli boş yer yok"));
  int Price=Item(Id).Buy*PackSize;
  if(Cash<Price)return Say(TEXT("Yetersiz bakiye"));
@@ -67,6 +68,7 @@ void OrderGoods(int Id){
 }
 UProceduralMeshComponent *Rack=nullptr,*Merch[6][12]{},*Takeaway[6]{};
 int ServedTo[6]={-1,-1,-1,-1,-1,-1};
+#include "Cooler.inl"
 void BuildGoods(){
  auto* Owner=Station.Bag->GetOwner();
  auto Make=[&](PropMesh& M){
@@ -76,20 +78,35 @@ void BuildGoods(){
  };
  PropMesh Shelf;
  const FColor White(246,240,213),Dark(35,62,70),Gold(232,172,70),Wine(132,37,47),Blue(28,98,176);
- Shelf.Block({0,0,-1.2},{52,171,2.4},Wine);
- for(int J=1;J<4;++J){
-  Shelf.Block({-19.+12*J,0,3.*J},{12,170,6.*J},Wine);
-  Shelf.Block({-19.+12*J,0,6.*J},{12,170,.5},Gold);
+
+ Shelf.Block({0,-68,0},{50,34,4},Wine);
+ for(int J=0;J<4;++J){
+  Shelf.Block({-19.+12*J,-68,3.*J},{12,33,6.*J+5.6},White);
+  Shelf.Block({-25.+12*J,-68,6.*J+2},{1,34,1.5},Gold);
  }
- for(int J:{-1,1}){
-  Shelf.Block({4,85.*J,-3.7},{58,2.5,3},Gold);
-  Shelf.Block({31,85.*J,-7.5},{4,3,10},Wine);
- }
- Shelf.Block({0,-68,1.4},{51,33,2.8},White);
- Shelf.Block({-26,0,-.3},{1,172,1.5},Gold);
- for(int J=0;J<=5;++J)Shelf.Block({0,-85.+34*J,1},{51,.65,2},Gold);
- for(int J=1;J<4;J++)Shelf.Block({-19.+12*J,-68,6.*J+1.4},{12,33,2.8},White);
+ // Only the pastry tray remains on the counter.
  Rack=Make(Shelf);
+ PropMesh C;
+ C.Block({11,0,0},{2,138,46},Dark);
+ for(int Side:{-1,1}){
+  C.Block({0,68.*Side,0},{24,3,47},Wine);
+  C.Block({-12,68.*Side,0},{1,2,47},Gold);
+ }
+ C.Block({0,0,0},{24,2,46},Dark);
+ for(int J=-1;J<=1;J++){
+  C.Block({0,0,22.*J},{24,136,2},White);
+  C.Block({-12,0,22.*J},{1,136,2},Gold);
+ }
+ PropMesh Slat,HandleBar;
+ Slat.Block({0,0,0},{1.6,135,5.5},Wine);
+ Slat.Block({-.9,0,-2.4},{.3,135,.55},FColor(95,22,36));
+ for(auto& Part:Slats)Part=Make(Slat);
+ HandleBar.Block({0,0,0},{2,138,6},Wine);
+ HandleBar.Block({-1,0,2.7},{.6,138,.7},Gold);
+ for(int S:{-1,1})HandleBar.Block({-2,15.*S,0},{4,2,2},Gold);
+ HandleBar.Block({-4,0,0},{2,32,2},Gold);
+ Latch=Make(HandleBar);
+ Cooler=Make(C);Cooler->SetCastShadow(false);
  for(int Id=1;Id<=5;++Id){
   PropMesh M;
   const FColor Color=Item(Id).Color;
@@ -143,18 +160,20 @@ void BuildGoods(){
   }
   for(auto& P:Merch[Id])P=Make(M);
   Takeaway[Id]=Make(M);
+  if(Id>=2)DrinkInHand[Id]=Make(M);
  }
 }
 void DisplayGoods(){
  const FVector Center=FVector(-5879,Cart,387)+FVector(CartOffset,0);
- Rack->SetVisibility(Goods.Unlocked!=0);Rack->SetWorldLocation(Center);
+ Cooler->SetVisibility((Goods.Unlocked&60)!=0);Cooler->SetWorldLocation(CoolerCenter());
+ Rack->SetVisibility(Has(1));Rack->SetWorldLocation(Center);
  for(int Id=1;Id<=5;Id++){
   const bool Handed=Paying()&&Extra()==Id;
-  const int Count=Goods.Units[Id]-int(Handed);
+  const int Count=Goods.Units[Id]-int(Handed||(Tip.Drink&&Extra()==Id));
   for(int N=0;N<12;N++){
    auto* P=Merch[Id][N];
    P->SetVisibility(N<Count);
-   if(N<Count)P->SetWorldLocation(Center+FVector(-19+12.*(N/3),(Id-3)*34.+(N%3-1)*10.8,6.*(N/3)));
+   if(N<Count)P->SetWorldLocation(Id>=2?BottleSlot(Id,N):Center+FVector(-19+12.*(N/3),(Id-3)*34.+(N%3-1)*10.8,6.*(N/3)));
   }
   if(Handed)ServedTo[Id]=Waiting;
   const int Buyer=ServedTo[Id];

@@ -50,6 +50,7 @@ void DrawCustomerRequests(AHUD* HUD,UCanvas* Canvas,float W,float H){
    if(!Game.Station.Tongs||!Game.Station.Sack)Prompt=TEXT("Maşa + kese");
    else if(Game.NeedNext())Prompt=Game.Lift<.99?TEXT("Camı aç"):TEXT("F   Simit al");
    else if(!Game.Tip.Bagging)Prompt=TEXT("Sol tık   Koy");
+   else if(Game.WantsDrink())Prompt=Game.CoolerOpen?TEXT("F   Dolaptan al"):TEXT("E   Dolabı aç");
    else if(Game.Filled())Prompt=Game.CanHandOver?TEXT("R   Teslim et"):TEXT("Yaklaş");
    else Prompt=TEXT("Hazırlanıyor");
   }

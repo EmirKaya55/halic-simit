@@ -108,7 +108,7 @@ void BuildPhone(UCameraComponent* Camera){
  UpdateDisplay();
 }
 FVector2D ScreenOrigin{},ScreenSize{};
-enum class App { Home,Order,Upgrade,Bank,Reviews,Weather,Tasks,Prices,Report };
+enum class App { Home,Order,Upgrade,Bank,Reviews,Weather,Tasks,Prices,Report,Branches };
 App Page=App::Home;
 void PositionPhone(APlayerController* PC){
  if(!PhoneRoot.IsValid())return;
@@ -139,6 +139,8 @@ int PhoneHit(FVector2D Pixel)const{
  if(P.Y>=.90)return Page!=App::Home&&P.X<.5?4:3;
  if(Page==App::Order||Page==App::Upgrade)return CatalogHit(P);
  const double X=P.X*486,Y=P.Y*620;
+ if(Page==App::Report&&X>=20&&X<=466&&Y>=474&&Y<=522)return 26;
+ if(Page==App::Branches&&X>=20&&X<=466&&Y>=143&&Y<521&&FMath::Fmod(Y-143,42.)<37)return 70+int((Y-143)/42);
  if(Page==App::Bank&&Y>=204&&Y<=251)return X>=20&&X<=236?30:X>=250&&X<=466?31:0;
  if(Page==App::Tasks&&X>=306&&X<=450&&Y>=165&&Y<=470&&FMath::Fmod(Y-165,128.)<=49)return 40+int((Y-165)/128);
  if(Page==App::Prices&&Y>=121&&Y<=486&&FMath::Fmod(Y-121,64.)<=45){
@@ -167,8 +169,9 @@ void SetPhone(bool Open){
 }
 void ClickPhone(FVector2D Pixel){
  const int Hit=PhoneHit(Pixel);
+ if(Hit>=70){Expand(Hit);return;}
  if(Hit>=30){Manage(Hit);return;}
- if(Hit>=20&&Hit<=25){
+ if(Hit>=20&&Hit<=26){
   Page=App(Hit-17);Until=0;
   if(PhoneRoot.IsValid())PhoneRoot->SetVisibility(false,true);
   return;

@@ -12,7 +12,7 @@ struct TipOrder
  static constexpr double WrapSeconds=.65;
  // Previous rings remain in the same bag as the current ring is picked.
  int Previous=0;
- bool Bagging=false;
+ bool Bagging=false,Drink=false;
  double PickedAt=0;
  int Buyer=-1;
  double ReadyAt=0,Deadline=0;
