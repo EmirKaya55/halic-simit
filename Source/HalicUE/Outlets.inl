@@ -21,15 +21,15 @@ bool BranchGround(FVector P)const{
  return true;
 }
 void BuildOutlets(AActor* Body){
- const FVector Sites[]={{-6210,-2750,WalkZ},{-4970,-3550,WalkZ},{-5450,-4630,WalkZ}};
+ const FVector Sites[]={{-6210,-2750,WalkZ},{-4970,-3550,WalkZ},{-5450,-4630,WalkZ},{-5300,-4010,WalkZ}};
  TInlineComponentArray<UProceduralMeshComponent*> Parts(Body);
- for(int I=0;I<3;++I){
+ for(int I=0;I<4;++I){
   FVector Site=Sites[I];
   for(int J=0;J<49&&!BranchGround(Site);++J)Site=Sites[I]+FVector((J%7-3)*65,(J/7-3)*65,0);
   if(!BranchGround(Site))continue;
   auto* Stand=World->SpawnActor<AActor>();
   if(!Stand)continue;
-  Outlets[I]=Stand;
+  if(I==3)RivalStand=Stand;else Outlets[I]=Stand;
   auto* Root=NewObject<USceneComponent>(Stand);
   Stand->SetRootComponent(Root);Root->RegisterComponent();
   const FVector Offset=Site-FVector(-5800,Cart,WalkZ);
@@ -59,7 +59,7 @@ void BuildOutlets(AActor* Body){
   PropMesh Sign;
   Sign.Block(Site+FVector(-53,0,57),{5,184,40},FColor(96,24,40));
   Sign.Build(ServingStation::Part<UProceduralMeshComponent>(Stand),Rings[0]->FindComponentByClass<UStaticMeshComponent>()->GetMaterial(0));
-  const TCHAR* Names[]={TEXT("İSKELE"),TEXT("MEYDAN"),TEXT("SAHİL")};
+  const TCHAR* Names[]={TEXT("İSKELE"),TEXT("MEYDAN"),TEXT("SAHİL"),TEXT("RAKİP")};
   auto* Name=ServingStation::Part<UTextRenderComponent>(Stand);
   Name->SetWorldLocationAndRotation(Site+FVector(-56,-46,57),FRotator(0,180,0));
   Name->SetHorizontalAlignment(EHTA_Center);Name->SetVerticalAlignment(EVRTA_TextCenter);
@@ -72,4 +72,30 @@ void BuildOutlets(AActor* Body){
   Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
   Stand->SetActorHiddenInGame(true);Stand->SetActorEnableCollision(false);
  }
+ auto* Officer=World->SpawnActor<AActor>();
+ if(!Officer)return;
+ Inspector=Officer;
+ auto* BasePart=NewObject<USceneComponent>(Officer);
+ Officer->SetRootComponent(BasePart);BasePart->RegisterComponent();
+ PropMesh Uniform;
+ FColor Navy(28,46,79),Blue(59,119,162),Gold(255,198,65),Skin(208,148,109);
+ for(int J:{-1,1}){
+  Uniform.Block({0,J*10.,225},{17,16,82},Navy);
+  Uniform.Block({3,J*10.,185},{26,16,10},{28,26,28});
+  Uniform.Block({0,J*26.,282},{14,12,56},Blue);
+  Uniform.Block({0,J*26.,251},{12,10,13},Skin);
+  Uniform.Block({11,J*5.,330},{2,3,3},Navy);
+ }
+ Uniform.Block({0,0,282},{25,40,60},Blue);
+ Uniform.Block({0,0,260},{27,42,7},Navy);
+ Uniform.Block({13,9,299},{2,6,7},Gold);
+ Uniform.Block({0,0,327},{22,23,28},Skin);
+ Uniform.Block({0,0,342},{26,27,9},Navy);
+ Uniform.Block({13,0,339},{16,25,2},Navy);
+ Uniform.Block({14,0,343},{2,6,5},Gold);
+ Uniform.Build(ServingStation::Part<UProceduralMeshComponent>(Officer),Station.Bag->GetMaterial(0));
+ auto* Badge=ServingStation::Part<UTextRenderComponent>(Officer);
+ Badge->SetRelativeLocation({0,0,375});Badge->SetHorizontalAlignment(EHTA_Center);
+ Badge->SetWorldSize(14);Badge->SetText(FText::FromString(TEXT("ZABITA")));
+ Officer->SetActorHiddenInGame(true);
 }

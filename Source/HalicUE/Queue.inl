@@ -68,7 +68,7 @@ void Depart(int I,bool Served){
  R.Bought=Served;R.VisibleUntil=Clock+1.15;
  R.TipUntil=0;
  Walkers[I].Phase=.001;Walkers[I].Visits=true;
- NextBuyer=Clock+FMath::RandRange(15,30);
+ CustomerGone(Served);
  ServiceOwner=-1;Goods.Extra=0;Waiting=-1;FocusBuyer=-1;Tip={};CanHandOver=false;
 }
 void QueueStep(double Dt){
@@ -77,7 +77,7 @@ void QueueStep(double Dt){
   if(Tip.Active())Say(TEXT("Süre doldu · Simit stokta kaldı"));
   Depart(Waiting,false);
  }
- const bool Open=Trading()&&Stock>0&&!Stocking&&!Pushing&&Waiting<0;
+ const bool Open=News!=Street::Missed&&Trading()&&Stock>0&&!Stocking&&!Pushing&&Waiting<0;
  bool Approaching=false;
  for(const auto& W:Walkers)if(W.Visits&&W.Phase<=0)Approaching=true;
  double Next[12];
@@ -85,12 +85,13 @@ void QueueStep(double Dt){
   double T=Walkers[I].Phase;
   double End=T+Dt;
   if(T<=0){
-   if(Open&&!Approaching&&T<=-8&&End>-8&&Clock+7.7>=NextBuyer){
+   const double Lead=Rush()?3.:8.;
+   if(Open&&!Approaching&&T<=-Lead&&End>-Lead&&Clock+Lead-.3>=NextBuyer){
     Walkers[I].Visits=true;Approaching=true;
    }
    if(I==Waiting)End=0;
    else if(Open&&End>=0&&Waiting<0&&Clock>=NextBuyer&&(Walkers[I].Visits||NoSave||Test)){
-    End=0;Waiting=I;Near[I]=false;
+    End=0;Waiting=I;VIP=News==Street::Star;Near[I]=false;
     auto& R=Requests[I];R={};
     R.Quantity=NoSave?1:ChooseQuantity();
     R.Card=NoSave?CardTest:FMath::RandBool();ChooseExtra();

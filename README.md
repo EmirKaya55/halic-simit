@@ -2,11 +2,15 @@
 
 Haliç kıyısında simit arabanı işlet. Tek başına veya arkadaşlarınla simit ve içecek sat, çalışan işe al ve kendi pastaneni aç. Oyun birinci şahıs kamerasıyla oynanır ve en fazla dört oyuncuyu destekler.
 
-**[Windows x64 için indir · v0.21.0](https://github.com/EmirKaya55/halic-simit/releases/download/v0.21.0/Halic-Simit-Windows-x64-v0.21.0.zip)** · [Sürüm notları ve SHA-256](https://github.com/EmirKaya55/halic-simit/releases/tag/v0.21.0)
+**[Windows x64 için indir · v0.22.0](https://github.com/EmirKaya55/halic-simit/releases/download/v0.22.0/Halic-Simit-Windows-x64-v0.22.0.zip)** · [Sürüm notları ve SHA-256](https://github.com/EmirKaya55/halic-simit/releases/tag/v0.22.0)
 
 ![Haliç meydanı](docs/Halic-Meydan.png)
 
 Meydanda kediler ve köpekler dolaşır, güvercinler yem arar. Martılar kıyı boyunca süzülür. Hayvanlar şehir animasyonuyla birlikte hareket eder ve oyuncunun yolunu kapatmaz. Besleme başına vitrinden bir simit düşer. Müşterinin siparişi ve yeni koli bütçesi korunur. Aynı anda bir hayvan etkileşimi yapılabilir.
+
+## Meydan olayları
+
+Mesai sırasında olaylar rastgele sırayla gelir. Zabıta geldiğinde 32 saniye içinde tezgâhta **L** tuşuna bas. Süreyi kaçırırsan 18 saniye yeni müşteri alınmaz. Rakip tezgâh müşteri aralıklarını uzatır. Maç çıkışı ve ünlü şef Ece’nin oyun içi paylaşımı talebi artırır. Paylaşım için Ece’nin siparişini tamamla. Kurye %25 olasılıkla 10–20 saniye gecikir.
 
 ## Windows'ta oyna
 
@@ -35,6 +39,7 @@ Açılışta ana menü gelir. **Devam Et** son sağlam kaydın gününü, saatin
 | Sol tık | Simidi keseye koy veya telefonda seçim yap |
 | R | Siparişi teslim et veya para üstünü ver |
 | P | Telefonu aç veya kapat |
+| L | Tezgâhta zabıtaya ruhsat göster |
 | K / H | Yakındaki kedi veya köpeğe bakıp K ile sev, H ile simit ver |
 | T | Açık zemine simit at, martılar gelip yesin |
 | G | Arabayı tut veya bırak. Tutarken WASD ile it. |
@@ -61,7 +66,7 @@ Steam oturumu Steam Networking Messages kullanır. Yerel ağ kodu veya Tailscale
 
 Herkes oyunun aynı Windows sürümünü açsın. Aynı yerel ağa bağlanın veya farklı evlerden oynarken Tailscale gibi ortak bir özel IPv4 ağı kullanın. Steam hesabı gerekmez. Oda UDP 27841 kullanır. Daveti yalnızca güvendiğin kişilerle paylaş. Yerel ağdaki oyun paketleri şifrelenmez.
 
-1. Meydandayken **F10** ile oda aç. Panoya kopyalanan HALIC21 kodunu arkadaşlarına özel mesajla gönder.
+1. Meydandayken **F10** ile oda aç. Panoya kopyalanan HALIC22 kodunu arkadaşlarına özel mesajla gönder.
 2. Birden çok ağ varsa **F9** sonraki adresle yeni bir kod kopyalar. Ortak ağdaki adresi kullan. **F10** aynı daveti tekrar kopyalar.
 3. Arkadaşların davet metnini kopyalayıp kendi oyunlarında **F11** tuşuna bassın. Ekranda bağlı oyuncu sayısı görünür.
 4. Ev sahibi **F8** ile odayı kapatır ve tek başına devam eder. Misafir **F8** ile kendi kaydına döner. Bağlantı kurulurken aynı tuş denemeyi iptal eder. Oda kapanırsa veya bağlantı 10 saniye boyunca kesilirse misafirler kendi oyunlarına döner.
