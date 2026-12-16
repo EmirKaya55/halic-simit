@@ -212,8 +212,15 @@ void InitCart(UWorld* W){
     bool Inside=true;
     for(int J=0;J<3;J++){
      V[J]=Transform.TransformPosition(FVector(LOD.VertexBuffers.PositionVertexBuffer.VertexPosition(Buffer[First+J])));
-     if(!Region.IsInside(V[J])){Inside=false;break;}
+     if(!Region.IsInside(V[J]))Inside=false;
     }
+    // Old bakery displays, bakers and lettering share baked city meshes.
+    bool Furniture=true,Lettering=true;
+    for(const FVector& P:V){
+     Furniture&=P.X>-3825&&P.X<-3228&&FMath::Abs(P.Y-Bakery)<470&&P.Z>179.4&&P.Z<444;
+     Lettering&=P.X>-3895&&P.X<-3869&&FMath::Abs(P.Y-Bakery)<360&&P.Z>445&&P.Z<516;
+    }
+    if(Furniture||Lettering)continue;
     if(Inside){
      ++Moved;
      for(const auto& P:V)CartBounds+=P;

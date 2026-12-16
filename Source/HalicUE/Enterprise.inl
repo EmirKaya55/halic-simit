@@ -4,8 +4,8 @@ struct alignas(8) Enterprise {
  int32 Homemade=0,BakedSales=0,Interval=0,Units[3]{},Cost=0;
  bool Valid()const{
   if(Carts<0||Carts>3||Staff<0||Staff>Carts||Open<0||Open>7||Oven<0||Oven>1)return false;
-  if(Count()>Staff||Paid<0||Paid>Staff||Debt<0||Investment<0||Investment>2000)return false;
-  if(Homemade<0||Homemade>Oven||BakedSales<0||BakedSales>10000||Interval<0||Interval>12||Cost<0||Cost>500)return false;
+  if(Count()>Staff||Paid<0||Paid>Staff||Debt<0||Investment<0||Investment>5000)return false;
+  if(Homemade<0||Homemade>Oven||BakedSales<0||BakedSales>10000||Interval<0||Interval>12||Cost<0||Cost>1300)return false;
   for(int N:Units)if(N<0||N>24)return false;
   return true;
  }
@@ -23,6 +23,14 @@ struct alignas(8) Enterprise {
 void BranchTrade(){
  while(Firm.Interval<int(Elapsed/20.)){
   ++Firm.Interval;
+  if(Cafe.Flags){
+   // One counter sale per interval. Seating and decor attract extra orders.
+   int Orders=1+((Cafe.Flags&6)==6)+(!!(Cafe.Flags&8)&&Firm.Interval%2==0);
+   int Income=Orders*(Book.Price[0]+((Cafe.Flags&16)?10:0)+((Cafe.Flags&32)?25:0));
+   int Cost=Orders*((Firm.Oven?6:10)+((Cafe.Flags&16)?3:0)+((Cafe.Flags&32)?12:0));
+   Cafe.Net+=Income-Cost;Cash+=Income-Cost;Firm.Cost+=Cost;
+   Book.Revenue+=Income;Book.Purchases+=Cost;
+  }
   for(int I=0;I<3;++I)if(Firm.Open&(1<<I)){
    const int N=1+((Day+Firm.Interval+I)%3!=0);
    const int Expense=N*(Firm.Oven?6:UnitCost),Income=N*Book.Price[0];
@@ -58,10 +66,10 @@ void Expand(int Id){
   if(!Outlets[Id-73].IsValid())return Say(TEXT("Şube alanı kullanılamıyor"));
   Firm.Open|=Bit;SyncOutlets();
  }else if(Id==76){
-  if(Firm.Oven)return Say(TEXT("Pastanen zaten açık"));
+  if(Firm.Oven)return Say(TEXT("Üretim fırının zaten açık"));
   Price=600;
  }else if(Id==77){
-  if(!Firm.Oven)return Say(TEXT("Önce pastaneyi aç"));
+  if(!Firm.Oven)return Say(TEXT("Önce üretim fırınını aç"));
   if(Stock||Stocking||State!=Job::Idle||Paying())return Say(TEXT("Vitrini boşalt ve teslimatı tamamla"));
   Price=BaseBatch*6;
  }else if(Id==78){

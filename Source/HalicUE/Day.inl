@@ -25,6 +25,16 @@ FRotator HomeView;
 TWeakObjectPtr<ULevelSequencePlayer> City;
 TWeakObjectPtr<UDirectionalLightComponent> Sun;
 TWeakObjectPtr<USkyLightComponent> Sky;
+struct alignas(8) CafeData {
+ int32 Flags=0,Net=0;
+ TCHAR Name[17]{};
+ static FString Letters(){return TEXT("ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZQWX0123456789 -");}
+ bool Valid()const{
+  if(Flags<0||Flags>63||(Flags&&!(Flags&1))||Net<0||Net>1300||Name[16])return false;
+  for(TCHAR C:Name)if(C&&!Letters().Contains(FString::Chr(C),ESearchCase::CaseSensitive))return false;
+  return !Flags||Name[0];
+ }
+} Cafe;
 #include "Enterprise.inl"
 struct Record {
  uint32 Magic,Version;
@@ -41,7 +51,7 @@ struct Record {
  ShopGoods Items;
  uint32 V8Checksum;
  Ledger Accounts;
- uint32 OldCRC; Enterprise Business; uint32 Checksum;
+ uint32 OldCRC; Enterprise Business; uint32 CRC10; CafeData Venue; uint32 Checksum;
 };
 // Preview only until the player explicitly starts or continues.
 Record PreviewSave{};
@@ -56,9 +66,10 @@ bool Read(int I,Record& R)const{
  const int32 LegacyPayload=STRUCT_OFFSET(Record,Unloading);
  const int32 LegacySize=LegacyPayload+sizeof(uint32);
  const int64 Size=IFileManager::Get().FileSize(*Slot(I));
+ const int32 Size10=STRUCT_OFFSET(Record,Venue);
  const int32 Size9=STRUCT_OFFSET(Record,Business); const int32 Size8=STRUCT_OFFSET(Record,Accounts);
  const int32 Size7=STRUCT_OFFSET(Record,Items);
- const int32 Size6=STRUCT_OFFSET(Record,WalkPhase); if((Size!=Size9&&Size!=Size8&&Size!=Size7&&Size!=Size6&&Size!=LegacySize&&Size!=int64(sizeof(Record)))||!FFileHelper::LoadFileToArray(Bytes,*Slot(I))||Bytes.Num()!=Size)return false;
+ const int32 Size6=STRUCT_OFFSET(Record,WalkPhase); if((Size!=Size10&&Size!=Size9&&Size!=Size8&&Size!=Size7&&Size!=Size6&&Size!=LegacySize&&Size!=int64(sizeof(Record)))||!FFileHelper::LoadFileToArray(Bytes,*Slot(I))||Bytes.Num()!=Size)return false;
  if(Size==LegacySize){
   uint32 LegacyCRC;
   FMemory::Memcpy(&LegacyCRC,Bytes.GetData()+LegacyPayload,sizeof(LegacyCRC));
@@ -75,12 +86,15 @@ bool Read(int I,Record& R)const{
    if(Size==Size7){
     if(R.Version!=7||R.V7Checksum!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,V7Checksum)))return false;
    }else{
-    if(Size==Size9){
+    if(Size==Size10){
+     if(R.Version!=10||R.CRC10!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,CRC10)))return false;
+     R.Version=11;R.Checksum=Digest(R);
+    }else if(Size==Size9){
      if(R.Version!=9||R.OldCRC!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,OldCRC)))return false;
-     R.Version=10;R.Checksum=Digest(R);
+     R.Version=11;R.Checksum=Digest(R);
     }else if(Size==Size8){
      if(R.Version!=8||R.V8Checksum!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,V8Checksum)))return false;
-     R.Version=10;R.Accounts=Ledger{};
+     R.Version=11;R.Accounts=Ledger{};
      R.Accounts.Legacy=1;
      R.Checksum=Digest(R);
     }
@@ -99,7 +113,7 @@ bool ValidQueue(const Record& R)const{
 }
 bool ValidRecord(const Record& R)const{
  if(R.Unloading>1)return false;
- if(R.Version!=10||!R.Business.Valid()||R.Business.BakedSales>R.Sales||!ValidLedger(R.Accounts)||R.Checksum!=Digest(R))return false;
+ if(R.Version!=11||!R.Venue.Valid()||!R.Business.Valid()||R.Business.BakedSales>R.Sales||!ValidLedger(R.Accounts)||R.Checksum!=Digest(R))return false;
  const auto& G=R.Items;
  const int Drink=(R.Padding>>5)&7,LeftInBox=(R.Padding>>8)&7;
  if(LeftInBox){
@@ -144,7 +158,7 @@ bool ValidCommon(const Record& R)const{
  return R.Seconds>=0&&R.Seconds<=Duration&&R.Timeline>=0&&R.Timeline<=55;
 }
 void Snapshot(Record& R,APlayerController* PC)const{
- R.Magic=0x484C4331;R.Version=10;R.Business=Firm;R.Accounts=Book;R.Items=Goods;R.Serial=Generation+1;
+ R.Magic=0x484C4331;R.Version=11;R.Business=Firm;R.Venue=Cafe;R.Accounts=Book;R.Items=Goods;R.Serial=Generation+1;
  R.Reserved=(OpenGlass?1u:0u)|(uint32((PaidBatch-BaseBatch)/StepBatch)<<1);if(Waiting>=0)R.Reserved|=uint32(Requested()-1)<<3;
  R.Reserved|=PaymentBits();
  if(CoolerOpen)R.Reserved|=1u<<29;
@@ -198,7 +212,7 @@ void Freeze(APlayerController* PC,bool Stop){
  if(Stop)Label(3,TEXT(""));
 }
 void BeginDay(APlayerController* PC){
- ArchiveDay();Firm.ResetDay();
+ ArchiveDay();Firm.ResetDay();Cafe.Net=0;
  Freeze(PC,false);
  UpgradeSpend=0;TipTotal=0;if(Waiting>=0)Depart(Waiting,false);ServiceOwner=-1;Tip={};FocusBuyer=-1;
  for(auto& Total:Goods.Today)Total=0;
@@ -257,7 +271,7 @@ void Resume(APlayerController* PC,bool Skip,bool ProbeMenu){
 }
 void RestoreDay(APlayerController* PC){
  const Record& R=PreviewSave;
- Goods=R.Items;Book=R.Accounts;Firm=R.Business;SyncOutlets();
+ Goods=R.Items;Book=R.Accounts;Firm=R.Business;Cafe=R.Venue;SyncCafe();SyncOutlets();
  if(R.Version<9||Book.Legacy==1){
   Book.Revenue=R.Sales*15+ExtraTotal(false);
   Book.Legacy=2;
@@ -266,7 +280,7 @@ void RestoreDay(APlayerController* PC){
  Generation=R.Serial;Day=R.Date;Elapsed=R.Seconds;
  OnDuty=!(R.Reserved&Preparing);
  NextBuyer=Clock+FMath::Min((R.Padding&31u)|((R.Padding>>11&1u)<<5),45u);
- if(R.Version==10&&(R.Padding>>31)){ReadNews(R.V6Checksum);LoadPermit(R.Padding);}
+ if(R.Version>=10&&(R.Padding>>31)){ReadNews(R.V6Checksum);LoadPermit(R.Padding);}
  BoxDrink=(R.Padding>>5)&7;BoxLeft=(R.Padding>>8)&7;
  Closed=Elapsed>=Duration&&!(R.Reserved&AfterHours);
  TipTotal=R.Version>=7?R.Tips:(R.Version>=3?int(R.AtCart>>16)*5:0);

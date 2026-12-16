@@ -95,6 +95,9 @@ void DrawInteractionHints(AHUD* HUD,UCanvas* Canvas,float W,float H){
    for(const auto& A:Life.Wildlife.Flock)if(A.Id==Pet)Mesh(A.Body,TEXT("K"),TEXT("Sev   ·   H  Simit ver"));
   }else for(const auto& A:Life.Wildlife.Flock)if(A.Kind==3&&PC->GetControlRotation().Vector().Dot((A.Body->GetComponentLocation()-PC->GetPawn()->GetActorLocation()).GetSafeNormal())>.95){Mesh(A.Body,TEXT("T"),TEXT("Simit at"));break;}
  }
+ if(Game.AtCafe(P)&&!Game.LocalSlot){
+  Box({-3366,Halic::Bakery,298},{6,60,10},TEXT("E"),Game.Cafe.Flags?TEXT("Dükkânı yönet"):TEXT("Satılık dükkân"));return;
+ }
  if(Game.AtHall(P)){
   Box(Game.Hall+FVector(60,0,177),{15,24,12},Game.Licensed?TEXT("OK"):TEXT("E"),Game.Licensed?TEXT("Ruhsat geçerli"):Game.Cash<10?TEXT("10 TL gerekiyor"):TEXT("Ruhsat al · 10 TL"));return;
  }
@@ -130,7 +133,7 @@ void DrawInteractionHints(AHUD* HUD,UCanvas* Canvas,float W,float H){
   Box(Crate.GetCenter(),Crate.GetExtent(),TEXT("E"),TEXT("Teslim al"));return;
  }
  if(Game.AtBakery(P)&&!Game.Stock&&Game.State==Halic::Job::Idle){
-  Box({-3595,Halic::Bakery+(P.Y<Halic::Bakery?-160.:250.),290},{24,48,10},TEXT("E"),TEXT("Sipariş ver"));return;
+  Box({-3890,Halic::Bakery+358,290},{24,48,10},TEXT("E"),TEXT("Sipariş ver"));return;
  }
  if(Near&&(Game.Goods.Unlocked&60)&&(Game.AimCooler(PC)||((Game.WantsDrink()||Game.BoxLeft)&&!Game.CoolerOpen))){
   Mesh(Game.Latch,TEXT("E"),Game.CoolerOpen?TEXT("Dolabı kapat"):TEXT("Dolabı aç"));

@@ -37,8 +37,8 @@ bool NearDisplay(FVector2D P)const{
 bool AtDisplay(APlayerController* PC)const{return NearDisplay(XY(PC->GetPawn()));}
 bool NearCourier(FVector2D P)const{return State==Job::Waiting&&(P-Pos).Size()<=190.;}
 static bool AtBakery(FVector2D P){
- // Keep orders inside the bakery, on either side of the counter.
- return P.X>=-3685&&P.X<=-3505&&FMath::Min(FMath::Abs(P.Y-Bakery+160),FMath::Abs(P.Y-Bakery-250))<135;
+ // Outdoor supplier terminal, separate from the cafe entrance.
+ return P.X<=-3860&&(P-FVector2D(-3890,Bakery+358)).Size()<155;
 }
 
 void UpdateStocking(APlayerController* PC,bool Placing,double Dt){

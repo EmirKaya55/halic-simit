@@ -107,6 +107,7 @@ bool MyService()const{return ServiceOwner<0||ServiceOwner==LocalSlot;}
 #include "CartMove.inl"
 #include "Outlets.inl"
 #include "Municipality.inl"
+#include "Cafe.inl"
 #include "Cash.inl"
 #include "Pos.inl"
 #include "Service.inl"
@@ -163,7 +164,7 @@ bool MyService()const{return ServiceOwner<0||ServiceOwner==LocalSlot;}
   if(GroundTest)SampleGround(PC,false);
   InitCart(W);
   if(GroundTest)SampleGround(PC,true);
-  BuildPos();BuildRegister();BuildGoods();BuildHall();
+  BuildPos();BuildRegister();BuildGoods();BuildHall();SyncCafe();
   Ready=true;
  }
  void SampleGround(APlayerController* PC,bool After){
@@ -282,6 +283,10 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
   PositionPhone(PC);
   float X,Y;
   if(PC->WasInputKeyJustPressed(EKeys::LeftMouseButton)&&PC->GetMousePosition(X,Y))ClickPhone({X,Y});
+ }else if(!Pushing&&AtCafe(P)&&PC->WasInputKeyJustPressed(EKeys::E)){
+  SetPhone(true);Page=App::CafeMenu;Until=0;
+  if(PhoneRoot.IsValid())PhoneRoot->SetVisibility(false,true);
+  Used=true;
  }else if(!Pushing&&AtHall(P)&&PC->WasInputKeyJustPressed(EKeys::E)){
   IssuePermit(P);Used=true;
  }else if(!Pushing&&(Counter||Close)&&PC->WasInputKeyJustPressed(EKeys::E)){
@@ -299,12 +304,12 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
    (!(Goods.Delivery&&Stock)||(State==Job::Waiting&&Close));
  const bool ShopGoal=State==Job::Idle&&!Stocking&&!Stock&&!LookingGlass&&!ByTools&&!Counter&&
    !(FMath::Abs(P.Y-Bakery)<490&&P.X>-3860&&P.X<-3200);
- FVector2D Target=ShopGoal?Route[0]:Drop+CartOffset,Diff=P-Target;
+ FVector2D Target=ShopGoal?FVector2D(-3890,Bakery+358):Drop+CartOffset,Diff=P-Target;
  double M=Diff.Size()/100;
  if((ShopGoal||CartGoal)&&M>3){
   Labels[3]->SetWorldSize(float(FMath::Clamp(M*1.8,10.,52.)));
   Labels[3]->GetOwner()->SetActorLocationAndRotation(FVector(Target.X,Target.Y,490),FRotator(0,FMath::RadiansToDegrees(FMath::Atan2(Diff.Y,Diff.X)),0));
-  Label(3,FString::Printf(TEXT("%s   %.0f m"),ShopGoal?TEXT("PASTANE"):TEXT("SİMİT ARABASI"),M));
+  Label(3,FString::Printf(TEXT("%s   %.0f m"),ShopGoal?TEXT("SIPARIS / P"):TEXT("SİMİT ARABASI"),M));
  }else Label(3,FString());
 }
 namespace HalicUI
@@ -406,7 +411,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    Game.CardTest=FParse::Param(FCommandLine::Get(),TEXT("HalicPosTest"));
    Game.TillTest=Game.CardTest||FParse::Param(FCommandLine::Get(),TEXT("HalicCashTest"));
    LifeTest=FParse::Param(FCommandLine::Get(),TEXT("HalicLifeTest"));
-   if(Game.Ready)Game.Resume(PC,FParse::Param(FCommandLine::Get(),TEXT("HalicOutletShots"))||FParse::Param(FCommandLine::Get(),TEXT("HalicFirmTest"))||HallTest||StreetTest||FeedTest||WildTest||FParse::Param(FCommandLine::Get(),TEXT("HalicAppsTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGroundTest"))||LifeTest||Room.Testing||FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")),MenuTest);
+   if(Game.Ready)Game.Resume(PC,FParse::Param(FCommandLine::Get(),TEXT("HalicCafeTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicOutletShots"))||FParse::Param(FCommandLine::Get(),TEXT("HalicFirmTest"))||HallTest||StreetTest||FeedTest||WildTest||FParse::Param(FCommandLine::Get(),TEXT("HalicAppsTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGroundTest"))||LifeTest||Room.Testing||FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")),MenuTest);
    if(Game.Ready)Life.Init(Game,PC);
    PrevView=PC->GetControlRotation();Preferences(true);
    if(Game.Ready&&Game.AtTitle){
@@ -454,6 +459,10 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   }
   const int Balance=Game.Cash;
   if(Game.Ready){Game.Run(PC,FMath::Min(.25f,Delta));Life.Update(Game,PC,FMath::Min(.25f,Delta),Effects,LifeTest);
+   if(FParse::Param(FCommandLine::Get(),TEXT("HalicCafeTest"))){
+#include "CafeTest.inl"
+    return;
+   }
    if(HallTest){
     static bool Placed=false;
     if(!Placed){

@@ -1,8 +1,8 @@
 # Haliç Simit
 
-Haliç kıyısında simit arabanı işlet. Tek başına veya arkadaşlarınla simit ve içecek sat, çalışan işe al ve kendi pastaneni aç. Oyun birinci şahıs kamerasıyla oynanır ve en fazla dört oyuncuyu destekler.
+Haliç kıyısında simit arabanı işlet. Tek başına veya arkadaşlarınla simit ve içecek sat, çalışan işe al ve kendi dükkânını aç. Oyun birinci şahıs kamerasıyla oynanır ve en fazla dört oyuncuyu destekler.
 
-**[Windows x64 için indir · v0.24.0](https://github.com/EmirKaya55/halic-simit/releases/download/v0.24.0/Halic-Simit-Windows-x64-v0.24.0.zip)** · [Sürüm notları ve SHA-256](https://github.com/EmirKaya55/halic-simit/releases/tag/v0.24.0)
+**[Windows x64 için indir · v0.25.0](https://github.com/EmirKaya55/halic-simit/releases/download/v0.25.0/Halic-Simit-Windows-x64-v0.25.0.zip)** · [Sürüm notları ve SHA-256](https://github.com/EmirKaya55/halic-simit/releases/tag/v0.25.0)
 
 ![Haliç meydanı](docs/Halic-Meydan.png)
 
@@ -76,7 +76,7 @@ Herkes oyunun aynı Windows sürümünü açsın. Aynı yerel ağa bağlanın ve
 Herkes aynı oyun sürümünü kullanmalı. Gün, kasa, dolap, stok ve şubeler ev sahibinin kaydında tutulur. Misafirlerin kişisel kayıtları ayrı kalır.
 
 - **Ev sahibi** telefonu, yatırımları, tezgâhın yerini ve gün geçişini yönetir. Menüyü açtığında servis durur.
-- **Tüm oyuncular** pastaneden simit siparişi verebilir, kuryeden koli alabilir, vitrini ve içecek dolabını doldurabilir.
+- **Tüm oyuncular** dükkânın dışındaki terminalden simit siparişi verebilir, kuryeden koli alabilir, vitrini ve içecek dolabını doldurabilir.
 - **İlk simidi alan oyuncu** keseyi hazırlar, varsa içeceği alır ve siparişi teslim eder. Teslimden önce ayrılırsa ürünler stokta kalır.
 - **Ödemeyi başka bir oyuncu devralabilir.** Kasa veya POS yanında **E** ile işlemi üstlen. Ödemeyi alan oyuncu ayrılırsa kalan işlemi bir başkası tamamlayabilir.
 
@@ -86,9 +86,9 @@ Esc ile menüyü açınca saat, şehir hareketleri, satışlar ve teslimatlar du
 
 **Ayarlar** bölümünde fareyle sürükleyerek veya sol ve sağ ok tuşlarıyla menü müziğini, oyun sesini ve fare hassasiyetini değiştir. Görüntü kalitesi için Düşük, Orta veya Yüksek seç. Tercihler otomatik olarak %LOCALAPPDATA%/HalicUE/Saved/HalicAyarlar.ini dosyasına kaydedilir.
 
-300 TL ve boş vitrinle başlarsın. Pastanedeki çalışana yaklaş ve **E** ile 240 TL karşılığında 24 simit sipariş et. Kurye arabaya gelince yanına git ve **E** ile koliyi al. Vitrine yaklaş ve **E** tuşunu basılı tut. Elini tuştan çekince veya uzaklaşınca dizim durur. Kalan simitleri daha sonra dizebilirsin. Kolideki tüm simitleri yerleştirdiğinde servis başlar. Başlangıç fiyatıyla her simit kasaya 15 TL ekler. İlk partinin sonunda bahşiş ve yükseltme giderleri hariç bakiyen 420 TL olur.
+300 TL ve boş vitrinle başlarsın. Dükkânın dışındaki sipariş terminaline yaklaş ve **E** ile 240 TL karşılığında 24 simit sipariş et. Kurye arabaya gelince yanına git ve **E** ile koliyi al. Vitrine yaklaş ve **E** tuşunu basılı tut. Elini tuştan çekince veya uzaklaşınca dizim durur. Kalan simitleri daha sonra dizebilirsin. Kolideki tüm simitleri yerleştirdiğinde servis başlar. Başlangıç fiyatıyla her simit kasaya 15 TL ekler. İlk partinin sonunda bahşiş ve yükseltme giderleri hariç bakiyen 420 TL olur.
 
-Boş vitrin için pastanede **E** ile veya telefondan sipariş verebilirsin. Her simit 10 TL tutar. İki kanalda da bütçenin ve vitrinin izin verdiği en büyük koli gösterilir. Teslim almak için telefonu kapat ve arabanın yanında **E** tuşuna bas. Vitrin başlangıçta 192 cm genişliğindedir. İlk yükseltme 120 TL karşılığında vitrini 240 cm’ye, ikinci yükseltme 240 TL karşılığında 288 cm’ye çıkarır. Her kademede arabanın iki yanı 24’er cm uzar ve teslim mesafesi 24 cm artar. Mevcut stok korunur. Yükseltmeden önce ödediğin koli aynı miktarda teslim edilir. Arabayı genişletmeden önce iki ucunda boş yer bırak. Boş vitrinde yeni sipariş için en az 240 TL ayrılır.
+Boş vitrin için dış terminalde **E** ile veya ev sahibi olarak **P → Sipariş** ekranından sipariş verebilirsin. Her simit 10 TL tutar. Bütçenin ve vitrinin izin verdiği en büyük koli gönderilir. Teslim almak için telefonu kapat ve arabanın yanında **E** tuşuna bas. Vitrin başlangıçta 192 cm genişliğindedir. İlk yükseltme 120 TL karşılığında vitrini 240 cm’ye, ikinci yükseltme 240 TL karşılığında 288 cm’ye çıkarır. Her kademede arabanın iki yanı 24’er cm uzar ve teslim mesafesi 24 cm artar. Mevcut stok korunur. Yükseltmeden önce ödediğin koli aynı miktarda teslim edilir. Arabayı genişletmeden önce iki ucunda boş yer bırak. Boş vitrinde yeni sipariş için en az 240 TL ayrılır.
 
 | Kademe | Vitrin kapasitesi | Tam koli |
 | --- | ---: | ---: |
@@ -123,9 +123,22 @@ Her 500 TL tamamlanmış satış için 1 puan kazanırsın. Bahşişler hariç t
 3. Müşteri içecek isterse önce simitleri paketle. Açık dolaba bakıp **F** ile istenen içeceği al. **R** ile kese ve içeceği birlikte teslim et. Poğaça keseyle birlikte verilir.
 4. **E** ile kapağı kapat. Kapak konumu ve kolide kalan içecek sayısı kaydedilir.
 
+## Meydan dükkânı
+
+Eski pastanenin **SATILIK** tabelasını bul. Kapıda veya içeride orta koridorda **E** ile yönetimi aç. Ev sahibi 1.200 TL karşılığında dükkânı satın alabilir. **Dükkân adını değiştir** seçeneğinden ekran klavyesiyle en fazla 16 karakter yazıp **Tabelaya uygula** düğmesine bas. İsim, dükkân ve eşyalar ortak kayıtta kalır. **P** ile ekranı kapat.
+
+Mesai sırasında her 50 saniyede otomatik bir satış yapılır. Dükkân kendi malzemesini alır, arabadaki stoğu kullanmaz. Ürün maliyetleri ve yatırımlar günlük giderlere yansır.
+
+| Eşya | Fiyat | Etki |
+|---|---:|---|
+| İki masa ve dört sandalye | 120 ve 100 TL | İkisi birlikte her turda bir ek sipariş |
+| Bitkiler ve tablolar | 150 TL | Her iki turda bir ek sipariş |
+| Çay makinesi | 240 TL | Sipariş başına 7 TL ek kazanç |
+| Tost makinesi | 350 TL | Sipariş başına 13 TL ek kazanç |
+
 ## Şubeler ve üretim
 
-**P → İşletme → Şubeler, maaşlar ve pastane** ekranından bir araba satın al, çalışan işe al ve şubeni seç. İskele, Meydan ve Sahil tezgâhlarının her biri için bir araba ve bir çalışan gerekir. Açılan şubeler mesai boyunca otomatik satış yapar.
+**P → İşletme → Şubeler, maaşlar ve fırın** ekranından bir araba satın al, çalışan işe al ve şubeni seç. İskele, Meydan ve Sahil tezgâhlarının her biri için bir araba ve bir çalışan gerekir. Açılan şubeler mesai boyunca otomatik satış yapar.
 
 | Kalem | Tek seferlik ödeme | Günlük gider |
 | --- | ---: | ---: |
@@ -133,11 +146,11 @@ Her 500 TL tamamlanmış satış için 1 puan kazanırsın. Bahşişler hariç t
 | Ek simit arabası | 240 TL | — |
 | Çalışan başına | — | 35 TL maaş |
 | Açık şube başına | — | 10 TL kira + 5 TL elektrik |
-| Pastane | 600 TL | 20 TL kira + 10 TL elektrik |
+| Üretim fırını | 600 TL | 20 TL kira + 10 TL elektrik |
 
 Maaşları gün içinde ödeyebilirsin. Gün sonunda kira, elektrik ve kalan maaşlar kasadan düşer. Kasadaki para yetmezse borç ertesi güne devreder.
 
-**Kendi simidini üretmek için** pastaneyi aç, vitrini boşalt ve teslimatın tamamlanmasını bekle. **24 simit üret** seçeneğiyle 144 TL karşılığında bir koli hazırla. Vitrinde **E** tuşunu basılı tutarak simitleri diz. Pastane açıldığında şubelerin simit maliyeti de adet başına 10 TL’den 6 TL’ye düşer.
+**Kendi simidini üretmek için** üretim fırınını aç, vitrini boşalt ve teslimatın tamamlanmasını bekle. **24 simit üret** seçeneğiyle 144 TL karşılığında bir koli hazırla. Vitrinde **E** tuşunu basılı tutarak simitleri diz. Fırın açıldığında şubelerin simit maliyeti de adet başına 10 TL’den 6 TL’ye düşer.
 
 ## Telefon uygulamaları
 
@@ -148,7 +161,7 @@ Maaşları gün içinde ödeyebilirsin. Gün sonunda kira, elektrik ve kalan maa
 - **Hava durumu** oyun içi sıcaklığı ve günün dört tahminini gösterir. Bulutluluk meydandaki ışığı değiştirir.
 - **Görevler** ekranında 8 simit sat, 5 müşteriye hizmet ver ve 15 TL bahşiş kazan. Tamamlanan her görevden gün bitmeden bir kez 1 seviye puanı alabilirsin.
 - **Fiyatlar** ile açılmış ürünlerin fiyatını 5 TL adımlarla değiştir. Simit 15–20 TL, su 5–35 TL ve diğer ek ürünler 10–35 TL aralığındadır. Bekleyen müşterinin hesabı değişmez.
-- **İşletme** ekranında satışları, bahşişleri, giderleri, günlük net kârı ve ana tezgâhtaki ürün adetlerini incele. Şube satışlarını görmek için **Şubeler, maaşlar ve pastane** bölümünü aç.
+- **İşletme** ekranında satışları, bahşişleri, giderleri, günlük net kârı ve ana tezgâhtaki ürün adetlerini incele. Şube satışlarını görmek için **Şubeler, maaşlar ve fırın** bölümünü aç.
 
 ## Tezgâh animasyonları ve sesler
 
