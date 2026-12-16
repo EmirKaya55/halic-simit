@@ -96,11 +96,11 @@ void DrawInteractionHints(AHUD* HUD,UCanvas* Canvas,float W,float H){
   }else for(const auto& A:Life.Wildlife.Flock)if(A.Kind==3&&PC->GetControlRotation().Vector().Dot((A.Body->GetComponentLocation()-PC->GetPawn()->GetActorLocation()).GetSafeNormal())>.95){Mesh(A.Body,TEXT("T"),TEXT("Simit at"));break;}
  }
  if(Game.AtHall(P)){
-  Mesh(Game.PermitDesk,Game.Licensed?TEXT("✓"):TEXT("E"),Game.Licensed?TEXT("Ruhsat geçerli"):TEXT("Ücretsiz ruhsat al"));return;
+  Box(Game.Hall+FVector(60,0,177),{15,24,12},Game.Licensed?TEXT("OK"):TEXT("E"),Game.Licensed?TEXT("Ruhsat geçerli"):Game.Cash<10?TEXT("10 TL gerekiyor"):TEXT("Ruhsat al · 10 TL"));return;
  }
  if(!Game.Licensed&&Game.PermitDesk){
   const FVector Sign=Game.Hall+FVector(-155,0,560);
-  Box(Sign,{5,25,9},TEXT("E"),FString::Printf(TEXT("Belediye · %.0f m"),(P-FVector2D(Sign)).Size()/100));
+  Box(Sign,{5,25,9},TEXT("→"),FString::Printf(TEXT("Belediye · %.0f m"),(P-FVector2D(Sign)).Size()/100));
  }
  const bool Guest=Room.Joined;
  const bool Near=Game.AtDisplay(PC);

@@ -40,6 +40,7 @@ THIRD_PARTY_INCLUDES_END
 #include "StaticMeshResources.h"
 #include "GameFramework/PawnMovementComponent.h"
 #include "Components/BoxComponent.h"
+#include "Components/PointLightComponent.h"
 
 namespace Halic
 {
@@ -443,6 +444,9 @@ class FHalicModule final : public FDefaultGameModuleImpl {
      else if(!Game.Meet(Mode,Target,0,PC->GetPawn()->GetActorLocation(),PC->GetControlRotation().Yaw))Game.Say(TEXT("Açık bir yere yaklaş"));
     }
    }
+   bool DoorNear=Game.InEntrance(PC->GetPawn()->GetActorLocation());
+   for(int I=0;I<4;I++)if(I!=Room.Slot&&(Room.Mask&(1<<I)))DoorNear|=Game.InEntrance(Room.Players[I].Where.At());
+   Game.SlideHall(DoorNear,Delta);
    if(Room.Pump(Game,PC,FMath::Min(.25f,Delta),Menu)||Menu){
     if(Room.Joined&&!Menu&&!Room.Backing)Life.Update(Game,PC,FMath::Min(.25f,Delta),Effects);
     return;
@@ -451,13 +455,22 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   const int Balance=Game.Cash;
   if(Game.Ready){Game.Run(PC,FMath::Min(.25f,Delta));Life.Update(Game,PC,FMath::Min(.25f,Delta),Effects,LifeTest);
    if(HallTest){
-    if(Game.Clock<2){
-     PC->GetPawn()->TeleportTo(Game.Hall+FVector(-675,0,95),FRotator::ZeroRotator,false,true);
-     PC->SetControlRotation(FRotator(7,0,0));
+    static bool Placed=false;
+    if(!Placed){
+     PC->GetPawn()->TeleportTo(Game.Hall+FVector(-275,0,96),FRotator::ZeroRotator,false,true);
+     PC->SetControlRotation(FRotator(-12,0,0));Placed=true;
+    }
+    if(Game.Clock>.7&&Game.Clock<2){
+     APawn* Walker=PC->GetPawn();
+     FVector Dest=Walker->GetActorLocation();
+     Dest.X=FMath::Min(Game.Hall.X-80.,Dest.X+10);
+     Walker->SetActorLocation(Dest,true);
     }
     static bool Taken=false;
     if(Game.Clock>2&&!Taken){
-     Taken=true;FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Hall.png")),false,false);
+     Taken=true;
+     FFileHelper::SaveStringToFile(FString::Printf(TEXT("Inside=%d Slide=%.2f"),Game.AtHall(Game.XY(PC->GetPawn())),Game.DoorTravel),*(FPaths::ProjectSavedDir()/TEXT("HallQA.txt")));
+     FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Hall.png")),false,false);
     }
     if(Game.Clock>3)FPlatformMisc::RequestExit(false);
    }
@@ -468,8 +481,15 @@ class FHalicModule final : public FDefaultGameModuleImpl {
     Game.StartNews(Kind::Inspector);Game.WriteTicket();
     if(Game.Ticket&&Game.Cash==MoneyBefore-50&&Game.Fines==50)OK|=128;
     Game.IssuePermit({-5800,Halic::Cart});
-    FHalicRoom::Input Request{};Request.Me={float(Game.Hall.X-235),float(Game.Hall.Y),275,0};Request.Command=15;
-    if(!Game.Licensed)Room.Action(Game,Request,PC,1);
+    FHalicRoom::Input Request{};Request.Me={float(Game.Hall.X-55),float(Game.Hall.Y),275,0};Request.Command=15;
+    Game.IssuePermit(FVector2D(Game.Hall)-FVector2D(235,0));
+    if(!Game.Licensed)OK|=1024;
+    int BalanceBefore=Game.Cash;Game.Cash=9;
+    Room.Action(Game,Request,PC,1);
+    if(!Game.Licensed&&Game.Cash==9)OK|=2048;
+    Game.Cash=BalanceBefore;int CostBefore=Game.Expenses();
+    Room.Action(Game,Request,PC,1);Room.Action(Game,Request,PC,2);
+    if(Game.Cash==BalanceBefore-10&&Game.Expenses()==CostBefore+10)OK|=4096;
     if(Game.Licensed&&Game.PermitDesk)OK|=256;
     Game.StartNews(Kind::Inspector);Game.ShowNews();
     if(Game.Inspector.IsValid()&&!Game.Inspector->IsHidden())OK|=1;

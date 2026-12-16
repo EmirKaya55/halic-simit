@@ -9,7 +9,7 @@ struct FHalicRoom {
   bool Valid()const{return FMath::Abs(X)<100000&&FMath::Abs(Y)<100000&&FMath::Abs(Z)<50000&&FMath::Abs(Yaw)<720;}
   FVector At()const{return {X,Y,Z};}
  };
- struct Header {FGuid Key;uint32 Magic=0x48432300,Seq=0;};
+ struct Header {FGuid Key;uint32 Magic=0x48432400,Seq=0;};
  struct Input {
   Header H;Body Me;uint32 Id=0;int32 Command=0,Value=0,Buyer=-1,Tools=0;
  };
@@ -73,7 +73,7 @@ struct FHalicRoom {
    if(QA)Addresses.Add(TEXT("127.0.0.1"));
   }else{
    FString Left,Right;bool Valid=false;
-   if(Code.Len()>80||!Code.TrimStartAndEnd().StartsWith(TEXT("HALIC23-"))){Tell(TEXT("Önce HALIC23 davetini kopyala"));return false;}
+   if(Code.Len()>80||!Code.TrimStartAndEnd().StartsWith(TEXT("HALIC24-"))){Tell(TEXT("Önce HALIC24 davetini kopyala"));return false;}
    Code=Code.TrimStartAndEnd().Mid(8);
    if(Code.Split(TEXT("-"),&Left,&Right)&&FGuid::ParseExact(Right,EGuidFormats::Digits,Key)&&Key.IsValid())Addr->SetIp(*Left,Valid);
    if(!Valid||!Private(IP(*Addr))){Tell(TEXT("Davet geçersiz · Aynı ağ veya VPN gerekli"));return false;}
@@ -88,7 +88,7 @@ struct FHalicRoom {
   Host=Hosting;Mask=1;Started=LastSeen=FPlatformTime::Seconds();
   Pending.H.Key=Key;MessageUntil=0;return true;
  }
- FString Invite()const{return TEXT("HALIC23-")+Addresses[Index]+TEXT("-")+Key.ToString(EGuidFormats::Digits);}
+ FString Invite()const{return TEXT("HALIC24-")+Addresses[Index]+TEXT("-")+Key.ToString(EGuidFormats::Digits);}
  void Copy(){
   FPlatformApplicationMisc::ClipboardCopy(*Invite());
   Tell(TEXT("Davet kopyalandı · ")+Addresses[Index]+TEXT(" · F9 adres değiştir"));
