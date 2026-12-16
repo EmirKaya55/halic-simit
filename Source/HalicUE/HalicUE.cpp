@@ -108,6 +108,7 @@ bool MyService()const{return ServiceOwner<0||ServiceOwner==LocalSlot;}
 #include "Outlets.inl"
 #include "Municipality.inl"
 #include "Cafe.inl"
+#include "Dining.inl"
 #include "Cash.inl"
 #include "Pos.inl"
 #include "Service.inl"
@@ -270,6 +271,8 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  ShowNews();
  if(!Paying())MoveCart(PC,Dt);
  FVector2D P=XY(PC->GetPawn());
+ StepDining(Dt);
+ const int Code=DineCode(P,0);
  const bool Counter=AtBakery(P);
  const bool Close=NearCourier(P);
  bool Used=false;
@@ -277,13 +280,16 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  const bool VerifyService=NoSave&&FParse::Param(FCommandLine::Get(),TEXT("HalicKontrol"));
  const bool Simulate=VerifyService||Test==2;
  const bool QueueQA=NoSave&&FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest"));
- if(Paying())PaymentInput(PC,PC->WasInputKeyJustPressed(EKeys::E),PC->WasInputKeyJustPressed(EKeys::R));
+ if(!PhoneOpen&&!TillOpen&&!Pushing&&Code&&PC->WasInputKeyJustPressed(EKeys::E)){
+  DineAction(P,0,Code);Used=true;
+ }
+ if(Paying())PaymentInput(PC,!Used&&PC->WasInputKeyJustPressed(EKeys::E),PC->WasInputKeyJustPressed(EKeys::R));
  else if(PC->WasInputKeyJustPressed(EKeys::P)&&!Pushing&&!Tip.Active())SetPhone(!PhoneOpen);
  else if(PhoneOpen){
   PositionPhone(PC);
   float X,Y;
   if(PC->WasInputKeyJustPressed(EKeys::LeftMouseButton)&&PC->GetMousePosition(X,Y))ClickPhone({X,Y});
- }else if(!Pushing&&AtCafe(P)&&PC->WasInputKeyJustPressed(EKeys::E)){
+ }else if(!Used&&!Pushing&&AtCafe(P)&&(PC->WasInputKeyJustPressed(EKeys::M)||((!CafeActive()||!OnDuty||!InCafeRoom(P))&&PC->WasInputKeyJustPressed(EKeys::E)))){
   SetPhone(true);Page=App::CafeMenu;Until=0;
   if(PhoneRoot.IsValid())PhoneRoot->SetVisibility(false,true);
   Used=true;
@@ -296,7 +302,7 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  if(Stocking)UpdateStocking(PC,Simulate||(FacingDisplay&&!PhoneOpen&&PC->IsInputKeyDown(EKeys::E)),Dt);
  PositionTill(Dt);SlideGlass(Dt);SlideCooler(Dt);QueueStep(Dt);
  Serve(PC,QueueQA||(!Pushing&&NearDisplay(P)),Simulate,Used);
- ShowMoney(PC,Dt);DisplayGoods();PoseDrink(PC);
+ ShowMoney(PC,Dt);DisplayGoods();PoseDrink(PC);DrawDining(PC);
  const int Minutes=420+int(Elapsed*3);
  Label(0,FString::Printf(TEXT("%d. gün    %02d:%02d     |     %d TL    /    %d/%d simit    /    %d simit satıldı"),Day,Minutes/60,Minutes%60,Cash,Stock-(Paying()?Requested():0),Capacity(),Sold));
  Label(2,Clock<Until?Notice:Bulletin(false));

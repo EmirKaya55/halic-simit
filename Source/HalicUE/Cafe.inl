@@ -115,19 +115,20 @@ void SyncCafe(){
    B(546,-170,175,49,83,6,Red);B(521,-170,159,6,71,16,Red);
    for(int Y:{-191,-149}){
     B(514,Y,139,26,7,7,Gold);B(504,Y,134,6,6,11,Ink);
-    B(505,Y,118,10,10,13,White);B(505,Y,124,9,9,2,Wood);
+
     B(548,Y,188,22,30,21,Ink);B(548,Y,199,25,33,5,Gold);
    }
    Sign(517,-170,159,12,TEXT("ÇAY"));
   }
   if(Cafe.Flags&32){
    B(536,170,108,66,89,14,Red);B(536,170,117,65,87,6,Ink);
-   for(int Y:{150,190}){B(521,Y,123,29,33,7,Oak);B(521,Y,123,30,34,2,Gold);}
-   B(565,170,145,8,85,54,Steel);
-   for(int Y=132;Y<211;Y+=6)B(560,Y,145,5,3,49,Ink);
-   B(553,170,174,22,91,6,Ink);Sign(500,170,108,11,TEXT("TOST"));
+
+   B(565,170,123,8,85,8,Steel);
+
+   Sign(500,170,108,11,TEXT("TOST"));
   }
  }
+ BuildDining(A);
  M.Build(ServingStation::Part<UProceduralMeshComponent>(A),Station.Bag->GetMaterial(0));
  auto* Lamp=NewObject<UPointLightComponent>(A);Lamp->SetupAttachment(Root);Lamp->RegisterComponent();
  Lamp->SetRelativeLocation({315,0,205});Lamp->SetAttenuationRadius(580);Lamp->SetCastShadows(false);

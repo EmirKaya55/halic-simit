@@ -95,8 +95,29 @@ void DrawInteractionHints(AHUD* HUD,UCanvas* Canvas,float W,float H){
    for(const auto& A:Life.Wildlife.Flock)if(A.Id==Pet)Mesh(A.Body,TEXT("K"),TEXT("Sev   ·   H  Simit ver"));
   }else for(const auto& A:Life.Wildlife.Flock)if(A.Kind==3&&PC->GetControlRotation().Vector().Dot((A.Body->GetComponentLocation()-PC->GetPawn()->GetActorLocation()).GetSafeNormal())>.95){Mesh(A.Body,TEXT("T"),TEXT("Simit at"));break;}
  }
+ if(Game.CafeActive()&&Game.InCafeRoom(P)&&Game.OnDuty){
+  using PhaseD=Halic::Shop::PhaseD;
+  int Focus=Game.DiningFocus(P);
+  for(int I=0;I<2;I++){
+   auto& D=Game.Dining.Seats[I];
+   if(D.Step<PhaseD::WaitingOrder||D.Step>=PhaseD::Eating)continue;
+   FString Food=Game.Dish(D.Food);
+   FString Status=D.Step==PhaseD::WaitingOrder?TEXT("Sipariş al"):D.Step==PhaseD::Ordered?Food:
+    D.Step==PhaseD::Cooking?Food+TEXT(" hazırlanıyor"):D.Step==PhaseD::ReadyDish?Food+TEXT(" hazır"):
+    D.Carrier==Game.LocalSlot+1?Food+TEXT(" servis et"):TEXT("Servis yolda");
+   const FString Num=FString::Printf(TEXT("M%d"),I+1);
+   bool Use=Focus==I&&Game.DineCode(P,Game.LocalSlot);
+   Box(FVector(Game.DiningSpot(I),270),{26,36,8},Use?TEXT("E"):Num,Use?Num+TEXT(" ")+Status:Status);
+   if(Game.MachineJob(D.Food)!=I)continue;
+   FString Verb=D.Step==PhaseD::Cooking?FString::Printf(TEXT("%s • %.1f sn"),*Food,D.Time):
+    D.Step==PhaseD::ReadyDish?Food+TEXT(" al"):D.Food?TEXT("Tost yap"):TEXT("Çay doldur");
+   bool Pick=Focus==2+D.Food&&Game.DineCode(P,Game.LocalSlot);
+   Box(FVector(Game.DiningSpot(2+D.Food),317),{18,36,22},Pick?TEXT("E"):Num,Verb);
+  }
+  if(Focus>=0)return;
+ }
  if(Game.AtCafe(P)&&!Game.LocalSlot){
-  Box({-3366,Halic::Bakery,298},{6,60,10},TEXT("E"),Game.Cafe.Flags?TEXT("Dükkânı yönet"):TEXT("Satılık dükkân"));return;
+  Box({-3366,Halic::Bakery,298},{6,60,10},Game.CafeActive()&&Game.InCafeRoom(P)&&Game.OnDuty?TEXT("M"):TEXT("E"),Game.Cafe.Flags?TEXT("Dükkânı yönet"):TEXT("Satılık dükkân"));return;
  }
  if(Game.AtHall(P)){
   Box(Game.Hall+FVector(60,0,177),{15,24,12},Game.Licensed?TEXT("OK"):TEXT("E"),Game.Licensed?TEXT("Ruhsat geçerli"):Game.Cash<10?TEXT("10 TL gerekiyor"):TEXT("Ruhsat al · 10 TL"));return;

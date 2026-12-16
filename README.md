@@ -2,7 +2,7 @@
 
 Haliç kıyısında simit arabanı işlet. Tek başına veya arkadaşlarınla simit ve içecek sat, çalışan işe al ve kendi dükkânını aç. Oyun birinci şahıs kamerasıyla oynanır ve en fazla dört oyuncuyu destekler.
 
-**[Windows x64 için indir · v0.25.0](https://github.com/EmirKaya55/halic-simit/releases/download/v0.25.0/Halic-Simit-Windows-x64-v0.25.0.zip)** · [Sürüm notları ve SHA-256](https://github.com/EmirKaya55/halic-simit/releases/tag/v0.25.0)
+**[Windows x64 için indir · v0.26.0](https://github.com/EmirKaya55/halic-simit/releases/download/v0.26.0/Halic-Simit-Windows-x64-v0.26.0.zip)** · [Sürüm notları ve SHA-256](https://github.com/EmirKaya55/halic-simit/releases/tag/v0.26.0)
 
 ![Haliç meydanı](docs/Halic-Meydan.png)
 
@@ -125,14 +125,21 @@ Her 500 TL tamamlanmış satış için 1 puan kazanırsın. Bahşişler hariç t
 
 ## Meydan dükkânı
 
-Eski pastanenin **SATILIK** tabelasını bul. Kapıda veya içeride orta koridorda **E** ile yönetimi aç. Ev sahibi 1.200 TL karşılığında dükkânı satın alabilir. **Dükkân adını değiştir** seçeneğinden ekran klavyesiyle en fazla 16 karakter yazıp **Tabelaya uygula** düğmesine bas. İsim, dükkân ve eşyalar ortak kayıtta kalır. **P** ile ekranı kapat.
+Eski pastanenin **SATILIK** tabelasını bul. Kapıda **E** veya içeride orta koridorda **M** ile yönetimi aç. Ev sahibi 1.200 TL karşılığında dükkânı satın alabilir. **Dükkân adını değiştir** seçeneğinden ekran klavyesiyle en fazla 16 karakter yazıp **Tabelaya uygula** düğmesine bas. İsim, dükkân ve eşyalar ortak kayıtta kalır. **P** ile ekranı kapat.
 
-Mesai sırasında her 50 saniyede otomatik bir satış yapılır. Dükkân kendi malzemesini alır, arabadaki stoğu kullanmaz. Ürün maliyetleri ve yatırımlar günlük giderlere yansır.
+Dükkânda gelir elde etmek için masalara servis yap. İki masa, sandalye takımı ve en az bir makine gerekir. Tezgâhta **B** ile mesaiyi başlat. Müşteriler dükkâna yürüyüp boş masalara oturur. Yalnızca mevcut makinelerden sipariş verirler.
+
+1. Masaya yaklaş ve **E** ile siparişi al. M1 ve M2 hangi masaya servis yapacağını gösterir.
+2. İlgili makinede **E** ile çay doldur (2 saniye) veya tost pişir (5 saniye).
+3. Hazır ürünü **E** ile al. İlgili masaya dön ve **E** ile servis et. Çay 10 TL, tost 25 TL tutar. Malzeme maliyetleri teslimatta düşer.
+4. Müşteriler yiyip içtikten sonra ayrılır. Otomatik dükkân geliri yoktur. Diğer şubeler önceki gibi çalışır.
+
+Aynı anda bir ürün taşıyabilirsin. Dükkândan çıkarsan ürün makineye döner. Ortak oyunda herkes sipariş alabilir, hazırlayabilir ve teslim edebilir. Ev sahibi orta koridorda **M** ile yönetimi açabilir. Yarım kalan siparişler kaydedilir. Günü kapatmadan önce servisi bitir, yeni gün masalar boş başlar.
 
 | Eşya | Fiyat | Etki |
 |---|---:|---|
-| İki masa ve dört sandalye | 120 ve 100 TL | İkisi birlikte her turda bir ek sipariş |
-| Bitkiler ve tablolar | 150 TL | Her iki turda bir ek sipariş |
+| İki masa ve dört sandalye | 120 ve 100 TL | İkisi birlikte masa servisini açar |
+| Bitkiler ve tablolar | 150 TL | Masaların yeniden dolma süresini 19 saniyeden 10 saniyeye indirir |
 | Çay makinesi | 240 TL | Sipariş başına 7 TL ek kazanç |
 | Tost makinesi | 350 TL | Sipariş başına 13 TL ek kazanç |
 
