@@ -170,13 +170,16 @@ struct FShopLife {
   Sales=G.Sold;
   if(PC->WasInputKeyJustPressed(EKeys::V)&&Near){Speech.Insert(G.Paying()?12:13,0);}
   if(Speech.Num()&&Time>=Tracks[0].End){Sound(G,Speech[0],true);Speech.RemoveAt(0);}
-  bool Open=G.TillOpen&&!G.CardOrder();
+  bool Open=(G.TillOpen&&!G.CardOrder())||(G.DeskOpen&&!G.CurrentBill().Card());
+  int Amount=G.DeskOpen?G.DeskSum:G.Selected;
   if(Open&&!Drawer)Sound(G,14);
   Drawer=Open;
-  if(Open&&G.Selected>Counted){LastBill=G.Selected-Counted;BillTime=Time;Sound(G,17);}
-  Counted=G.Selected;
+  if(Open&&Amount>Counted){LastBill=Amount-Counted;BillTime=Time;Sound(G,17);}
+  Counted=Amount;
   bool Beep=Paid&&G.CardOrder()&&G.TapTime>=.94;
-  if(Beep&&!Approved&&Near)Sound(G,15);
+  bool CafeBeep=G.CafeBuyer()>=0&&G.CurrentBill().Step==Shop::PhaseD::Tapping&&G.CurrentBill().Time<1.15&&G.InCafeRoom(G.XY(PC->GetPawn()));
+  Beep|=CafeBeep;
+  if(Beep&&!Approved&&(Near||CafeBeep))Sound(G,15);
   Approved=Beep;
   if(!Bagging&&G.Tip.Bagging&&Near)Sound(G,16);
   Bagging=G.Tip.Bagging;

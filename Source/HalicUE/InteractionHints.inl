@@ -98,6 +98,17 @@ void DrawInteractionHints(AHUD* HUD,UCanvas* Canvas,float W,float H){
  if(Game.CafeActive()&&Game.InCafeRoom(P)&&Game.OnDuty){
   using PhaseD=Halic::Shop::PhaseD;
   int Focus=Game.DiningFocus(P);
+  const bool Checkout=Game.DeskFocus(P,Game.LocalSlot);
+  if(Game.CafeBuyer()>=0&&Game.CurrentBill().Step!=PhaseD::WalkToPay){
+   const auto& Bill=Game.CurrentBill();
+   FString Status=Bill.Card()?TEXT("POS"):TEXT("Nakit al");
+   if(Bill.Desk())Status=TEXT("İşlemde");
+   if(Bill.Step==PhaseD::Tapping)Status=Bill.Time>1.15?TEXT("Okunuyor"):TEXT("Onaylandı");
+   if(Bill.Step==PhaseD::Change)Status=TEXT("Üstünü ver");
+   Box(Game.CafeBase()+FVector(498,Bill.Card()?26.:-21.,122),{16,16,13},
+       Checkout?(Bill.Step==PhaseD::Change?TEXT("R"):TEXT("E")):TEXT("Kasa"),
+       FString::Printf(TEXT("%s • %d TL"),*Status,Bill.Step==PhaseD::Change?Bill.PaidNote()-Bill.Price():Bill.Price()));
+  }
   for(int I=0;I<2;I++){
    auto& D=Game.Dining.Seats[I];
    if(D.Step<PhaseD::WaitingOrder||D.Step>=PhaseD::Eating)continue;
@@ -111,10 +122,10 @@ void DrawInteractionHints(AHUD* HUD,UCanvas* Canvas,float W,float H){
    if(Game.MachineJob(D.Food)!=I)continue;
    FString Verb=D.Step==PhaseD::Cooking?FString::Printf(TEXT("%s • %.1f sn"),*Food,D.Time):
     D.Step==PhaseD::ReadyDish?Food+TEXT(" al"):D.Food?TEXT("Tost yap"):TEXT("Çay doldur");
-   bool Pick=Focus==2+D.Food&&Game.DineCode(P,Game.LocalSlot);
+   bool Pick=!Checkout&&Focus==2+D.Food&&Game.DineCode(P,Game.LocalSlot);
    Box(FVector(Game.DiningSpot(2+D.Food),317),{18,36,22},Pick?TEXT("E"):Num,Verb);
   }
-  if(Focus>=0)return;
+  if(Focus>=0||Game.CafeBuyer()>=0)return;
  }
  if(Game.AtCafe(P)&&!Game.LocalSlot){
   Box({-3366,Halic::Bakery,298},{6,60,10},Game.CafeActive()&&Game.InCafeRoom(P)&&Game.OnDuty?TEXT("M"):TEXT("E"),Game.Cafe.Flags?TEXT("Dükkânı yönet"):TEXT("Satılık dükkân"));return;

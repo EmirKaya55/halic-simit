@@ -10,7 +10,7 @@ static FVector2D DiningSpot(int N){
 static const TCHAR* Dish(int Food){return Food?TEXT("Tost"):TEXT("Çay");}
 static float CookTime(int Food){return Food?5.f:2.f;}
 int Tray(int Player)const{
- for(int I=0;I<2;I++)if(Dining.Seats[I].Carrier==Player+1)return I;
+ for(int I=0;I<2;I++)if(Dining.Seats[I].Step==PhaseD::Carry&&Dining.Seats[I].Carrier==Player+1)return I;
  return -1;
 }
 bool CafeActive()const{return (Cafe.Flags&7)==7&&(Cafe.Flags&48);}
@@ -18,7 +18,10 @@ void StepDining(double Dt){
  if(!CafeActive()||Closed||AtTitle||!OnDuty)return;
  for(int I=0;I<2;I++){
   auto& D=Dining.Seats[I];
-  if(D.Carrier==1&&!InCafeRoom(XY(World->GetFirstPlayerController()->GetPawn())))D.Move(PhaseD::ReadyDish);
+  if(D.Carrier==1){
+   auto P=XY(World->GetFirstPlayerController()->GetPawn());
+   if(!InCafeRoom(P)||(D.Desk()&&!NearCafeDesk(P)))D.Release();
+  }
   D.Time=FMath::Max(0.f,D.Time-float(Dt));
   if(D.Time>0)continue;
   switch(D.Step){
@@ -30,7 +33,12 @@ void StepDining(double Dt){
     break;
    case PhaseD::Enter:D.Move(PhaseD::WaitingOrder);break;
    case PhaseD::Cooking:D.Move(PhaseD::ReadyDish);break;
-   case PhaseD::Eating:D.Move(PhaseD::Leave,5);break;
+   case PhaseD::Eating:
+    if(CafeBuyer()<0)D.Move(PhaseD::WalkToPay,4);
+    break;
+   case PhaseD::WalkToPay:D.Move((Day+I+D.Round)%2?PhaseD::CardDue:PhaseD::CashDue);break;
+   case PhaseD::Tapping:FinishBill(D);Save();break;
+   case PhaseD::ExitCafe:
    case PhaseD::Leave:D.Move(PhaseD::Empty,(Cafe.Flags&8)?10:19);break;
    default:break;
   }
@@ -75,15 +83,7 @@ void DineAction(FVector2D P,int Player,int Code){
   case PhaseD::WaitingOrder:D.Move(PhaseD::Ordered);break;
   case PhaseD::Ordered:D.Move(PhaseD::Cooking,CookTime(D.Food));break;
   case PhaseD::ReadyDish:D.Move(PhaseD::Carry);D.Carrier=Player+1;break;
-  case PhaseD::Carry:{
-   const int Price=D.Food?25:10,Expense=D.Food?12:3;
-   Book.Revenue+=Price;Book.Purchases+=Expense;Firm.Cost+=Expense;
-   Cash+=Price-Expense;Cafe.Net+=Price-Expense;
-   Book.Customers++;Earn(Price);
-   D.Move(PhaseD::Eating,9);
-   Say(FString::Printf(TEXT("Masa %d   •   %s   +%d TL net"),I+1,Dish(D.Food),Price-Expense));
-   break;
-  }
+  case PhaseD::Carry:D.Move(PhaseD::Eating,9);break;
   default:return;
  }
  Save();
@@ -156,6 +156,7 @@ void BuildDining(AActor* A){
  PressTop=Make(Lid);TeaStream=Make(Stream);
 }
 void DrawDining(APlayerController* PC){
+ if(Cafe.Flags)PoseCafeDesk();
  if(!CafeActive()||!PressTop)return;
  const FVector Origin=CafeBase();
  FVector Eye;FRotator Look;PC->GetPlayerViewPoint(Eye,Look);
@@ -179,9 +180,22 @@ void DrawDining(APlayerController* PC){
   double Sit=FMath::SmoothStep(4.4,5.,T);
   double Yaw=S*90*(FMath::SmoothStep(2.,2.5,T)-FMath::SmoothStep(4.1,4.55,T));
   if(Leaving)Yaw+=180*(1-FMath::SmoothStep(3.9,4.55,T));
-  const double Swing=FMath::Sin(9*T)*(1-Sit);
-  FRotator Rot(0,Yaw,0);
+  double Swing=FMath::Sin(9*T)*(1-Sit);
+
   FVector Hip(FMath::Min(132.,-216+T*155),S*FMath::Clamp((T-2.25)*140,0.,300.),85-30*Sit+2*Swing*Swing);
+  const bool Counter=D.AtRegister()||D.Step==PhaseD::ExitCafe;
+  if(Counter){
+   double Travel=D.Step==PhaseD::WalkToPay?4.-D.Time:4.;
+   Sit=1-FMath::SmoothStep(0.,.55,Travel);
+   double Across=FMath::Clamp((Travel-2.1)/1.9,0.,1.);
+   Hip={132+282*Across,S*(300-300*FMath::Clamp((Travel-.55)/1.55,0.,1.))-65*Across,85-30*Sit};
+   Yaw=46*FMath::SmoothStep(3.4,4.,Travel)-90*S*(FMath::SmoothStep(.2,.65,Travel)-FMath::SmoothStep(1.9,2.35,Travel));
+   Swing=FMath::Sin(Travel*9)*(1-Sit)*FMath::Clamp(4.-Travel,0.,1.);
+   if(D.Step==PhaseD::ExitCafe){
+    Hip={414-630*(1.-D.Time/4.),-65*FMath::SmoothStep(2.,4.,double(D.Time)),85};Yaw=180;Swing=FMath::Sin(D.Time*9);
+   }
+  }
+  FRotator Rot(0,Yaw,0);
   Pose(V.Body,Hip,Rot);
   const double Bite=D.Step==PhaseD::Eating?FMath::Square(FMath::Sin(D.Time*UE_DOUBLE_PI/6.)):0;
   for(int K=0;K<2;K++){
@@ -191,6 +205,7 @@ void DrawDining(APlayerController* PC){
    Pose(V.Thigh[K],H,Upper);
    Pose(V.Leg[K],H+Upper.RotateVector({0,0,-40}),FRotator(-12*Side*Swing-10*Sit,Yaw,0));
    double Eat=K?42*Bite:0;
+   if(D.AtRegister()&&D.Step!=PhaseD::WalkToPay&&K==1)Eat=94;
    Pose(V.ArmPart[K],Hip+Rot.RotateVector({0,Side*24,42}),FRotator(73*Sit-22*Side*Swing+Eat,Yaw,0));
   }
   auto* Meal=V.Meal[D.Food];

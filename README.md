@@ -2,7 +2,7 @@
 
 Haliç kıyısında simit arabanı işlet. Tek başına veya arkadaşlarınla simit ve içecek sat, çalışan işe al ve kendi dükkânını aç. Oyun birinci şahıs kamerasıyla oynanır ve en fazla dört oyuncuyu destekler.
 
-**[Windows x64 için indir · v0.26.0](https://github.com/EmirKaya55/halic-simit/releases/download/v0.26.0/Halic-Simit-Windows-x64-v0.26.0.zip)** · [Sürüm notları ve SHA-256](https://github.com/EmirKaya55/halic-simit/releases/tag/v0.26.0)
+**[Windows x64 için indir · v0.27.0](https://github.com/EmirKaya55/halic-simit/releases/download/v0.27.0/Halic-Simit-Windows-x64-v0.27.0.zip)** · [Sürüm notları ve SHA-256](https://github.com/EmirKaya55/halic-simit/releases/tag/v0.27.0)
 
 ![Haliç meydanı](docs/Halic-Meydan.png)
 
@@ -131,8 +131,12 @@ Dükkânda gelir elde etmek için masalara servis yap. İki masa, sandalye takı
 
 1. Masaya yaklaş ve **E** ile siparişi al. M1 ve M2 hangi masaya servis yapacağını gösterir.
 2. İlgili makinede **E** ile çay doldur (2 saniye) veya tost pişir (5 saniye).
-3. Hazır ürünü **E** ile al. İlgili masaya dön ve **E** ile servis et. Çay 10 TL, tost 25 TL tutar. Malzeme maliyetleri teslimatta düşer.
-4. Müşteriler yiyip içtikten sonra ayrılır. Otomatik dükkân geliri yoktur. Diğer şubeler önceki gibi çalışır.
+3. Hazır ürünü **E** ile al. İlgili masaya dön ve **E** ile servis et. Çay 10 TL, tost 25 TL tutar. Gelir ve malzeme gideri ödeme tamamlandığında kaydedilir.
+4. Müşteri yiyip içtikten sonra dükkân kasasına gelir. Önceki müşteri ödeme yapıyorsa masasında bekler. Tezgâhın ortasına yaklaş ve **E** ile ödemeyi al.
+   - **Nakit** için banknotlara tıkla veya **1–5** ile para üstünü seç. **Enter** ile onayla, sonra **R** ile müşteriye ver.
+   - **Kart** için POS'a satış tutarını gir ve **Enter** ile onayla. Müşteri kartını okuttuğunda ödeme tamamlanır.
+   - **Backspace** ile seçimi düzelt. **E** ile işlemi bırakabilirsin. Başka bir oyuncu kasayı devralabilir.
+5. Günü kapatmadan önce servis ettiğin tüm yemeklerin hesabını al. Simit arabasının kasası ve dükkân kasası aynı anda kullanılabilir.
 
 Aynı anda bir ürün taşıyabilirsin. Dükkândan çıkarsan ürün makineye döner. Ortak oyunda herkes sipariş alabilir, hazırlayabilir ve teslim edebilir. Ev sahibi orta koridorda **M** ile yönetimi açabilir. Yarım kalan siparişler kaydedilir. Günü kapatmadan önce servisi bitir, yeni gün masalar boş başlar.
 

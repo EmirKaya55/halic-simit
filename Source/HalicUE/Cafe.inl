@@ -87,7 +87,7 @@ void SyncCafe(){
   B(538,0,97,106,712,7,White);
   for(int Y=-332;Y<=332;Y+=16)B(488,Y,46,6,7,86,Oak);
   B(484,0,49,5,186,47,Green);Sign(480,0,49,15,ShownName);
-  B(515,0,105,38,56,9,Ink);B(530,0,123,7,53,32,Ink);B(526,0,123,2,46,26,Green);
+  BuildCafeDesk(A);
   for(double S:{-1.,1.}){
    double Y=S*300;
    if(Cafe.Flags&2){

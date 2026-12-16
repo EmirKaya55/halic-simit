@@ -60,6 +60,7 @@ void Audio(bool Ping){
 void Toggle(APlayerController* PC){
  const bool Open=Page==Panel::Hidden;
  if(Open){
+  if(Game.DeskOpen)Game.SetDesk(PC,false);
   if(Game.TillOpen)Game.SetTill(PC,false);
   if(Game.PhoneOpen)Game.SetPhone(false);
   Game.Save();

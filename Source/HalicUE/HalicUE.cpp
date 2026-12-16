@@ -109,6 +109,7 @@ bool MyService()const{return ServiceOwner<0||ServiceOwner==LocalSlot;}
 #include "Municipality.inl"
 #include "Cafe.inl"
 #include "Dining.inl"
+#include "CafeDesk.inl"
 #include "Cash.inl"
 #include "Pos.inl"
 #include "Service.inl"
@@ -272,10 +273,14 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  if(!Paying())MoveCart(PC,Dt);
  FVector2D P=XY(PC->GetPawn());
  StepDining(Dt);
- const int Code=DineCode(P,0);
+ SyncDesk(PC);
+ const bool DeskUse=DeskOpen||(!PhoneOpen&&!TillOpen&&!Pushing&&DeskFocus(P,0)&&PC->WasInputKeyJustPressed(EKeys::E));
+ int DeskKey=DeskInput(PC);
+ if(DeskKey!=NoDeskInput){DeskAction(P,0,DeskToken(),DeskKey);SyncDesk(PC);}
+ const int Code=DeskUse?0:DineCode(P,0);
  const bool Counter=AtBakery(P);
  const bool Close=NearCourier(P);
- bool Used=false;
+ bool Used=DeskUse;
  const bool FacingDisplay=Stocking&&AtDisplay(PC);
  const bool VerifyService=NoSave&&FParse::Param(FCommandLine::Get(),TEXT("HalicKontrol"));
  const bool Simulate=VerifyService||Test==2;
@@ -283,7 +288,8 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  if(!PhoneOpen&&!TillOpen&&!Pushing&&Code&&PC->WasInputKeyJustPressed(EKeys::E)){
   DineAction(P,0,Code);Used=true;
  }
- if(Paying())PaymentInput(PC,!Used&&PC->WasInputKeyJustPressed(EKeys::E),PC->WasInputKeyJustPressed(EKeys::R));
+ if(DeskUse){}
+ else if(Paying())PaymentInput(PC,!Used&&PC->WasInputKeyJustPressed(EKeys::E),PC->WasInputKeyJustPressed(EKeys::R));
  else if(PC->WasInputKeyJustPressed(EKeys::P)&&!Pushing&&!Tip.Active())SetPhone(!PhoneOpen);
  else if(PhoneOpen){
   PositionPhone(PC);
@@ -375,9 +381,11 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   if(Page!=Panel::Hidden){DrawMenu(HUD,Canvas,W,H);return;} if(Game.Closed){Summary(HUD,Canvas,W,H);return;}
   if(auto* Font=GEngine->GetLargeFont()){
    if(Game.PhoneOpen){if(Game.Page==Halic::Shop::App::Home)Game.DrawPhone(HUD,Font,W,H);else if(Game.Page>=Halic::Shop::App::Bank)DrawBusiness(HUD,Canvas,W,H);else DrawCatalog(HUD,Canvas,W,H);return;}
+   if(Game.DeskOpen&&Game.CafeBuyer()>=0){if(Game.CurrentBill().Card())DrawPos(HUD,Canvas,W,H);else DrawTill(HUD,Canvas,W,H);return;}
    if(Game.TillOpen){if(Game.CardOrder())DrawPos(HUD,Canvas,W,H);else DrawTill(HUD,Canvas,W,H);return;}
    Room.Draw(HUD,Canvas,W,H);DrawInteractionHints(HUD,Canvas,W,H);
-   if(!Game.MyService()){
+   if(Game.InCafeRoom(Game.XY(HUD->GetOwningPlayerController()->GetPawn()))){}
+   else if(!Game.MyService()){
     HalicUI::FTextItem Busy(FString::Printf(TEXT("Oyuncu %d %s"),Game.ServiceOwner+1,Game.Paying()?TEXT("ödemeyi alıyor"):TEXT("serviste")),16*FMath::Min(W/1024.f,H/720.f),true,HalicUI::Gold);
     const auto Size=Busy.Fit(Canvas,W*.45f);Canvas->DrawItem(Busy,(W-Size.X)*.5,H*.15);
    }else if(Game.Paying())DrawPayment(HUD,Canvas,W,H);else DrawCustomerRequests(HUD,Canvas,W,H);

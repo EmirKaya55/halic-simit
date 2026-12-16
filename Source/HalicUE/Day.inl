@@ -12,6 +12,7 @@ FString ShiftHint(bool Guest)const{
  if(Trading())return {};
  if(!OnDuty)return Guest?TEXT("Mesai için ev sahibi bekleniyor"):TEXT("Tezgâhta B ile mesaiye başla");
  if(Waiting>=0)return TEXT("Son müşteriyi tamamla");
+ if(UnpaidCafe())return TEXT("Dükkânda ödenmemiş hesap var");
  return Guest?TEXT("Günü ev sahibi kapatacak"):TEXT("Tezgâhta B ile günü bitir");
 }
 int Day=1;
@@ -35,14 +36,23 @@ struct alignas(8) CafeData {
   return !Flags||Name[0];
  }
 } Cafe;
-enum class PhaseD : uint8 { Empty, Enter, WaitingOrder, Ordered, Cooking, ReadyDish, Carry, Eating, Leave };
+enum class PhaseD : uint8 { Empty, Enter, WaitingOrder, Ordered, Cooking, ReadyDish, Carry, Eating, Leave, WalkToPay, CashDue, CardDue, CashDesk, CardDesk, Change, Tapping, ExitCafe };
 struct DiningSeat {
  float Time=0;
  PhaseD Step=PhaseD::Empty;
  uint8 Food=0,Carrier=0,Round=0;
  void Move(PhaseD Next,float Seconds=0){Step=Next;Time=Seconds;Carrier=0;}
+ bool Desk()const{return Step==PhaseD::CashDesk||Step==PhaseD::CardDesk;}
+ bool AtRegister()const{return Step>=PhaseD::WalkToPay&&Step<=PhaseD::Tapping;}
+ bool Card()const{return Step==PhaseD::CardDue||Step==PhaseD::CardDesk||Step==PhaseD::Tapping;}
+ int Price()const{return Food?25:10;}
+ int PaidNote()const{return Food?50:20;}
+ void Release(){
+  if(Desk())Move(Card()?PhaseD::CardDue:PhaseD::CashDue);
+  else if(Step==PhaseD::Carry)Move(PhaseD::ReadyDish);
+ }
  bool Valid(int Flags)const{
-  if(!(Time>=0&&Time<=60)||Step>PhaseD::Leave||Food>1||Carrier>4||bool(Carrier)!=(Step==PhaseD::Carry))return false;
+  if(!(Time>=0&&Time<=60)||Step>PhaseD::ExitCafe||Food>1||Carrier>4||bool(Carrier)!=(Step==PhaseD::Carry||Desk()))return false;
   return Step==PhaseD::Empty||((Flags&7)==7&&(Flags&(16<<Food)));
  }
 };
@@ -50,7 +60,7 @@ struct alignas(8) DiningState {
  DiningSeat Seats[2]{};
  bool Valid(int Flags)const{
   const auto& A=Seats[0];const auto& B=Seats[1];
-  return A.Valid(Flags)&&B.Valid(Flags)&&(!A.Carrier||A.Carrier!=B.Carrier);
+  return !(A.AtRegister()&&B.AtRegister())&&A.Valid(Flags)&&B.Valid(Flags)&&(!A.Carrier||A.Carrier!=B.Carrier);
  }
 } Dining;
 #include "Enterprise.inl"
@@ -105,18 +115,26 @@ bool Read(int I,Record& R)const{
    if(Size==Size7){
     if(R.Version!=7||R.V7Checksum!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,V7Checksum)))return false;
    }else{
-    if(Size==Size11){
+    if(Size==sizeof(Record)&&R.Version==12){
+     if(R.Checksum!=Digest(R))return false;
+     // Before v13 the meal had already been paid at delivery.
+     for(auto& D:R.Tables.Seats){
+      if(D.Step>PhaseD::Leave)return false;
+      if(D.Step==PhaseD::Eating)D.Move(PhaseD::Leave,5);
+     }
+     R.Version=13;R.Checksum=Digest(R);
+    }else if(Size==Size11){
      if(R.Version!=11||R.CRC11!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,CRC11)))return false;
-     R.Version=12;R.Checksum=Digest(R);
+     R.Version=13;R.Checksum=Digest(R);
     }else if(Size==Size10){
      if(R.Version!=10||R.CRC10!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,CRC10)))return false;
-     R.Version=12;R.Checksum=Digest(R);
+     R.Version=13;R.Checksum=Digest(R);
     }else if(Size==Size9){
      if(R.Version!=9||R.OldCRC!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,OldCRC)))return false;
-     R.Version=12;R.Checksum=Digest(R);
+     R.Version=13;R.Checksum=Digest(R);
     }else if(Size==Size8){
      if(R.Version!=8||R.V8Checksum!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,V8Checksum)))return false;
-     R.Version=12;R.Accounts=Ledger{};
+     R.Version=13;R.Accounts=Ledger{};
      R.Accounts.Legacy=1;
      R.Checksum=Digest(R);
     }
@@ -135,7 +153,7 @@ bool ValidQueue(const Record& R)const{
 }
 bool ValidRecord(const Record& R)const{
  if(R.Unloading>1)return false;
- if(R.Version!=12||!R.Tables.Valid(R.Venue.Flags)||!R.Venue.Valid()||!R.Business.Valid()||R.Business.BakedSales>R.Sales||!ValidLedger(R.Accounts)||R.Checksum!=Digest(R))return false;
+ if(R.Version!=13||!R.Tables.Valid(R.Venue.Flags)||!R.Venue.Valid()||!R.Business.Valid()||R.Business.BakedSales>R.Sales||!ValidLedger(R.Accounts)||R.Checksum!=Digest(R))return false;
  const auto& G=R.Items;
  const int Drink=(R.Padding>>5)&7,LeftInBox=(R.Padding>>8)&7;
  if(LeftInBox){
@@ -180,7 +198,7 @@ bool ValidCommon(const Record& R)const{
  return R.Seconds>=0&&R.Seconds<=Duration&&R.Timeline>=0&&R.Timeline<=55;
 }
 void Snapshot(Record& R,APlayerController* PC)const{
- R.Magic=0x484C4331;R.Version=12;R.Business=Firm;R.Venue=Cafe;R.Tables=Dining;R.Accounts=Book;R.Items=Goods;R.Serial=Generation+1;
+ R.Magic=0x484C4331;R.Version=13;R.Business=Firm;R.Venue=Cafe;R.Tables=Dining;R.Accounts=Book;R.Items=Goods;R.Serial=Generation+1;
  R.Reserved=(OpenGlass?1u:0u)|(uint32((PaidBatch-BaseBatch)/StepBatch)<<1);if(Waiting>=0)R.Reserved|=uint32(Requested()-1)<<3;
  R.Reserved|=PaymentBits();
  if(CoolerOpen)R.Reserved|=1u<<29;
@@ -294,7 +312,7 @@ void Resume(APlayerController* PC,bool Skip,bool ProbeMenu){
 void RestoreDay(APlayerController* PC){
  const Record& R=PreviewSave;
  Goods=R.Items;Book=R.Accounts;Firm=R.Business;Cafe=R.Venue;Dining=R.Tables;
- for(auto& D:Dining.Seats)if(D.Carrier>1)D.Move(PhaseD::ReadyDish);
+ for(auto& D:Dining.Seats)if(D.Carrier>1||D.Desk())D.Release();
  SyncCafe();SyncOutlets();
  if(R.Version<9||Book.Legacy==1){
   Book.Revenue=R.Sales*15+ExtraTotal(false);
@@ -360,7 +378,9 @@ void Run(APlayerController* PC,double Dt,bool TestClose=false){
  const bool Counter=(Press&&AtDisplay(PC))||(Test&&TestClose);
  if(Press&&!Counter)Say(TEXT("Tezgâha yaklaş"));
  if(Counter&&!OnDuty){OnDuty=true;NextBuyer=Clock+4;Save();}
- const bool Finish=Counter&&Elapsed>=Duration&&Waiting<0&&!Paying();
+ const bool EndRequest=Counter&&Elapsed>=Duration&&Waiting<0&&!Paying();
+ if(EndRequest&&UnpaidCafe())Say(TEXT("Önce dükkândaki hesapları kapat"));
+ const bool Finish=EndRequest&&!UnpaidCafe();
  AdvanceShift(Dt);StreetTick(Dt);BranchTrade();
  Tick(PC,Dt);
  UpdateSun();

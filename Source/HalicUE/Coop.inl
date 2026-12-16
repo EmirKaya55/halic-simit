@@ -9,7 +9,7 @@ struct FHalicRoom {
   bool Valid()const{return FMath::Abs(X)<100000&&FMath::Abs(Y)<100000&&FMath::Abs(Z)<50000&&FMath::Abs(Yaw)<720;}
   FVector At()const{return {X,Y,Z};}
  };
- struct Header {FGuid Key;uint32 Magic=0x48432600,Seq=0;};
+ struct Header {FGuid Key;uint32 Magic=0x48432700,Seq=0;};
  struct Input {
   Header H;Body Me;uint32 Id=0;int32 Command=0,Value=0,Buyer=-1,Tools=0;
  };
@@ -103,6 +103,10 @@ struct FHalicRoom {
   int32 Bytes=0;Socket->SendTo(reinterpret_cast<const uint8*>(&Packet),sizeof(T),Bytes,Addr);
  }
  void Action(Shop& G,const Input& In,APlayerController* PC,int Sender){
+  if(In.Command==17){
+   if(!Paused)G.DeskAction({In.Me.X,In.Me.Y},Sender,In.Value,In.Buyer);
+   return;
+  }
   if(In.Command==16){
    if(!Paused)G.DineAction({In.Me.X,In.Me.Y},Sender,In.Value);
    return;
@@ -204,7 +208,7 @@ struct FHalicRoom {
  }
  void Apply(Shop& G,APlayerController* PC,const Frame& F,double Now){
   const auto& R=F.Data;
-  if(F.H.Seq<=LastFrame||F.Slot<1||F.Slot>3||R.Version!=12||!G.ValidRecord(R)||R.Unloading>1)return;
+  if(F.H.Seq<=LastFrame||F.Slot<1||F.Slot>3||R.Version!=13||!G.ValidRecord(R)||R.Unloading>1)return;
   for(auto& B:F.All)if(!B.Valid())return;
   if(!F.Treat.Valid())return;
   for(float T:F.Delays)if(!(T>=0&&T<1.e7))return;
@@ -280,6 +284,14 @@ struct FHalicRoom {
   const bool Near=G.AtDisplay(PC);
   G.FocusBuyer=Near?G.Waiting:-1;G.ByCart=Near;G.CanHandOver=G.MyService()&&Near&&G.Filled();
   const bool Controls=!Menu&&!Paused&&!G.Closed;
+  if(!Menu)G.SyncDesk(PC);
+  if(Controls&&!Pending.Command){
+   int DeskKey=G.DeskInput(PC);
+   if(DeskKey!=Shop::NoDeskInput){
+    Pending.Id++;Pending.Command=17;Pending.Value=G.DeskToken();Pending.Buyer=DeskKey;
+   }
+  }
+  if(G.DeskOpen||Pending.Command==17)return;
   if(G.MyService()&&!G.Paying()&&!G.Closed){
    auto ToolAction=Shop::Action::None;
    if(Controls){
@@ -386,7 +398,7 @@ struct FHalicRoom {
    if(auto* W=G.World.Get())UGameplayStatics::OpenLevel(W,FName(*UGameplayStatics::GetCurrentLevelName(W,true)));
   }
   if(Host){
-   for(auto& D:G.Dining.Seats)if(D.Carrier>1)D.Move(Shop::PhaseD::ReadyDish);
+   for(auto& D:G.Dining.Seats)if(D.Carrier>1)D.Release();
    ReleaseService(G);G.Save();
    Frame End{};End.H.Key=Key;End.Slot=-2;
    for(int I=1;I<4;I++)if(Players[I].Addr)Send(End,Players[I].Addr);
@@ -403,7 +415,7 @@ struct FHalicRoom {
   if(Active()&&PC->WasInputKeyJustPressed(EKeys::F8)){
    Leave(G);Tell(TEXT("Oda kapandı"));return Backing;
   }
-  if(!Menu&&!G.Closed&&!G.PhoneOpen&&!G.TillOpen&&!QA&&!Busy()&&!Lobby.IsValid()){
+  if(!Menu&&!G.Closed&&!G.PhoneOpen&&!G.TillOpen&&!G.DeskOpen&&!QA&&!Busy()&&!Lobby.IsValid()){
    if(PC->WasInputKeyJustPressed(EKeys::F10)&&(Host||(!Socket&&Start(true))))Copy();
    if(Host&&PC->WasInputKeyJustPressed(EKeys::F9)){Index=(Index+1)%Addresses.Num();Copy();}
    if(!Socket&&PC->WasInputKeyJustPressed(EKeys::F11)){
@@ -438,7 +450,8 @@ struct FHalicRoom {
   if(Host){
    for(auto& D:G.Dining.Seats)if(D.Carrier>1){
     int I=D.Carrier-1;
-    if(!(Mask&(1<<I))||!G.InCafeRoom(FVector2D(Players[I].Where.At())))D.Move(Shop::PhaseD::ReadyDish);
+    const FVector2D Position(Players[I].Where.At());
+    if(!(Mask&(1<<I))||!G.InCafeRoom(Position)||(D.Desk()&&!G.NearCafeDesk(Position)))D.Release();
    }
   }
   if(Joined){Guest(G,PC,Dt,Menu);G.DrawDining(PC);}

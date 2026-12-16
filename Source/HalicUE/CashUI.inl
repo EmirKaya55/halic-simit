@@ -1,5 +1,8 @@
 void DrawTill(AHUD* HUD,UCanvas* Canvas,float W,float H){
  using namespace HalicUI;
+ const bool CafeMode=Game.DeskOpen;
+ const int Sum=CafeMode?Game.DeskSum:Game.Selected;
+ const FString& Error=CafeMode?Game.DeskError:Game.TillError;
  auto* PC=HUD->GetOwningPlayerController();
  const float S=Game.TillScale(W,H),X=W*.5f-285*S,Y=H*.5f-204*S;
  auto Box=[&](float L,float T,float A,float B,FLinearColor Color){HUD->DrawRect(Color,X+L*S,Y+T*S,A*S,B*S);};
@@ -11,9 +14,9 @@ void DrawTill(AHUD* HUD,UCanvas* Canvas,float W,float H){
  HUD->DrawRect(FLinearColor(.003,.007,.01,.62),0,0,W,H);
  Box(0,0,570,408,Ink);Box(0,0,570,4,Gold);
  Text(TEXT("Haliç   /   Kasa"),25,34,22,230,Cream,0);
- Text(Game.Basket(),545,34,15,245,Muted,1);
+ Text((CafeMode?Game.DeskLabel():Game.Basket()),545,34,15,245,Muted,1);
  const TCHAR* Labels[]={TEXT("Satış tutarı"),TEXT("Alınan nakit"),TEXT("Seçtiğin para üstü")};
- const int Values[]={Game.Due(),Game.Tender,Game.Selected};
+ const int Values[]={(CafeMode?Game.CurrentBill().Price():Game.Due()),(CafeMode?Game.CurrentBill().PaidNote():Game.Tender),Sum};
  for(int I=0;I<3;++I){
   float L=25+I*176;
   Box(L,61,168,83,I==2?FLinearColor(.018,.157,.129):Border);
@@ -30,7 +33,7 @@ void DrawTill(AHUD* HUD,UCanvas* Canvas,float W,float H){
   Text(FString::FromInt(I+1),L+18,202,12,18,Cream);
   Text(FString::Printf(TEXT("%d TL"),Game.Bills[I]),L+48,237,20,86,Ink);
  }
- if(Game.Selected&&Life.Time-Life.BillTime<.48&&Life.LastBill>0){
+ if(Sum&&Life.Time-Life.BillTime<.48&&Life.LastBill>0){
   int K=0;while(K<4&&Game.Bills[K]!=Life.LastBill)++K;
   const float P=FMath::SmoothStep(0.,.48,Life.Time-Life.BillTime);
   float L=FMath::Lerp(25.f+106*K,422.f,P),T=185-42*P-8*FMath::Sin(P*UE_PI);
@@ -38,7 +41,7 @@ void DrawTill(AHUD* HUD,UCanvas* Canvas,float W,float H){
   Box(L+5,T+5,86,2,Ink);Box(L+5,T+39,86,2,Ink);
   Text(FString::Printf(TEXT("%d TL"),Life.LastBill),L+48,T+23,16,82,Ink);
  }
- Text(Game.TillError.IsEmpty()?TEXT("Bahşiş ayrıca eklenir."):Game.TillError,285,288,15,514,Game.TillError.IsEmpty()?Muted:FLinearColor(1,.41,.27));
+ Text(Error.IsEmpty()?(CafeMode?TEXT("Onayladıktan sonra R ile para üstünü ver."):TEXT("Bahşiş ayrıca eklenir.")):Error,285,288,15,514,Error.IsEmpty()?Muted:FLinearColor(1,.41,.27));
  Box(25,310,185,52,Hover==5?Gold:Border);
  Text(TEXT("Sil   ·   Backspace"),117,336,15,167,Hover==5?Ink:Cream);
  Box(220,310,325,52,Hover==6?Cream:Mint);

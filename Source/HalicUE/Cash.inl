@@ -68,6 +68,9 @@ void PositionTill(double Dt){
 void SetTill(APlayerController* PC,bool Open){
  if(Open==TillOpen)return;
  TillOpen=Open;TillError.Reset();
+ SetPaymentCursor(PC,Open);
+}
+void SetPaymentCursor(APlayerController* PC,bool Open){
  PC->SetIgnoreLookInput(Open);PC->SetIgnoreMoveInput(Open);
  PC->SetShowMouseCursor(Open);
  if(Open){

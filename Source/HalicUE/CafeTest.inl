@@ -8,6 +8,8 @@ auto View=[&](double X,double Y,double Pitch,double Yaw){
 auto Photo=[&](FString Name){FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/Name),false,false);};
 if(Game.Clock>.8*Step){
  using App=Halic::Shop::App;
+ using PhaseD=Halic::Shop::PhaseD;
+ const FVector2D Counter=FVector2D(Game.CafeBase())+FVector2D(355,55);
  switch(Step++){
  case 0:View(-4560,0,4,0);break;
  case 1:Photo(TEXT("Front.png"));break;
@@ -83,14 +85,67 @@ if(Game.Clock>.8*Step){
    auto Table=Game.DiningSpot(I);int Code=Game.DineCode(Table,1-I);
    Game.DineAction(Table,1-I,Code);Game.DineAction(Table,1-I,Code);
   }
-  Check(Game.Cash==860&&Game.Book.Revenue==35&&Game.Cafe.Net==20&&Game.Firm.Cost==15,TEXT("Tea and toast paid once"));
+  Check(Game.Cash==840&&!Game.Book.Revenue&&Game.UnpaidCafe(),TEXT("No charge at service"));
+  Halic::Shop::Record Old{};Game.Snapshot(Old,PC);Old.Version=12;Old.Checksum=Game.Digest(Old);
+  TArray<uint8> Previous;Previous.Append(reinterpret_cast<uint8*>(&Old),sizeof(Old));
+  Check(FFileHelper::SaveArrayToFile(Previous,*Game.Slot(4))&&Game.Read(4,Old)&&Old.Tables.Seats[0].Step==PhaseD::Leave,TEXT("v12 paid meal migration"));
   break;
  }
  case 19:Photo(TEXT("Served.png"));break;
  case 20:{
+  Game.Elapsed=Game.Duration;
   Game.StepDining(10);Game.StepDining(6);
+  View(-3495,55,-19,-25);
+  Check(Game.CafeBuyer()==0&&Game.CurrentBill().Step==PhaseD::CashDue&&Game.Dining.Seats[1].Step==PhaseD::Eating,TEXT("Cash customer first"));
+  Game.DeskAction(Game.DiningSpot(0),0,Game.DeskToken(),0);
+  Check(!Game.CurrentBill().Desk(),TEXT("No remote payment"));
+  break;
+ }
+ case 21:Photo(TEXT("CashDesk.png"));break;
+ case 22:{
+  int Token=Game.DeskToken();
+  Game.DeskAction(Counter,0,Token,0);Game.DeskAction(Counter,1,Token,0);Game.SyncDesk(PC);
+  Check(Game.DeskOpen&&Game.CurrentBill().Carrier==1,TEXT("Cash desk exclusive"));
+  Game.DeskButton(0);Game.DeskButton(6);
+  Check(!Game.DeskError.IsEmpty()&&Game.Cash==840,TEXT("Reject wrong change"));
+  Game.DeskButton(5);Game.DeskButton(1);break;
+ }
+ case 23:Photo(TEXT("Change.png"));break;
+ case 24:{
+  Game.DeskAction(Counter,0,Game.DeskToken(),Game.DeskButton(6));Game.SyncDesk(PC);
+  Check(Game.Cash==840&&Game.CurrentBill().Step==PhaseD::Change,TEXT("Await handover"));
+  Game.NoSave=false;Game.Save();Game.NoSave=true;
+  Halic::Shop::Record R{};Check(Game.Read(Game.Generation%2,R)&&R.Tables.Seats[0].Step==PhaseD::Change,TEXT("Pending change saved"));
+  int Token=Game.DeskToken();
+  Game.DeskAction(Counter,0,Token,-2);Game.DeskAction(Counter,0,Token,-2);
+  Check(Game.Cash==847&&Game.Book.Revenue==10,TEXT("Cash paid once"));
+  Game.StepDining(5);Game.StepDining(5);
+  Check(Game.CurrentBill().Step==PhaseD::CardDue,TEXT("Second diner card"));
+  break;
+ }
+ case 25:Photo(TEXT("CardDesk.png"));break;
+ case 26:{
+  FHalicRoom::Input In{};In.Command=17;In.Me={float(Counter.X),float(Counter.Y),276,0};In.Value=Game.DeskToken();In.Buyer=0;
+  Room.Action(Game,In,PC,2);In.Value=Game.DeskToken();In.Buyer=10;Room.Action(Game,In,PC,2);
+  In.Buyer=25;Room.Action(Game,In,PC,1);
+  Check(Game.CurrentBill().Carrier==3&&Game.Cash==847,TEXT("Reject other cashier and wrong amount"));
+  In.Buyer=-1;Room.Action(Game,In,PC,2);
+  Game.DeskAction(Counter,0,Game.DeskToken(),0);Game.SyncDesk(PC);
+  Game.DeskButton(2);Game.DeskButton(5);
+  Check(Game.DeskOpen&&Game.DeskSum==25,TEXT("POS entry"));
+  break;
+ }
+ case 27:Photo(TEXT("ShopPOS.png"));break;
+ case 28:{
+  Game.DeskAction(Counter,0,Game.DeskToken(),Game.DeskButton(11));Game.SyncDesk(PC);
+  Check(Game.Cash==847&&Game.CurrentBill().Step==PhaseD::Tapping,TEXT("Await tap"));break;
+ }
+ case 29:Photo(TEXT("Tap.png"));break;
+ case 30:{
+  Game.StepDining(3);Game.StepDining(5);
+  Check(Game.Cash==860&&Game.Book.Revenue==35&&Game.Cafe.Net==20&&Game.Firm.Cost==15&&!Game.UnpaidCafe(),TEXT("Tea and toast paid once"));
   Check(Game.Dining.Seats[0].Step==Halic::Shop::PhaseD::Empty,TEXT("Diners left"));
-  Game.Cafe.Flags=23;Game.SyncCafe();Game.StepDining(25);Game.StepDining(6);
+  Game.Elapsed=10;Game.Cafe.Flags=23;Game.SyncCafe();Game.StepDining(25);Game.StepDining(6);
   Check(!Game.Dining.Seats[0].Food&&!Game.Dining.Seats[1].Food,TEXT("Tea only menu"));
   for(int I=0;I<2;I++)Game.DineAction(Game.DiningSpot(I),I,Game.DineCode(Game.DiningSpot(I),I));
   auto Bar=Game.DiningSpot(2);
