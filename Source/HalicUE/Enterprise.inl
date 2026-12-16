@@ -38,7 +38,7 @@ void Settle(){
  Firm.Debt=int32(FMath::Min<int64>(2147483647,DueNow-Amount));
 }
 int Expenses()const{
- return Sold*UnitCost-4*Firm.BakedSales+ExtraTotal(true)+UpgradeSpend+Firm.Investment+Firm.Cost+Firm.Bills();
+ return Sold*UnitCost-4*Firm.BakedSales+ExtraTotal(true)+UpgradeSpend+Firm.Investment+Firm.Cost+Firm.Bills()+Fines;
 }
 void Expand(int Id){
  if(Closed||LocalSlot!=0)return;

@@ -105,6 +105,7 @@ bool MyService()const{return ServiceOwner<0||ServiceOwner==LocalSlot;}
 #include "Stocking.inl"
 #include "CartMove.inl"
 #include "Outlets.inl"
+#include "Municipality.inl"
 #include "Cash.inl"
 #include "Pos.inl"
 #include "Service.inl"
@@ -161,7 +162,7 @@ bool MyService()const{return ServiceOwner<0||ServiceOwner==LocalSlot;}
   if(GroundTest)SampleGround(PC,false);
   InitCart(W);
   if(GroundTest)SampleGround(PC,true);
-  BuildPos();BuildRegister();BuildGoods();
+  BuildPos();BuildRegister();BuildGoods();BuildHall();
   Ready=true;
  }
  void SampleGround(APlayerController* PC,bool After){
@@ -280,6 +281,8 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
   PositionPhone(PC);
   float X,Y;
   if(PC->WasInputKeyJustPressed(EKeys::LeftMouseButton)&&PC->GetMousePosition(X,Y))ClickPhone({X,Y});
+ }else if(!Pushing&&AtHall(P)&&PC->WasInputKeyJustPressed(EKeys::E)){
+  IssuePermit(P);Used=true;
  }else if(!Pushing&&(Counter||Close)&&PC->WasInputKeyJustPressed(EKeys::E)){
   Interact(Counter,Close);Used=true;
  }
@@ -388,6 +391,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   APlayerController* PC=W->GetFirstPlayerController();
   if(!PC||!PC->GetPawn())return;
 
+  static const bool HallTest=FParse::Param(FCommandLine::Get(),TEXT("HalicHallTest"));
   static const bool StreetTest=FParse::Param(FCommandLine::Get(),TEXT("HalicStreetTest"));
   static const bool FeedTest=FParse::Param(FCommandLine::Get(),TEXT("HalicFeedTest"));
   static const bool WildTest=FParse::Param(FCommandLine::Get(),TEXT("HalicWildTest"));
@@ -401,7 +405,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    Game.CardTest=FParse::Param(FCommandLine::Get(),TEXT("HalicPosTest"));
    Game.TillTest=Game.CardTest||FParse::Param(FCommandLine::Get(),TEXT("HalicCashTest"));
    LifeTest=FParse::Param(FCommandLine::Get(),TEXT("HalicLifeTest"));
-   if(Game.Ready)Game.Resume(PC,FParse::Param(FCommandLine::Get(),TEXT("HalicOutletShots"))||FParse::Param(FCommandLine::Get(),TEXT("HalicFirmTest"))||StreetTest||FeedTest||WildTest||FParse::Param(FCommandLine::Get(),TEXT("HalicAppsTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGroundTest"))||LifeTest||Room.Testing||FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")),MenuTest);
+   if(Game.Ready)Game.Resume(PC,FParse::Param(FCommandLine::Get(),TEXT("HalicOutletShots"))||FParse::Param(FCommandLine::Get(),TEXT("HalicFirmTest"))||HallTest||StreetTest||FeedTest||WildTest||FParse::Param(FCommandLine::Get(),TEXT("HalicAppsTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGroundTest"))||LifeTest||Room.Testing||FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")),MenuTest);
    if(Game.Ready)Life.Init(Game,PC);
    PrevView=PC->GetControlRotation();Preferences(true);
    if(Game.Ready&&Game.AtTitle){
@@ -446,9 +450,28 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   }
   const int Balance=Game.Cash;
   if(Game.Ready){Game.Run(PC,FMath::Min(.25f,Delta));Life.Update(Game,PC,FMath::Min(.25f,Delta),Effects,LifeTest);
+   if(HallTest){
+    if(Game.Clock<2){
+     PC->GetPawn()->TeleportTo(Game.Hall+FVector(-675,0,95),FRotator::ZeroRotator,false,true);
+     PC->SetControlRotation(FRotator(7,0,0));
+    }
+    static bool Taken=false;
+    if(Game.Clock>2&&!Taken){
+     Taken=true;FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Hall.png")),false,false);
+    }
+    if(Game.Clock>3)FPlatformMisc::RequestExit(false);
+   }
    if(StreetTest&&Game.Clock>.6){
     using Kind=Halic::Shop::Street;
-    int OK=0;Game.OnDuty=true;Game.StartNews(Kind::Inspector);Game.ShowNews();
+    int OK=0;Game.OnDuty=true;
+    const int MoneyBefore=Game.Cash;
+    Game.StartNews(Kind::Inspector);Game.WriteTicket();
+    if(Game.Ticket&&Game.Cash==MoneyBefore-50&&Game.Fines==50)OK|=128;
+    Game.IssuePermit({-5800,Halic::Cart});
+    FHalicRoom::Input Request{};Request.Me={float(Game.Hall.X-235),float(Game.Hall.Y),275,0};Request.Command=15;
+    if(!Game.Licensed)Room.Action(Game,Request,PC,1);
+    if(Game.Licensed&&Game.PermitDesk)OK|=256;
+    Game.StartNews(Kind::Inspector);Game.ShowNews();
     if(Game.Inspector.IsValid()&&!Game.Inspector->IsHidden())OK|=1;
     Game.Present({-5800,Halic::Cart});if(Game.News==Kind::Approved)OK|=2;
     Game.StartNews(Kind::Inspector);Game.StreetTick(33);if(Game.News==Kind::Missed)OK|=4;
@@ -460,7 +483,9 @@ class FHalicModule final : public FDefaultGameModuleImpl {
     Game.StartNews(Kind::Star);Game.VIP=true;Game.CustomerGone(true);
     Halic::Shop::Record Rec{};Game.Snapshot(Rec,PC);Game.News=Kind::Quiet;Game.ReadNews(Rec.V6Checksum);
     if(Game.News==Kind::Posted&&Game.Rush()&&Game.DelayLeft==11&&Game.ValidRecord(Rec))OK|=64;
-    FFileHelper::SaveStringToFile(FString::Printf(TEXT("Street=%d"),OK),*(FPaths::ProjectSavedDir()/TEXT("StreetQA.txt")));
+    Game.Licensed=false;Game.Fines=0;Game.LoadPermit(Rec.Padding);
+    if(Game.Licensed&&Game.Fines==50)OK|=512;
+    FFileHelper::SaveStringToFile(FString::Printf(TEXT("Street=%d Hall=%s"),OK,*Game.Hall.ToString()),*(FPaths::ProjectSavedDir()/TEXT("StreetQA.txt")));
     FPlatformMisc::RequestExit(false);
    }
    if(FeedTest){

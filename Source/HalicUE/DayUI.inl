@@ -32,7 +32,7 @@ void Summary(AHUD* HUD,UCanvas* Canvas,float W,float H){
  Box(24,253,3,62,Mint);
  Text(TEXT("Günlük kâr"),40,284,17,Mint,0.f,true);
  Text(FString::Printf(TEXT("%d TL"),Game.DailyProfit()),488,284,24,Mint,1.f,true,216.f);
- Text(FString::Printf(TEXT("Kira %d   Elektrik %d   Maaş %d   Borç %d TL"),Game.Firm.Rent(),Game.Firm.Power(),Game.Firm.Wages(),Game.Firm.Debt),264,324,13,Gold,.5f,true,460.f);
+ Text(FString::Printf(TEXT("Kira %d   Elektrik %d   Maaş %d   Ceza %d   Borç %d TL"),Game.Firm.Rent(),Game.Firm.Power(),Game.Firm.Wages(),Game.Fines,Game.Firm.Debt),264,324,13,Gold,.5f,true,460.f);
  Row(TEXT("Kasadaki para"),Game.Cash,346,TEXT("TL"));
  Row(TEXT("Kalan simit"),Game.Stock,385,TEXT("adet"));
  Box(32,408,464,1,Border);

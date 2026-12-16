@@ -8,18 +8,20 @@ TWeakObjectPtr<AActor> RivalStand,Inspector;
 bool Rush()const{return News==Street::Match||News==Street::Posted;}
 bool Checking()const{return News==Street::Inspector;}
 void Present(FVector2D P){
- if(Checking()&&NearDisplay(P)&&!Closed&&!Pushing){
+ if(Licensed&&Checking()&&NearDisplay(P)&&!Closed&&!Pushing){
   News=Street::Approved;NewsLeft=5;Save();
  }
 }
 void StartNews(Street Kind){
- News=Kind;
+ Ticket=false;News=Kind;
  NewsLeft=Checking()?32.:Kind==Street::Rival?72.:Kind==Street::Match?62.:75.;
  SeenNews|=1<<(int(Kind)-1);
+ if(Checking()&&!Licensed){WriteTicket();return;}
  if(Kind==Street::Rival)NextBuyer=FMath::Max(NextBuyer,Clock+24.);
  if(Rush()||Kind==Street::Star)NextBuyer=Clock;
 }
 void StreetTick(double Dt){
+ if(Checking()&&!Licensed)WriteTicket();
  if(!Trading()){
   if(!VIP){News=Street::Quiet;NewsLeft=0;}
   return;
@@ -51,7 +53,7 @@ FString Bulletin(bool Guest)const{
  switch(News){
  case Street::Inspector:S=TEXT("Zabıta kontrolü · Tezgâhta L ile ruhsatı göster");break;
  case Street::Approved:S=TEXT("Ruhsat onaylandı");break;
- case Street::Missed:S=TEXT("Ruhsat gösterilmedi · Yeni siparişler durdu");break;
+ case Street::Missed:S=Ticket?TEXT("Ruhsatsız satış · 50 TL ceza · Belediyeden ruhsat al"):TEXT("Ruhsat gösterilmedi · Yeni siparişler durdu");break;
  case Street::Rival:S=TEXT("Rakip simitçi meydanda · Müşteriler seyrekleşti");break;
  case Street::Match:S=TEXT("Maç bitti · Taraftarlar simit almaya geliyor");break;
  case Street::Star:S=VIP?TEXT("Ünlü şef Ece geldi · Siparişini tamamla"):TEXT("Ünlü şef Ece yolda · Vitrini hazır tut");break;
@@ -74,7 +76,8 @@ void ReadNews(uint32 Bits){
 void ShowNews(){
  if(RivalStand.IsValid())RivalStand->SetActorHiddenInGame(News!=Street::Rival);
  if(Inspector.IsValid()){
-  Inspector->SetActorHiddenInGame(!Checking());
-  if(Checking())Inspector->SetActorLocation(FVector(CartOffset,0)+FVector(-5975,Cart+200+Wing(),0));
+  const bool Inspecting=Checking()||(News==Street::Missed&&Ticket);
+  Inspector->SetActorHiddenInGame(!Inspecting);
+  if(Inspecting)Inspector->SetActorLocation(FVector(CartOffset,0)+FVector(-5975,Cart+200+Wing(),0));
  }
 }

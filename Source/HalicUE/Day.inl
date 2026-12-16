@@ -153,6 +153,7 @@ void Snapshot(Record& R,APlayerController* PC)const{
  R.Padding=uint32(FMath::Clamp(FMath::CeilToInt(NextBuyer-Clock),0,45));
  // Low five bits store the queue delay. The next six persist a partial drink crate.
  R.Padding=(R.Padding&31u)|((R.Padding>>5)<<11);R.V6Checksum=NewsBits();R.Padding|=1u<<31;
+ R.Padding|=(uint32(Licensed)<<12)|(uint32(Ticket)<<13)|(uint32(Fines/Fine)<<14);
  R.Padding|=uint32(BoxDrink<<5)|uint32(BoxLeft<<8);
  R.Unloading=Stocking;R.OffsetX=CartOffset.X;R.OffsetY=CartOffset.Y;
  R.Date=Day;R.Seconds=Elapsed;R.Money=Cash;R.Count=Stock;R.Sales=Sold;
@@ -201,7 +202,7 @@ void BeginDay(APlayerController* PC){
  Freeze(PC,false);
  UpgradeSpend=0;TipTotal=0;if(Waiting>=0)Depart(Waiting,false);ServiceOwner=-1;Tip={};FocusBuyer=-1;
  for(auto& Total:Goods.Today)Total=0;
- News=Street::Quiet;NewsLeft=0;SeenNews=0;VIP=false;ShowNews();
+ Ticket=false;Fines=0;News=Street::Quiet;NewsLeft=0;SeenNews=0;VIP=false;ShowNews();
  ++Day;OnDuty=false;NextBuyer=0;Elapsed=0;Sold=0;Closed=false;Until=0;
  for(auto& Request:Requests)Request={};
  PC->GetPawn()->TeleportTo(Home,HomeView,false,true);
@@ -265,7 +266,7 @@ void RestoreDay(APlayerController* PC){
  Generation=R.Serial;Day=R.Date;Elapsed=R.Seconds;
  OnDuty=!(R.Reserved&Preparing);
  NextBuyer=Clock+FMath::Min((R.Padding&31u)|((R.Padding>>11&1u)<<5),45u);
- if(R.Version==10&&(R.Padding>>31))ReadNews(R.V6Checksum);
+ if(R.Version==10&&(R.Padding>>31)){ReadNews(R.V6Checksum);LoadPermit(R.Padding);}
  BoxDrink=(R.Padding>>5)&7;BoxLeft=(R.Padding>>8)&7;
  Closed=Elapsed>=Duration&&!(R.Reserved&AfterHours);
  TipTotal=R.Version>=7?R.Tips:(R.Version>=3?int(R.AtCart>>16)*5:0);
