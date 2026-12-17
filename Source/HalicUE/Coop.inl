@@ -45,7 +45,8 @@ struct FHalicRoom {
    if(Id){
     FString Nick=UTF8_TO_TCHAR(SteamFriends()->GetFriendPersonaName(CSteamID(Id)));
     Nick.ReplaceInline(TEXT("\n"),TEXT(" "));Nick.ReplaceInline(TEXT("\r"),TEXT(" "));
-    if(!Nick.TrimStartAndEnd().IsEmpty())return Nick.Left(32);
+    Nick.TrimStartAndEndInline();
+    if(!Nick.IsEmpty()&&Nick!=TEXT("[unknown]"))return Nick.Left(32);
    }
   }
   return FString::Printf(TEXT("Oyuncu %d"),I+1);
@@ -638,8 +639,8 @@ struct FHalicRoom {
     FVector2D V;
     auto* PC=HUD->GetOwningPlayerController();
     if(I!=Slot&&PC&&PC->ProjectWorldLocationToScreen(Players[I].Smooth+FVector(0,0,110),V,true)){
-     FTextItem Name(FString::Printf(TEXT("Oyuncu %d"),I+1),13*S,true,Mint);
-     auto Size=Name.Fit(Canvas,W*.15f);
+     FTextItem Name(PlayerName(I),15*S,true,Mint);
+     auto Size=Name.Fit(Canvas,W*.23f);
      HUD->DrawRect(Ink,V.X-Size.X*.5-5,V.Y-3,Size.X+10,Size.Y+6);
      Canvas->DrawItem(Name,V.X-Size.X*.5,V.Y);
     }
