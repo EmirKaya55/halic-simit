@@ -55,7 +55,7 @@ Ana menüde **Online** bölümünden Steam davetine katılabilir veya yerel ağ 
 ### Steam test lobisi
 
 1. Herkes kendi Steam hesabına giriş yapsın. Steam oyun içi arayüzünü etkinleştirin ve aynı sürümün **HalicUE.exe** dosyasını iki bilgisayarda da açın. Bu test sürümü App ID 480 kullandığından Steam'de Spacewar görünebilir. Daveti oyun açıkken kabul edin.
-2. Ev sahibi meydanda **F6** ile dört kişilik arkadaş lobisi oluştursun. Hazır mesajından sonra **F7** ile Steam arkadaş listesini açıp davet göndersin.
+2. Ev sahibi meydanda **Esc → Steam lobisi oluştur** veya **F6** ile dört kişilik arkadaş lobisi oluştursun. Hazır mesajından sonra **Esc → Steam lobisi · Arkadaş davet et** veya **F7** ile Steam arkadaş listesini açıp davet göndersin.
    - **F5** doğrudan oyun içindeki Steam arkadaş seçicisini açar. Sol ve sağ oklarla çevrimiçi arkadaşını seçip **Enter** ile davet gönder. **F5** listeyi kapatır. Steam arayüzü devre dışıysa **F7** de bu listeyi açar.
 3. Misafir başka bir odada değilken daveti Steam üzerinden kabul etsin. Bağlantı kurulunca oyuncu sayısı güncellenir. **F8** ile ayrılabilirsiniz. Ev sahibi ayrılırsa oturum sona erer.
 4. İlk denemede oyuncu sayısının iki ekranda da 2/4 olduğunu, hareketleri ve bir satıştan sonra kasa ile stoğun eşleştiğini kontrol edin.
