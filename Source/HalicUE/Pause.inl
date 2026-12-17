@@ -1,5 +1,5 @@
 // Pause state is separate from the day-end screen and the phone.
-enum class Panel { Hidden, Title, Network, Restart, Pause, Options, Confirm };
+enum class Panel { Hidden, Title, Network, Restart, Pause, Options, Confirm, Lobby, Decision };
 Panel Page=Panel::Hidden;
 int Focus=0,Drag=-1,Music=45,Effects=70,Sense=100,Quality=2;
 bool MenuTest=false,PrefsError=false;
@@ -91,7 +91,37 @@ void Change(int Row,int Step,int Absolute=-1){
  if(Row==3){Quality=FMath::Clamp(Absolute<0?Quality+Step:Absolute,0,2);QualityLevel();}
  Preferences(false);
 }
+int RemovalSlot=-1;
+FHalicRoom::Endpoint RemovalTarget;
+FString RemovalName;
+bool LobbyButton(int I)const{
+ if(I<4)return I>0&&Room.Host&&(Room.Mask&(1<<I));
+ return I!=4||(Room.Host&&Room.Lobby.IsValid());
+}
 void SelectRow(APlayerController* PC,int Row){
+ if(Page==Panel::Decision){
+  if(Row==1&&RemovalSlot<0){
+   Toggle(PC);Room.Leave(Game);Room.Tell(TEXT("Lobi kapandı"));return;
+  }
+  if(Row==1)Room.Kick(Game,RemovalSlot,RemovalTarget);
+  RemovalTarget.Reset();Page=Panel::Lobby;Focus=6;return;
+ }
+ if(Page==Panel::Lobby){
+  if(!LobbyButton(Row))return;
+  if(Row==6){Page=Panel::Pause;Focus=2;return;}
+  if(Row==4){
+   Toggle(PC);
+   if(SteamUtils()->IsOverlayEnabled())SteamFriends()->ActivateGameOverlayInviteDialog(Room.Lobby);
+   else if(!Room.Picking)Room.PickFriend(PC);
+   return;
+  }
+  RemovalSlot=Row==5?-1:Row;
+  if(RemovalSlot>0){
+   RemovalName=Room.PlayerName(Row);
+   RemovalTarget=Room.Players[Row].Addr;
+  }
+  Page=Panel::Decision;Focus=0;return;
+ }
  if(Page==Panel::Network){
   if(Row==4){
    if(Room.Active()||Room.Busy())Room.Close();
@@ -141,12 +171,10 @@ void SelectRow(APlayerController* PC,int Row){
  if(Page==Panel::Pause){
   if(Row==0){Toggle(PC);return;}
   if(Row==2){
-   if(Room.Busy()||Room.Overlay||Room.InviteLobby.IsValid()||
-      (Room.Active()&&(!Room.Host||!Room.Lobby.IsValid())))return;
+   if(Room.Active()){Page=Panel::Lobby;Focus=LobbyButton(4)?4:6;return;}
+   if(Room.Busy()||Room.Overlay)return;
    Toggle(PC);
-   if(!Room.Active())Room.CreateSteam();
-   else if(SteamUtils()->IsOverlayEnabled())SteamFriends()->ActivateGameOverlayInviteDialog(Room.Lobby);
-   else if(!Room.Picking)Room.PickFriend(PC);
+   if(!Room.InviteLobby.IsValid())Room.CreateSteam();
    return;
   }
   Page=Row==1?Panel::Options:Panel::Confirm;Focus=0;
@@ -166,11 +194,14 @@ void Layout(float W,float H){
   Origin=FVector2D(FMath::Max(12.f*PanelScale,(W-520*PanelScale)*.17f),H*.5-294*PanelScale);
   return;
  }
- Origin=FVector2D(W*.5-260*PanelScale,H*.5-(Page==Panel::Options?263:Page==Panel::Pause?239:205)*PanelScale);
+ Origin=FVector2D(W*.5-260*PanelScale,H*.5-(Page==Panel::Lobby?305:Page==Panel::Options?263:Page==Panel::Pause?239:205)*PanelScale);
 }
-int Rows()const{return (Page==Panel::Title||Page==Panel::Network||Page==Panel::Options)?5:Page==Panel::Pause?4:2;}
-float RowY(int I)const{return ((Page==Panel::Title||Page==Panel::Network)?176.f:(Page==Panel::Confirm||Page==Panel::Restart)?190.f:132.f)+I*68;}
+int Rows()const{return Page==Panel::Lobby?7:(Page==Panel::Title||Page==Panel::Network||Page==Panel::Options)?5:Page==Panel::Pause?4:2;}
+float RowY(int I)const{return Page==Panel::Lobby?94+I*65:Page==Panel::Decision?190+I*68:((Page==Panel::Title||Page==Panel::Network)?176.f:(Page==Panel::Confirm||Page==Panel::Restart)?190.f:132.f)+I*68;}
 bool MenuInput(APlayerController* PC){
+ if((Page==Panel::Lobby||Page==Panel::Decision)&&!Room.Active()){
+  RemovalTarget.Reset();Page=Panel::Pause;Focus=2;
+ }
  if(Page==Panel::Network&&(Room.Host||Room.Joined)){
   if(Room.Joined){
    Toggle(PC);Game.AtTitle=false;
@@ -184,7 +215,9 @@ bool MenuInput(APlayerController* PC){
  if(Click.IsValid()&&FPlatformTime::Seconds()>ClickEnd){Click->Stop();Click.Reset();}
  if(Down(EKeys::Escape)){
   Drag=-1;
-  if(Page==Panel::Title||Page==Panel::Network)SelectRow(PC,4);
+  if(Page==Panel::Lobby)SelectRow(PC,6);
+  else if(Page==Panel::Decision)SelectRow(PC,0);
+  else if(Page==Panel::Title||Page==Panel::Network)SelectRow(PC,4);
   else if(Page==Panel::Options||Page==Panel::Confirm||Page==Panel::Restart)SelectRow(PC,Page==Panel::Options?4:0);
   else Toggle(PC);
   return true;
@@ -209,6 +242,7 @@ bool MenuInput(APlayerController* PC){
   if(!P.Equals(Cursor,.01)||Press){
    Cursor=P;
    if(P.X>=32&&P.X<=488&&Drag<0)for(int I=0;I<Rows();I++){
+    if(Page==Panel::Lobby&&!LobbyButton(I))continue;
     if(Page==Panel::Title&&!Game.HasSave&&!I)continue;
     if(P.Y<RowY(I)||P.Y>RowY(I)+56)continue;
     Focus=I;
@@ -230,6 +264,7 @@ bool MenuInput(APlayerController* PC){
  if(Drag>=0&&!PC->IsInputKeyDown(EKeys::LeftMouseButton)){if(Drag==1)Audio(true);Drag=-1;}
  if(Down(EKeys::Down))Focus=(Focus+1)%Rows();
  if(Down(EKeys::Up))Focus=(Focus+Rows()-1)%Rows();
+ if(Page==Panel::Lobby)while(!LobbyButton(Focus))Focus=(Focus+(Down(EKeys::Up)?6:1))%7;
  if(Page==Panel::Title&&!Game.HasSave&&Focus==0)Focus=Down(EKeys::Up)?4:1;
  if(Page==Panel::Options&&Focus<4){
   if(Down(EKeys::Right))Change(Focus,1);
@@ -244,7 +279,7 @@ void DrawMenu(AHUD* HUD,UCanvas* C,float W,float H){
  const bool Opt=Page==Panel::Options,Quit=Page==Panel::Confirm;
  const bool Title=Page==Panel::Title,Restart=Page==Panel::Restart;
  const bool Network=Page==Panel::Network;
- const float Height=(Title||Network)?588:Opt?526:Page==Panel::Pause?478:410;
+ const float Height=Page==Panel::Lobby?610:(Title||Network)?588:Opt?526:Page==Panel::Pause?478:410;
  auto Box=[&](float X,float Y,float Width,float Size,FLinearColor Col){
   HUD->DrawRect(Col,Origin.X+X*PanelScale,Origin.Y+Y*PanelScale,Width*PanelScale,Size*PanelScale);
  };
@@ -255,6 +290,37 @@ void DrawMenu(AHUD* HUD,UCanvas* C,float W,float H){
  };
  HUD->DrawRect(FLinearColor(.002f,.009f,.015f,Title?.33f:.64f),0,0,W,H);
  Box(0,7,520,Height,FLinearColor(0,0,0,.28f));Box(0,0,520,Height,Ink);Box(0,0,520,4,Gold);
+ if(Page==Panel::Lobby||Page==Panel::Decision){
+  const bool Decide=Page==Panel::Decision;
+  const bool Leave=RemovalSlot<0;
+  Txt(Room.Lobby.IsValid()?TEXT("STEAM   /   LOBİ"):TEXT("YEREL AĞ   /   LOBİ"),32,30,14,Gold,true);
+  if(Decide){
+   Txt(Leave?(Room.Host?TEXT("Lobi kapatılsın mı?"):TEXT("Lobiden ayrılmak istiyor musun?")):TEXT("Oyuncu atılsın mı?"),32,87,28,Cream,true);
+   Txt(Leave?(Room.Host?FString(TEXT("Tüm misafirler kendi oyunlarına dönecek.")):FString(TEXT("Kendi oyununa döneceksin."))):RemovalName,32,142,18,Gold,true);
+  }else{
+   int Count=0;
+   for(int I=0;I<4;I++)if(Room.Mask&(1<<I))++Count;
+   Txt(FString::Printf(TEXT("Oyuncular    %d/4"),Count),32,65,26,Cream,true);
+  }
+  for(int I=0;I<Rows();I++){
+   bool Selected=Focus==I&&(Decide||LobbyButton(I));
+   float Y=RowY(I);
+   Box(32,Y,456,56,Selected?Gold:FLinearColor(.022f,.059f,.068f));
+   if(!Decide&&I<4){
+    if(!(Room.Mask&(1<<I))){Txt(TEXT("Boş yer"),50,Y+28,16,Muted);continue;}
+    Txt(Room.PlayerName(I),50,Y+28,18,Selected?Ink:Cream,true,0,245);
+    const TCHAR* Role=I==0?(Room.Host?TEXT("Ev sahibi · Sen"):TEXT("Ev sahibi")):Room.Host?TEXT("Oyuncuyu at"):Room.Slot==I?TEXT("Sen"):TEXT("Misafir");
+    Txt(Role,470,Y+28,15,Selected?Ink:Gold,true,1,155);
+   }else{
+    const TCHAR* Label=Decide?(I==0?TEXT("Vazgeç"):!Leave?TEXT("Oyuncuyu at"):Room.Host?TEXT("Lobiyi kapat"):TEXT("Lobiden ayrıl")):
+      I==4?(LobbyButton(I)?TEXT("Arkadaş davet et"):Room.Host?TEXT("Yerel ağ · F10 ile kodu kopyala"):TEXT("Misafir olarak bağlısın")):
+      I==5?(Room.Host?TEXT("Lobiyi kapat ve ayrıl"):TEXT("Lobiden ayrıl")):TEXT("Geri");
+    Txt(Label,260,Y+28,18,Selected?Ink:!Decide&&!LobbyButton(I)?Muted:Cream,true,.5f);
+   }
+  }
+  Txt(TEXT("Enter   Seç     ·     Esc   Geri"),260,Height-31,14,Muted,false,.5f);
+  return;
+ }
  if(Network){
   Txt(TEXT("HALİÇ SİMİT    /    1–4 OYUNCU"),36,40,15,Gold,true);
   Txt(TEXT("Online"),32,97,44,Cream,true);
@@ -273,11 +339,9 @@ void DrawMenu(AHUD* HUD,UCanvas* C,float W,float H){
  if(Quit)Txt(Game.AtTitle?TEXT("Kayıt dosyan değişmeyecek."):Game.WriteFailed||Game.ReadOnly?TEXT("Kayıt yapılamıyor. Çıkış iptal edildi."):TEXT("İlerlemen kaydedilecek. Kaldığın yerden devam edebilirsin."),32,138,15,Muted);
  }
  const TCHAR* MainRows[]={TEXT("Devam Et"),TEXT("Yeni Oyun"),TEXT("Online"),TEXT("Ayarlar"),TEXT("Çıkış")};
- const TCHAR* SteamAction=Room.Busy()||Room.Overlay?TEXT("Steam bağlantısı bekleniyor…"):
-  Room.InviteLobby.IsValid()?TEXT("Steam daveti için oyuna dön"):
-  !Room.Active()?TEXT("Steam lobisi oluştur"):
-  !Room.Lobby.IsValid()?TEXT("Yerel oda açık · F8 ile ayrıl"):
-  Room.Host?TEXT("Steam lobisi · Arkadaş davet et"):TEXT("Steam lobisi · Misafir");
+ const TCHAR* SteamAction=Room.Active()?TEXT("Lobi · Oyuncular"):
+  Room.Busy()||Room.Overlay?TEXT("Steam bağlantısı bekleniyor…"):
+  Room.InviteLobby.IsValid()?TEXT("Steam daveti için oyuna dön"):TEXT("Steam lobisi oluştur");
  const TCHAR* Titles[]={TEXT("Devam et"),TEXT("Ayarlar"),SteamAction,TEXT("Kaydet ve çık")};
  const TCHAR* Settings[]={TEXT("Müzik sesi"),TEXT("Oyun sesi"),TEXT("Fare hassasiyeti"),TEXT("Görüntü kalitesi"),TEXT("Geri")};
  const TCHAR* Levels[]={TEXT("Düşük"),TEXT("Orta"),TEXT("Yüksek")};
@@ -351,12 +415,22 @@ void MenuProbe(APlayerController* PC){
    Cancel&=Page==Panel::Hidden&&!Room.Active()&&!Room.Busy()&&Room.Message.Contains(TEXT("Steam"));
    Toggle(PC);
   }
+  Room.QA=true;
+  if(Room.Start(true)){
+   SelectRow(PC,2);Cancel&=Page==Panel::Lobby&&Rows()==7;
+   Shot(TEXT("LobbyQA.png"));
+  }else Cancel=false;
+  break;
+ case 5:
+  SelectRow(PC,5);Cancel&=Page==Panel::Decision;
+  SelectRow(PC,0);Cancel&=Room.Active()&&Page==Panel::Lobby;
+  SelectRow(PC,6);Room.Close();Room.QA=false;
   SelectRow(PC,3);Cancel&=Page==Panel::Confirm;break;
- case 5:Shot(TEXT("MenuQuit.png"));break;
- case 6:SelectRow(PC,0);
+ case 6:Shot(TEXT("MenuQuit.png"));break;
+ case 7:SelectRow(PC,0);
   if(Game.Clock==At&&Game.City->GetCurrentTime().AsSeconds()==CityTime&&Page==Panel::Pause)SelectRow(PC,0);
   break;
- case 7:
+ case 8:
   FFileHelper::SaveStringToFile(FString::Printf(TEXT("Title=%d Cancel=%d Started=%d Load=%d Resume=%d Before=%.2f After=%.2f Error=%d"),Frozen,Cancel,Started,Game.HasSave,int(Page==Panel::Hidden),At,Game.Clock,int(PrefsError)),*(FPaths::ProjectSavedDir()/TEXT("MenuQA.txt")));
   FPlatformMisc::RequestExit(false);break;
  }

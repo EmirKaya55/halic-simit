@@ -31,6 +31,25 @@ struct FHalicRoom {
   double Walk=0;
  };
  Peer Players[4];
+ struct RemovedPeer {Endpoint Addr;double Until;};
+ TArray<RemovedPeer> Removed;
+ static const char* SeatKey(int I){
+  static const char* Keys[]={"host","seat1","seat2","seat3"};
+  return Keys[I];
+ }
+ FString PlayerName(int I)const{
+  if(Lobby.IsValid()){
+   uint64 Id=Owner;
+   if(I>0)Id=Host?Players[I].Addr.User:FCStringAnsi::Strtoui64(SteamMatchmaking()->GetLobbyData(Lobby,SeatKey(I)),nullptr,10);
+   if(I==Slot)Id=SteamUser()->GetSteamID().ConvertToUint64();
+   if(Id){
+    FString Nick=UTF8_TO_TCHAR(SteamFriends()->GetFriendPersonaName(CSteamID(Id)));
+    Nick.ReplaceInline(TEXT("\n"),TEXT(" "));Nick.ReplaceInline(TEXT("\r"),TEXT(" "));
+    if(!Nick.TrimStartAndEnd().IsEmpty())return Nick.Left(32);
+   }
+  }
+  return FString::Printf(TEXT("Oyuncu %d"),I+1);
+ }
  ISocketSubsystem* Net=nullptr;
  FSocket* Socket=nullptr;
  FGuid Key;
@@ -48,7 +67,7 @@ struct FHalicRoom {
  static uint32 IP(const FInternetAddr& A){uint32 N=0;A.GetIp(N);return N;}
  static bool Same(const FInternetAddr& A,const FInternetAddr& B){return IP(A)==IP(B)&&A.GetPort()==B.GetPort();}
  void Close(){
-  DropLobby();
+  Removed.Reset();DropLobby();
   if(Socket){Socket->Close();Net->DestroySocket(Socket);Socket=nullptr;}
   for(auto& P:Players){
    for(auto* A:P.Parts)if(IsValid(A))A->Destroy();
@@ -93,10 +112,10 @@ struct FHalicRoom {
   FPlatformApplicationMisc::ClipboardCopy(*Invite());
   Tell(TEXT("Davet kopyalandı · ")+Addresses[Index]+TEXT(" · F9 adres değiştir"));
  }
- template<class T> void Send(const T& Packet,const Endpoint& To){
+ template<class T> void Send(const T& Packet,const Endpoint& To,bool Reliable=false){
   if(To.User){
    SteamNetworkingIdentity Id;Id.SetSteamID64(To.User);
-   SteamNetworkingMessages()->SendMessageToUser(Id,&Packet,sizeof(T),k_nSteamNetworkingSend_Unreliable|k_nSteamNetworkingSend_AutoRestartBrokenSession,Channel);
+   SteamNetworkingMessages()->SendMessageToUser(Id,&Packet,sizeof(T),(Reliable?k_nSteamNetworkingSend_Reliable:k_nSteamNetworkingSend_Unreliable)|k_nSteamNetworkingSend_AutoRestartBrokenSession,Channel);
    return;
   }
   const auto& Addr=*To.Lan;
@@ -156,12 +175,19 @@ struct FHalicRoom {
  }
  void Accept(Shop& G,APlayerController* PC,const Input& In,const Endpoint& From,double Now){
   if(!In.Me.Valid()||(!From.User&&!Private(IP(*From.Lan))))return;
+  Removed.RemoveAll([Now](const RemovedPeer& PeerInfo){return Now>=PeerInfo.Until;});
+  for(const auto& EntryInfo:Removed)if(EntryInfo.Addr.Matches(From)){
+   if(In.Command!=9){Frame End{};End.H.Key=Key;End.Slot=-3;Send(End,From);}
+   return;
+  }
   int I=1;
   for(;I<4;I++)if(Players[I].Addr&&Players[I].Addr.Matches(From))break;
+  if(I==4&&In.Command==9)return;
   if(I==4)for(I=1;I<4&&Players[I].Addr;I++){}
   if(I==4){Frame Full{};Full.H.Key=Key;Full.Slot=-1;Send(Full,From);return;}
   Peer& P=Players[I];
   if(In.H.Seq<=P.Last)return;
+  if(!P.Addr&&From.User)SteamMatchmaking()->SetLobbyData(Lobby,SeatKey(I),TCHAR_TO_UTF8(*FString::Printf(TEXT("%llu"),(unsigned long long)From.User)));
   P.Where=In.Me;P.Addr=From;P.Seen=Now;P.Last=In.H.Seq;Mask|=1<<I;
   if(In.Command==9){P.Seen=-100;return;}
   const FVector2D Pos(In.Me.X,In.Me.Y);
@@ -182,13 +208,27 @@ struct FHalicRoom {
    G.ServiceOwner=-1;G.Tip={};G.ShowInventory();
   }
  }
+ void ReleasePeer(Shop& G,int I){
+  auto& P=Players[I];
+  if(G.ServiceOwner==I)ReleaseService(G);
+  for(auto& D:G.Dining.Seats)if(D.Carrier==I+1)D.Release();
+  if(P.Addr.User)SteamMatchmaking()->DeleteLobbyData(Lobby,SeatKey(I));
+  P.Addr.Reset();P.Last=P.Ack=P.Rejected=0;P.Tools=0;P.Wiping=false;Mask&=~(1<<I);
+ }
+ bool Kick(Shop& G,int I,const Endpoint& Expected){
+  if(!Host||I<1||I>3||!(Mask&(1<<I))||!Players[I].Addr.Matches(Expected))return false;
+  // Quarantine packets in flight until the disconnected client has left.
+  Removed.Add(RemovedPeer{Expected,FPlatformTime::Seconds()+12});
+  Frame End{};End.H.Key=Key;End.Slot=-3;Send(End,Expected,true);
+  ReleasePeer(G,I);
+  return true;
+ }
  void Broadcast(Shop& G,APlayerController* PC,double Now){
   Frame F{};F.H.Key=Key;F.H.Seq=++Sequence;F.Pause=Paused;
   for(int I=1;I<4;I++){
    auto& P=Players[I];
    if(P.Addr&&(Now-P.Seen>8||(P.Addr.User&&!Member(P.Addr.User)))){
-    if(G.ServiceOwner==I)ReleaseService(G);
-    P.Addr.Reset();P.Last=P.Ack=P.Rejected=0;P.Tools=0;Mask&=~(1<<I);
+    ReleasePeer(G,I);
    }
   }
   for(int I=0;I<12;I++)if(G.Walkers[I].Visits)F.Visitors|=1<<I;
@@ -451,6 +491,7 @@ struct FHalicRoom {
    }else if(!Host&&N==sizeof(Frame)&&Players[0].Addr.Matches(From)){
     Frame F;FMemory::Memcpy(&F,Buffer,sizeof(F));
     if(F.H.Magic!=Header{}.Magic||F.H.Key!=Key)continue;
+    if(F.Slot==-3){Leave(G);Tell(TEXT("Ev sahibi seni lobiden çıkardı"));return Backing;}
     if(F.Slot==-2){Leave(G);Tell(TEXT("Oda kapandı"));return Backing;}
     if(F.Slot==-1){Leave(G);Tell(TEXT("Oda dolu · 4/4"));return Backing;}
     Apply(G,PC,F,Now);
@@ -576,6 +617,10 @@ struct FHalicRoom {
    bool Synced=G.Firm.Carts==2&&G.Firm.Staff==2&&G.Firm.Paid==2&&G.Firm.Oven==1&&G.Firm.Open==5&&G.Firm.Remote()==4&&G.Firm.Cost==24;
    for(int I=0;I<3;++I)Synced&=G.Outlets[I].IsValid()&&G.Outlets[I]->IsHidden()==(I==1);
    Result+=FString::Printf(TEXT(" Enterprise=%d"),int(Synced));
+   const Endpoint Target=Players[2].Addr;
+   bool Kicked=!R.Kick(G,2,Target)&&!Kick(G,0,Target)&&!Kick(G,1,Target)&&Kick(G,2,Target);
+   Input Late{};Late.H.Seq=9000;Accept(G,PC,Late,Target,FPlatformTime::Seconds());
+   Result+=FString::Printf(TEXT(" Kick=%d"),int(Kicked&&Mask==11&&!Players[2].Addr&&Players[1].Addr&&Players[3].Addr));
    FFileHelper::SaveStringToFile(Result,*(FPaths::ProjectSavedDir()/TEXT("RoomQA.txt")));
    for(auto& Client:C)Client.Close();
    Close();Backing=true;FPlatformMisc::RequestExit(false);
