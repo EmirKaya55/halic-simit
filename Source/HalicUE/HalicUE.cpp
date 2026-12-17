@@ -108,6 +108,7 @@ bool MyService()const{return ServiceOwner<0||ServiceOwner==LocalSlot;}
 #include "Outlets.inl"
 #include "Municipality.inl"
 #include "Cafe.inl"
+#include "TableCare.inl"
 #include "Dining.inl"
 #include "CafeDesk.inl"
 #include "Cash.inl"
@@ -272,6 +273,8 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  ShowNews();
  if(!Paying())MoveCart(PC,Dt);
  FVector2D P=XY(PC->GetPawn());
+ if(HoldingCloth(PC))RequestWipe(0,P);
+ UpdateSurfaces(Dt);
  StepDining(Dt);
  SyncDesk(PC);
  const bool DeskUse=DeskOpen||(!PhoneOpen&&!TillOpen&&!Pushing&&DeskFocus(P,0)&&PC->WasInputKeyJustPressed(EKeys::E));

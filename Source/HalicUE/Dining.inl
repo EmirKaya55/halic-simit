@@ -26,7 +26,7 @@ void StepDining(double Dt){
   if(D.Time>0)continue;
   switch(D.Step){
    case PhaseD::Empty:
-    if(Trading()&&Elapsed>=(I?6.:1.)){
+    if(Surfaces[I].State==SurfaceState::Clean&&Trading()&&Elapsed>=(I?6.:1.)){
      D.Food=(Cafe.Flags&48)==48?(D.Round+I)%2:!!(Cafe.Flags&32);
      D.Round++;D.Move(PhaseD::Enter,5);
     }
@@ -34,7 +34,10 @@ void StepDining(double Dt){
    case PhaseD::Enter:D.Move(PhaseD::WaitingOrder);break;
    case PhaseD::Cooking:D.Move(PhaseD::ReadyDish);break;
    case PhaseD::Eating:
-    if(CafeBuyer()<0)D.Move(PhaseD::WalkToPay,4);
+    if(CafeBuyer()<0){
+     Surfaces[I].State=D.Food?SurfaceState::Plate:SurfaceState::Glass;
+     D.Move(PhaseD::WalkToPay,4);
+    }
     break;
    case PhaseD::WalkToPay:D.Move((Day+I+D.Round)%2?PhaseD::CardDue:PhaseD::CashDue);break;
    case PhaseD::Tapping:FinishBill(D);Save();break;
@@ -55,11 +58,11 @@ int MachineJob(int Food)const{
  return Queued;
 }
 int DiningFocus(FVector2D P)const{
- if(!InCafeRoom(P)||!CafeActive()||Closed||!OnDuty)return -1;
+ if(!InCafeRoom(P)||!CafeActive()||Closed)return -1;
  int Best=-1;double Distance=175;
  for(int N=0;N<4;N++){
-  if(N>=2&&MachineJob(N-2)<0)continue;
-  if(N<2&&(Dining.Seats[N].Step<PhaseD::WaitingOrder||Dining.Seats[N].Step>=PhaseD::Eating))continue;
+  if(N>=2&&(!OnDuty||MachineJob(N-2)<0))continue;
+  if(N<2&&Surfaces[N].State==SurfaceState::Clean&&(Dining.Seats[N].Step<PhaseD::WaitingOrder||Dining.Seats[N].Step>=PhaseD::Eating))continue;
   double R=(P-DiningSpot(N)).Size();
   if(R<Distance){Best=N;Distance=R;}
  }
@@ -68,6 +71,10 @@ int DiningFocus(FVector2D P)const{
 int DineCode(FVector2D P,int Player)const{
  const int N=DiningFocus(P);
  if(N<0)return 0;
+ if(N<2&&Surfaces[N].State!=SurfaceState::Clean){
+  if(!CanClear(N,P,Player)||Surfaces[N].State==SurfaceState::Crumbs)return 0;
+  return 0x10000|(int(Dining.Seats[N].Round)<<8)|(N<<5)|int(Surfaces[N].State);
+ }
  const int I=N<2?N:MachineJob(N-2);
  const auto& D=Dining.Seats[I];
  if(N<2){
@@ -78,6 +85,10 @@ int DineCode(FVector2D P,int Player)const{
 void DineAction(FVector2D P,int Player,int Code){
  if(!Code||Player<0||Player>3||AtTitle||Closed||LocalSlot||Code!=DineCode(P,Player))return;
  int I=(Code>>5)&1;
+ if(Code&0x10000){
+  Surfaces[I].State=SurfaceState::Crumbs;
+  Save();return;
+ }
  auto& D=Dining.Seats[I];
  switch(D.Step){
   case PhaseD::WaitingOrder:D.Move(PhaseD::Ordered);break;
@@ -102,6 +113,7 @@ void BuildDining(AActor* A){
  };
  for(int I=0;I<2;I++){
   auto& V=Diners[I];
+  BuildSurface(A,I);
   const FColor Shirt=I?FColor(182,65,49):FColor(38,105,150),Skin=I?FColor(202,141,96):FColor(239,182,136);
   const FColor Hair=I?FColor(66,40,34):FColor(96,69,45);
   PropMesh M;
@@ -168,6 +180,7 @@ void DrawDining(APlayerController* PC){
  for(int I=0;I<2;I++){
   const auto& D=Dining.Seats[I];auto& V=Diners[I];
   const double S=I?1.:-1.;
+  DrawSurface(I);
   const bool Visible=D.Step!=PhaseD::Empty&&!Closed;
   V.Body->SetVisibility(Visible);
   for(int J=0;J<2;J++){

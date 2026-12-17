@@ -124,6 +124,12 @@ struct FShopLife {
     G.AtDisplay(PC);
   bool Work=Can&&Dirt&&(Test||PC->IsInputKeyDown(EKeys::C));
   auto* Grip=G.Station.Grips[1];
+  for(int I=0;I<2;I++)if(G.Surfaces[I].Cleaner==G.LocalSlot+1){
+   Cloth->SetVisibility(false);WasCleaning=true;
+   if(Time>=NextRub){NextRub=Time+.34;Sound(G,18);}
+   Reach(G,Eye,View,G.RagAt(I)+FVector(0,0,6));
+   return;
+  }
   if(WasCleaning&&!Work&&!G.Paying()&&!G.Station.Tongs)Grip->SetVisibility(false);
   WasCleaning=Work;Cloth->SetVisibility(Work);
   if(Work){

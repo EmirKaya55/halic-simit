@@ -2,7 +2,7 @@
 
 Haliç kıyısında simit arabanı işlet. Tek başına veya arkadaşlarınla simit ve içecek sat, çalışan işe al ve kendi dükkânını aç. Oyun birinci şahıs kamerasıyla oynanır ve en fazla dört oyuncuyu destekler.
 
-**[Windows x64 için indir · v0.27.0](https://github.com/EmirKaya55/halic-simit/releases/download/v0.27.0/Halic-Simit-Windows-x64-v0.27.0.zip)** · [Sürüm notları ve SHA-256](https://github.com/EmirKaya55/halic-simit/releases/tag/v0.27.0)
+**[Windows x64 için indir · v0.28.0](https://github.com/EmirKaya55/halic-simit/releases/download/v0.28.0/Halic-Simit-Windows-x64-v0.28.0.zip)** · [Sürüm notları ve SHA-256](https://github.com/EmirKaya55/halic-simit/releases/tag/v0.28.0)
 
 ![Haliç meydanı](docs/Halic-Meydan.png)
 
@@ -127,7 +127,7 @@ Her 500 TL tamamlanmış satış için 1 puan kazanırsın. Bahşişler hariç t
 
 Eski pastanenin **SATILIK** tabelasını bul. Kapıda **E** veya içeride orta koridorda **M** ile yönetimi aç. Ev sahibi 1.200 TL karşılığında dükkânı satın alabilir. **Dükkân adını değiştir** seçeneğinden ekran klavyesiyle en fazla 16 karakter yazıp **Tabelaya uygula** düğmesine bas. İsim, dükkân ve eşyalar ortak kayıtta kalır. **P** ile ekranı kapat.
 
-Dükkânda gelir elde etmek için masalara servis yap. İki masa, sandalye takımı ve en az bir makine gerekir. Tezgâhta **B** ile mesaiyi başlat. Müşteriler dükkâna yürüyüp boş masalara oturur. Yalnızca mevcut makinelerden sipariş verirler.
+Dükkânda gelir elde etmek için masalara servis yap. İki masa, sandalye takımı ve en az bir makine gerekir. Tezgâhta **B** ile mesaiyi başlat. Müşteriler dükkâna yürüyüp temiz ve boş masalara oturur. Yalnızca mevcut makinelerden sipariş verirler.
 
 1. Masaya yaklaş ve **E** ile siparişi al. M1 ve M2 hangi masaya servis yapacağını gösterir.
 2. İlgili makinede **E** ile çay doldur (2 saniye) veya tost pişir (5 saniye).
@@ -136,9 +136,10 @@ Dükkânda gelir elde etmek için masalara servis yap. İki masa, sandalye takı
    - **Nakit** için banknotlara tıkla veya **1–5** ile para üstünü seç. **Enter** ile onayla, sonra **R** ile müşteriye ver.
    - **Kart** için POS'a satış tutarını gir ve **Enter** ile onayla. Müşteri kartını okuttuğunda ödeme tamamlanır.
    - **Backspace** ile seçimi düzelt. **E** ile işlemi bırakabilirsin. Başka bir oyuncu kasayı devralabilir.
-5. Günü kapatmadan önce servis ettiğin tüm yemeklerin hesabını al. Simit arabasının kasası ve dükkân kasası aynı anda kullanılabilir.
+5. Müşteri masadan kalkınca **E** ile boş çay bardağını veya tost tabağını topla. **C** tuşunu yaklaşık 1,65 saniye basılı tutarak kırıntıları bezle sil. Tuşu bırakırsan veya uzaklaşırsan silmeye baştan başlarsın. Bir oyuncu kasayla ilgilenirken diğeri masayı temizleyebilir.
+6. Günü kapatmadan önce servis ettiğin tüm yemeklerin hesabını al. Simit arabasının kasası ve dükkân kasası aynı anda kullanılabilir.
 
-Aynı anda bir ürün taşıyabilirsin. Dükkândan çıkarsan ürün makineye döner. Ortak oyunda herkes sipariş alabilir, hazırlayabilir ve teslim edebilir. Ev sahibi orta koridorda **M** ile yönetimi açabilir. Yarım kalan siparişler kaydedilir. Günü kapatmadan önce servisi bitir, yeni gün masalar boş başlar.
+Aynı anda bir ürün taşıyabilirsin. Dükkândan çıkarsan ürün makineye döner. Ortak oyunda herkes sipariş alabilir, hazırlayabilir ve teslim edebilir. Ev sahibi orta koridorda **M** ile yönetimi açabilir. Yarım kalan siparişler kaydedilir. Kirli masalar kayıt yüklediğinde ve ertesi gün de kirli kalır. Masayı silmeden yeni müşteri oturmaz.
 
 | Eşya | Fiyat | Etki |
 |---|---:|---|

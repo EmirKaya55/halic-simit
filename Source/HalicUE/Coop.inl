@@ -9,14 +9,14 @@ struct FHalicRoom {
   bool Valid()const{return FMath::Abs(X)<100000&&FMath::Abs(Y)<100000&&FMath::Abs(Z)<50000&&FMath::Abs(Yaw)<720;}
   FVector At()const{return {X,Y,Z};}
  };
- struct Header {FGuid Key;uint32 Magic=0x48432700,Seq=0;};
+ struct Header {FGuid Key;uint32 Magic=0x48432800,Seq=0;};
  struct Input {
-  Header H;Body Me;uint32 Id=0;int32 Command=0,Value=0,Buyer=-1,Tools=0;
+  Header H;Body Me;uint32 Id=0;int32 Command=0,Value=0,Buyer=-1,Tools=0,Wiping=0;
  };
  struct Frame {
   Header H;Shop::Record Data;Body All[4];
   uint32 Ack=0,Rejected=0;int32 Visitors=0,Owner=-1,Slot=0,Mask=0,Pause=0,Picked=0,Bagging=0;
-  float Remaining=0,Tap=0;Shop::Visit Treat{};float Delays[5]{};
+  uint8 WipePct[2]{},Wiper[2]{};float Remaining=0,Tap=0;Shop::Visit Treat{};float Delays[5]{};
  };
  static_assert(sizeof(Frame)<1200);
 #include "SteamRoom.inl"
@@ -25,7 +25,7 @@ struct FHalicRoom {
   Body Where;
   double Seen=0;
   uint32 Last=0,Ack=0,Rejected=0;
-  int Tools=0;
+  int Tools=0;bool Wiping=false;
   AStaticMeshActor* Parts[11]{};
   FVector Smooth=FVector::ZeroVector;
   double Walk=0;
@@ -165,6 +165,7 @@ struct FHalicRoom {
   P.Where=In.Me;P.Addr=From;P.Seen=Now;P.Last=In.H.Seq;Mask|=1<<I;
   if(In.Command==9){P.Seen=-100;return;}
   const FVector2D Pos(In.Me.X,In.Me.Y);
+  P.Wiping=In.Wiping==1&&!Paused;
   if(G.NearTools(Pos))P.Tools=In.Tools&3;
   else if(G.NearDisplay(Pos))P.Tools&=In.Tools;
   else P.Tools=0;
@@ -193,6 +194,10 @@ struct FHalicRoom {
   for(int I=0;I<12;I++)if(G.Walkers[I].Visits)F.Visitors|=1<<I;
   F.Owner=G.ServiceOwner;
   G.Snapshot(F.Data,PC);
+  for(int I=0;I<2;I++){
+   F.WipePct[I]=uint8(G.Surfaces[I].Progress*100);
+   F.Wiper[I]=G.Surfaces[I].Cleaner;
+  }
   F.Picked=G.Tip.Reserved();F.Bagging=int(G.Tip.Bagging)+2*int(G.Tip.Drink);F.Remaining=FMath::Clamp(G.Tip.ReadyAt-G.Clock,0.,1.);
   F.Tap=G.TapTime;
   if(G.Visiting()){F.Treat=G.Treat;F.Treat.Age=G.Clock-G.VisitStart;}
@@ -208,7 +213,7 @@ struct FHalicRoom {
  }
  void Apply(Shop& G,APlayerController* PC,const Frame& F,double Now){
   const auto& R=F.Data;
-  if(F.H.Seq<=LastFrame||F.Slot<1||F.Slot>3||R.Version!=13||!G.ValidRecord(R)||R.Unloading>1)return;
+  if(F.H.Seq<=LastFrame||F.Slot<1||F.Slot>3||R.Version!=14||!G.ValidRecord(R)||R.Unloading>1)return;
   for(auto& B:F.All)if(!B.Valid())return;
   if(!F.Treat.Valid())return;
   for(float T:F.Delays)if(!(T>=0&&T<1.e7))return;
@@ -229,6 +234,10 @@ struct FHalicRoom {
   if(Pending.Id<=F.Ack)Pending.Command=0;
   for(int I=0;I<4;I++)Players[I].Where=F.All[I];
   G.OnDuty=!(R.Reserved&Shop::Preparing);
+  G.LoadSurfaces(R.Padding);
+  for(int I=0;I<2;I++)if(F.WipePct[I]<=100&&F.Wiper[I]<=4){
+   G.Surfaces[I].Progress=F.WipePct[I]*.01f;G.Surfaces[I].Cleaner=F.Wiper[I];
+  }
   G.LoadPermit(R.Padding);G.ReadNews(R.V6Checksum);G.ShowNews();
   G.Day=R.Date;G.Elapsed=R.Seconds;G.Cash=R.Money;G.Goods=R.Items;G.Book=R.Accounts;G.Firm=R.Business;G.Cafe=R.Venue;G.Dining=R.Tables;G.SyncCafe();G.SyncOutlets();G.Sold=R.Sales;G.Stock=R.Count;G.TipTotal=R.Tips;
   G.UpgradeSpend=120*((R.AtCart>>14)&3);G.PaidBatch=G.CapacityAt((R.Reserved>>1)&3);
@@ -285,6 +294,7 @@ struct FHalicRoom {
   G.FocusBuyer=Near?G.Waiting:-1;G.ByCart=Near;G.CanHandOver=G.MyService()&&Near&&G.Filled();
   const bool Controls=!Menu&&!Paused&&!G.Closed;
   if(!Menu)G.SyncDesk(PC);
+  Pending.Wiping=Controls&&G.HoldingCloth(PC);
   if(Controls&&!Pending.Command){
    int DeskKey=G.DeskInput(PC);
    if(DeskKey!=Shop::NoDeskInput){
@@ -448,6 +458,8 @@ struct FHalicRoom {
   }
   if(!Host&&Now-LastSeen>(Lobby.IsValid()&&!Joined?25:10)){Leave(G);Tell(TEXT("Bağlantı yok · Daveti ve ağı kontrol et"));return Backing;}
   if(Host){
+   for(int I=1;I<4;I++)if((Mask&(1<<I))&&Players[I].Wiping&&Now-Players[I].Seen<.22&&!Paused)
+    G.RequestWipe(I,FVector2D(Players[I].Where.At()));
    for(auto& D:G.Dining.Seats)if(D.Carrier>1){
     int I=D.Carrier-1;
     const FVector2D Position(Players[I].Where.At());
@@ -484,7 +496,7 @@ struct FHalicRoom {
    }
    G.Elapsed=0;
    G.Firm.Carts=G.Firm.Staff=G.Firm.Paid=2;G.Firm.Open=5;G.Firm.Oven=1;G.SyncOutlets();
-   G.Elapsed=20;G.BranchTrade();G.Cafe.Flags=63;G.Dining.Seats[0].Move(Shop::PhaseD::WaitingOrder);FCString::Strcpy(G.Cafe.Name,TEXT("ÇAY"));G.SyncCafe();
+   G.Elapsed=20;G.BranchTrade();G.Cafe.Flags=63;G.Surfaces[1].State=Shop::SurfaceState::Plate;G.Dining.Seats[0].Move(Shop::PhaseD::WaitingOrder);FCString::Strcpy(G.Cafe.Name,TEXT("ÇAY"));G.SyncCafe();
    if(Drinks){G.Goods.Unlocked|=8;G.BoxDrink=3;G.BoxLeft=6;}
    Initial=G.Cash;G.Walkers[0].Phase=-.1;G.OpenGlass=false;G.Stock=24;G.ShowInventory();
    for(auto& R:C){R.QA=true;if(!R.Start(false,Invite())){FPlatformMisc::RequestExit(false);return;}}
@@ -553,13 +565,13 @@ struct FHalicRoom {
    auto& R=C[1];
    if(G.ServiceOwner==-1&&G.Sold==1&&G.Stock==23&&G.Cash-Initial==(Drinks?30:20))Isolation|=4;
    if(G.Waiting<0&&G.NextBuyer>G.Clock)Isolation|=32;
-   G.Firm={};G.SyncOutlets();G.Cafe={};G.Dining={};G.SyncCafe();
+   G.Firm={};G.SyncOutlets();G.Cafe={};G.Dining={};G.LoadSurfaces(0);G.SyncCafe();
    R.Apply(G,PC,Latest,FPlatformTime::Seconds());
    if(R.Joined)R.Guest(G,PC,.016,false);
    FString Result=FString::Printf(TEXT("Mask=%d Clients=%d Full=%d Once=%d Joined=%d Stock=%d NoSave=%d Sold=%d Income=%d"),Mask,Seen,Full,Glass&&G.OpenGlass,R.Joined,G.Stock,G.NoSave,G.Sold,G.Cash-Initial);
    Result+=FString::Printf(TEXT(" Isolation=%d"),Isolation);
    if(Drinks)Result+=FString::Printf(TEXT(" Drinks=%d"),int(G.CoolerOpen&&G.BoxLeft==5&&G.BoxDrink==3&&G.Goods.Today[3]==1&&!G.Goods.Units[3]));
-   Result+=FString::Printf(TEXT(" Cafe=%d"),int(G.Dining.Seats[0].Step==Shop::PhaseD::WaitingOrder&&G.ShownFlags==63&&G.ShownName==TEXT("ÇAY")));
+   Result+=FString::Printf(TEXT(" Cafe=%d"),int(G.Surfaces[1].State==Shop::SurfaceState::Plate&&G.Dining.Seats[0].Step==Shop::PhaseD::WaitingOrder&&G.ShownFlags==63&&G.ShownName==TEXT("ÇAY")));
    G.Expand(70);
    bool Synced=G.Firm.Carts==2&&G.Firm.Staff==2&&G.Firm.Paid==2&&G.Firm.Oven==1&&G.Firm.Open==5&&G.Firm.Remote()==4&&G.Firm.Cost==24;
    for(int I=0;I<3;++I)Synced&=G.Outlets[I].IsValid()&&G.Outlets[I]->IsHidden()==(I==1);

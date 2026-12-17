@@ -9,6 +9,7 @@ auto Photo=[&](FString Name){FScreenshotRequest::RequestScreenshot(FPaths::Conve
 if(Game.Clock>.8*Step){
  using App=Halic::Shop::App;
  using PhaseD=Halic::Shop::PhaseD;
+ using Dirt=Halic::Shop::SurfaceState;
  const FVector2D Counter=FVector2D(Game.CafeBase())+FVector2D(355,55);
  switch(Step++){
  case 0:View(-4560,0,4,0);break;
@@ -145,7 +146,45 @@ if(Game.Clock>.8*Step){
   Game.StepDining(3);Game.StepDining(5);
   Check(Game.Cash==860&&Game.Book.Revenue==35&&Game.Cafe.Net==20&&Game.Firm.Cost==15&&!Game.UnpaidCafe(),TEXT("Tea and toast paid once"));
   Check(Game.Dining.Seats[0].Step==Halic::Shop::PhaseD::Empty,TEXT("Diners left"));
-  Game.Elapsed=10;Game.Cafe.Flags=23;Game.SyncCafe();Game.StepDining(25);Game.StepDining(6);
+  Game.Elapsed=10;Game.StepDining(40);
+  Check(Game.Surfaces[0].State==Dirt::Glass&&Game.Surfaces[1].State==Dirt::Plate&&Game.Dining.Seats[0].Step==PhaseD::Empty&&Game.Dining.Seats[1].Step==PhaseD::Empty,TEXT("Used dishes block both tables"));
+  View(-3620,137,-27,104);break;
+ }
+ case 31:Photo(TEXT("Dirty.png"));break;
+ case 32:{
+  auto P=Game.DiningSpot(1);
+  Game.RequestWipe(0,P);Game.UpdateSurfaces(2);
+  Check(Game.Surfaces[1].State==Dirt::Plate,TEXT("Cannot wipe over dishes"));
+  FHalicRoom::Input Clear{};Clear.Command=16;Clear.Value=Game.DineCode(P,2);
+  Clear.Me={float(P.X),float(P.Y),276,0};
+  Game.DineAction(Game.DiningSpot(0),1,Clear.Value);
+  Check(Game.Surfaces[1].State==Dirt::Plate,TEXT("No remote clearing"));
+  Room.Action(Game,Clear,PC,2);Room.Action(Game,Clear,PC,3);
+  Game.StepDining(30);
+  Check(Game.Surfaces[1].State==Dirt::Crumbs&&Game.Dining.Seats[1].Step==PhaseD::Empty,TEXT("Clearing alone does not release table"));
+  Game.NoSave=false;Game.Save();Game.NoSave=true;
+  Halic::Shop::Record Saved{};
+  bool Loaded=Game.Read(Game.Generation%2,Saved);
+  Game.LoadSurfaces(Saved.Padding);
+  Check(Loaded&&Game.Surfaces[1].State==Dirt::Crumbs&&Game.Surfaces[0].State==Dirt::Glass,TEXT("Save table states"));
+  Game.RequestWipe(1,P);Game.RequestWipe(2,P);Game.UpdateSurfaces(.8);
+  Check(Game.Surfaces[1].Cleaner==2&&Game.Surfaces[1].Progress<.5,TEXT("One wiper"));
+  Game.UpdateSurfaces(.1);
+  Check(Game.Surfaces[1].Progress==0&&Game.Surfaces[1].State==Dirt::Crumbs,TEXT("Release interrupts wiping"));
+  break;
+ }
+ case 33:Photo(TEXT("Crumbs.png"));break;
+ case 34:{
+  Game.RequestWipe(1,Game.DiningSpot(1));Game.UpdateSurfaces(1.7);Game.StepDining(.1);
+  Check(Game.Dining.Seats[1].Step==PhaseD::Enter&&Game.Dining.Seats[0].Step==PhaseD::Empty,TEXT("Only clean table admits diner"));
+  View(-3620,-137,-27,-104);break;
+ }
+ case 35:Photo(TEXT("Glass.png"));break;
+ case 36:{
+  auto P=Game.DiningSpot(0);Game.DineAction(P,0,Game.DineCode(P,0));
+  Game.RequestWipe(0,P);Game.UpdateSurfaces(1.7);
+  Check(Game.Surfaces[0].State==Dirt::Clean,TEXT("Host glass and cloth"));
+  Game.Dining={};Game.Cafe.Flags=23;Game.SyncCafe();Game.StepDining(25);Game.StepDining(6);
   Check(!Game.Dining.Seats[0].Food&&!Game.Dining.Seats[1].Food,TEXT("Tea only menu"));
   for(int I=0;I<2;I++)Game.DineAction(Game.DiningSpot(I),I,Game.DineCode(Game.DiningSpot(I),I));
   auto Bar=Game.DiningSpot(2);

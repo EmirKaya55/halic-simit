@@ -95,7 +95,7 @@ void DrawInteractionHints(AHUD* HUD,UCanvas* Canvas,float W,float H){
    for(const auto& A:Life.Wildlife.Flock)if(A.Id==Pet)Mesh(A.Body,TEXT("K"),TEXT("Sev   ·   H  Simit ver"));
   }else for(const auto& A:Life.Wildlife.Flock)if(A.Kind==3&&PC->GetControlRotation().Vector().Dot((A.Body->GetComponentLocation()-PC->GetPawn()->GetActorLocation()).GetSafeNormal())>.95){Mesh(A.Body,TEXT("T"),TEXT("Simit at"));break;}
  }
- if(Game.CafeActive()&&Game.InCafeRoom(P)&&Game.OnDuty){
+ if(Game.CafeActive()&&Game.InCafeRoom(P)){
   using PhaseD=Halic::Shop::PhaseD;
   int Focus=Game.DiningFocus(P);
   const bool Checkout=Game.DeskFocus(P,Game.LocalSlot);
@@ -111,6 +111,19 @@ void DrawInteractionHints(AHUD* HUD,UCanvas* Canvas,float W,float H){
   }
   for(int I=0;I<2;I++){
    auto& D=Game.Dining.Seats[I];
+   using Surface=Halic::Shop::SurfaceState;
+   auto& Dirt=Game.Surfaces[I];
+   if(Dirt.State!=Surface::Clean){
+    bool Ready=Dirt.State==Surface::Crumbs;
+    bool Can=Game.CanClear(I,P,Game.LocalSlot)&&!Checkout&&(Ready||Focus==I);
+    FString Verb=Ready?TEXT("Basılı tut • Masayı sil"):Dirt.State==Surface::Glass?TEXT("Bardağı topla"):TEXT("Tabağı topla");
+    if(Dirt.Cleaner){
+     Can=Dirt.Cleaner==Game.LocalSlot+1;
+     Verb=FString::Printf(TEXT("Siliniyor  %%%d"),int(Dirt.Progress*100));
+    }
+    Box(FVector(Game.DiningSpot(I),265),{22,34,6},Can?FString(Ready?TEXT("C"):TEXT("E")):FString::Printf(TEXT("M%d"),I+1),Verb);
+    continue;
+   }
    if(D.Step<PhaseD::WaitingOrder||D.Step>=PhaseD::Eating)continue;
    FString Food=Game.Dish(D.Food);
    FString Status=D.Step==PhaseD::WaitingOrder?TEXT("Sipariş al"):D.Step==PhaseD::Ordered?Food:

@@ -63,6 +63,20 @@ struct alignas(8) DiningState {
   return !(A.AtRegister()&&B.AtRegister())&&A.Valid(Flags)&&B.Valid(Flags)&&(!A.Carrier||A.Carrier!=B.Carrier);
  }
 } Dining;
+// Two bits per table in the save. Wiping itself is a live, uninterrupted action.
+enum class SurfaceState : uint8 { Clean, Glass, Plate, Crumbs };
+struct TableSurface {
+ SurfaceState State=SurfaceState::Clean;
+ float Progress=0;
+ uint8 Cleaner=0;
+ void Stop(){Progress=0;Cleaner=0;}
+} Surfaces[2];
+void LoadSurfaces(uint32 Bits){
+ for(int I=0;I<2;I++){
+  Surfaces[I].State=SurfaceState((Bits>>(22+2*I))&3);
+  Surfaces[I].Stop();
+ }
+}
 #include "Enterprise.inl"
 struct Record {
  uint32 Magic,Version;
@@ -115,26 +129,34 @@ bool Read(int I,Record& R)const{
    if(Size==Size7){
     if(R.Version!=7||R.V7Checksum!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,V7Checksum)))return false;
    }else{
-    if(Size==sizeof(Record)&&R.Version==12){
+    if(Size==sizeof(Record)&&R.Version==13){
+     if(R.Checksum!=Digest(R))return false;
+     R.Padding&=~(15u<<22);
+     for(int I=0;I<2;I++){
+      const auto& D=R.Tables.Seats[I];
+      if(D.AtRegister()||D.Step==PhaseD::ExitCafe)R.Padding|=uint32(1+D.Food)<<(22+2*I);
+     }
+     R.Version=14;R.Checksum=Digest(R);
+    }else if(Size==sizeof(Record)&&R.Version==12){
      if(R.Checksum!=Digest(R))return false;
      // Before v13 the meal had already been paid at delivery.
      for(auto& D:R.Tables.Seats){
       if(D.Step>PhaseD::Leave)return false;
       if(D.Step==PhaseD::Eating)D.Move(PhaseD::Leave,5);
      }
-     R.Version=13;R.Checksum=Digest(R);
+     R.Version=14;R.Checksum=Digest(R);
     }else if(Size==Size11){
      if(R.Version!=11||R.CRC11!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,CRC11)))return false;
-     R.Version=13;R.Checksum=Digest(R);
+     R.Version=14;R.Checksum=Digest(R);
     }else if(Size==Size10){
      if(R.Version!=10||R.CRC10!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,CRC10)))return false;
-     R.Version=13;R.Checksum=Digest(R);
+     R.Version=14;R.Checksum=Digest(R);
     }else if(Size==Size9){
      if(R.Version!=9||R.OldCRC!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,OldCRC)))return false;
-     R.Version=13;R.Checksum=Digest(R);
+     R.Version=14;R.Checksum=Digest(R);
     }else if(Size==Size8){
      if(R.Version!=8||R.V8Checksum!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,V8Checksum)))return false;
-     R.Version=13;R.Accounts=Ledger{};
+     R.Version=14;R.Accounts=Ledger{};
      R.Accounts.Legacy=1;
      R.Checksum=Digest(R);
     }
@@ -153,7 +175,7 @@ bool ValidQueue(const Record& R)const{
 }
 bool ValidRecord(const Record& R)const{
  if(R.Unloading>1)return false;
- if(R.Version!=13||!R.Tables.Valid(R.Venue.Flags)||!R.Venue.Valid()||!R.Business.Valid()||R.Business.BakedSales>R.Sales||!ValidLedger(R.Accounts)||R.Checksum!=Digest(R))return false;
+ if(R.Version!=14||!R.Tables.Valid(R.Venue.Flags)||!R.Venue.Valid()||!R.Business.Valid()||R.Business.BakedSales>R.Sales||!ValidLedger(R.Accounts)||R.Checksum!=Digest(R))return false;
  const auto& G=R.Items;
  const int Drink=(R.Padding>>5)&7,LeftInBox=(R.Padding>>8)&7;
  if(LeftInBox){
@@ -198,7 +220,7 @@ bool ValidCommon(const Record& R)const{
  return R.Seconds>=0&&R.Seconds<=Duration&&R.Timeline>=0&&R.Timeline<=55;
 }
 void Snapshot(Record& R,APlayerController* PC)const{
- R.Magic=0x484C4331;R.Version=13;R.Business=Firm;R.Venue=Cafe;R.Tables=Dining;R.Accounts=Book;R.Items=Goods;R.Serial=Generation+1;
+ R.Magic=0x484C4331;R.Version=14;R.Business=Firm;R.Venue=Cafe;R.Tables=Dining;R.Accounts=Book;R.Items=Goods;R.Serial=Generation+1;
  R.Reserved=(OpenGlass?1u:0u)|(uint32((PaidBatch-BaseBatch)/StepBatch)<<1);if(Waiting>=0)R.Reserved|=uint32(Requested()-1)<<3;
  R.Reserved|=PaymentBits();
  if(CoolerOpen)R.Reserved|=1u<<29;
@@ -208,6 +230,7 @@ void Snapshot(Record& R,APlayerController* PC)const{
  // Low five bits store the queue delay. The next six persist a partial drink crate.
  R.Padding=(R.Padding&31u)|((R.Padding>>5)<<11);R.V6Checksum=NewsBits();R.Padding|=1u<<31;
  R.Padding|=(uint32(Licensed)<<12)|(uint32(Ticket)<<13)|(uint32(Fines/Fine)<<14);
+ for(int I=0;I<2;I++)R.Padding|=uint32(Surfaces[I].State)<<(22+2*I);
  R.Padding|=uint32(BoxDrink<<5)|uint32(BoxLeft<<8);
  R.Unloading=Stocking;R.OffsetX=CartOffset.X;R.OffsetY=CartOffset.Y;
  R.Date=Day;R.Seconds=Elapsed;R.Money=Cash;R.Count=Stock;R.Sales=Sold;
@@ -311,7 +334,7 @@ void Resume(APlayerController* PC,bool Skip,bool ProbeMenu){
 }
 void RestoreDay(APlayerController* PC){
  const Record& R=PreviewSave;
- Goods=R.Items;Book=R.Accounts;Firm=R.Business;Cafe=R.Venue;Dining=R.Tables;
+ Goods=R.Items;Book=R.Accounts;Firm=R.Business;Cafe=R.Venue;Dining=R.Tables;LoadSurfaces(R.Padding);
  for(auto& D:Dining.Seats)if(D.Carrier>1||D.Desk())D.Release();
  SyncCafe();SyncOutlets();
  if(R.Version<9||Book.Legacy==1){
@@ -390,6 +413,7 @@ void Run(APlayerController* PC,double Dt,bool TestClose=false){
   if(Stocking)UpdateStocking(PC,false,0);
   Station.ResetTools();
   ShowInventory();
+  for(auto& Surface:Surfaces)Surface.Stop();
   Dining={};Settle();Elapsed=Duration;SetPhone(false);Closed=true;Freeze(PC,true);Save();
  }else if(Clock-LastWrite>=1||Cash!=OldCash||Stock!=OldStock||State!=OldState)Save();
  if(WriteFailed||ReadOnly)Label(2,TEXT("Kayıt yapılamadı. Önceki dosyalar korundu."));
