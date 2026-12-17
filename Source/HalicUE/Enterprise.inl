@@ -38,7 +38,7 @@ void Settle(){
  Firm.Debt=int32(FMath::Min<int64>(2147483647,DueNow-Amount));
 }
 int Expenses()const{
- return Sold*UnitCost-4*Firm.BakedSales+ExtraTotal(true)+UpgradeSpend+Firm.Investment+Firm.Cost+Firm.Bills()+Fines;
+ return Sold*UnitCost-Goods.Today[0]-4*Firm.BakedSales+ExtraTotal(true)+UpgradeSpend+Firm.Investment+Firm.Cost+Firm.Bills()+Fines;
 }
 void Expand(int Id){
  if(Closed||LocalSlot!=0)return;
@@ -62,7 +62,7 @@ void Expand(int Id){
   Price=600;
  }else if(Id==77){
   if(!Firm.Oven)return Say(TEXT("Önce üretim fırınını aç"));
-  if(Stock||Stocking||State!=Job::Idle||Paying())return Say(TEXT("Vitrini boşalt ve teslimatı tamamla"));
+  if(LoadCount||Stock||Stocking||State!=Job::Idle||Paying())return Say(TEXT("Vitrini boşalt ve teslimatı tamamla"));
   Price=BaseBatch*6;
  }else if(Id==78){
   Price=FMath::Min(Cash,Firm.Debt);

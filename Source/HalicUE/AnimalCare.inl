@@ -72,6 +72,7 @@ bool Meet(int Mode,int Target,int Player,FVector From,double Yaw){
  Treat.FromX=Origin.X;Treat.FromY=Origin.Y;Treat.FromZ=Origin.Z;VisitStart=Clock;
  if(!Toss)Delays[Target]+=Treat.Length();
  if(Mode!=10){
+  UseDiscount(0,1,false);
   if(!--Stock)Firm.Homemade=0;
   Rings[Stock-(Paying()?Requested():Tip.Reserved())]->SetActorHiddenInGame(true);
   Save();

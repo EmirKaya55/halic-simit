@@ -15,6 +15,7 @@ void Sell(int I){
  }else if(!Filled())return;
  const bool CardPaid=CardOrder();
  const int Count=Requested();
+ UseDiscount(0,Count,true);if(Extra())UseDiscount(Extra(),1,true);
  const int Amount=Paying()?LockedTip:Bonus();
  Pay=Payment::None;Tender=Selected=LockedTip=0;
  Station.Packed[I]=true;Near[I]=true;

@@ -98,6 +98,24 @@ Boş vitrin için dış terminalde **E** ile veya ev sahibi olarak **P → Sipar
 
 Örneğin ikinci kademede 400 TL varsa 36 simitlik koli 360 TL olarak gösterilir. Bakiyen 240 TL altındaysa sipariş verilmez. Vitrine dizmeye ara verirsen kayıt, ödediğin koli miktarını ve kaç simit dizdiğini saklar.
 
+## Toptancı ve yük scooter’ı
+
+Tezgâhın yanında üç tekerlekli elektrikli bir yük scooter’ı var. Kurye siparişi yerine ürünleri kendin taşıyabilirsin.
+
+1. Scooter’a yaklaş, **J** ile bin. **WASD** ile sür, fareyle yön ver. Soldaki yön ve mesafe göstergesini takip ederek turuncu tenteli **TOPTANCI** tezgâhına git.
+2. Araçtan inmeden **I** ile ürünü, **O** ile paket boyunu seç. Simit için boş vitrin gerekir. Diğer ürünleri önce telefondan aç. Kurye görevdeyken veya önceki teslimat sürerken yeni yük alamazsın.
+3. Fiyatı ve tasarrufu kontrol et. **U** ile satın al. Tutar ortak kasadan hemen düşer. Bir seferde tek ürün çeşidi taşınır.
+4. Simit arabasına dönüp **U** ile boşalt. Simitleri vitrinde **E** basılı tutarak diz. Diğer ürünler doğrudan rafa veya dolaba geçer.
+5. **J** ile aracı park edebilirsin. Park yeri ve yük kaydedilir. Online oyunda herkes aynı aracı sırayla kullanır. Sürücü ayrılırsa başkası koliyi teslim edebilir.
+
+| Paket | İndirim | Örnek toplam |
+| --- | --- | --- |
+| 6 ek ürün | %10 | 6 poğaça 65 TL |
+| 12 ek ürün | %15 | 12 ayran 82 TL |
+| 24, 36 veya 48 simit | %20 | 192, 288 veya 384 TL |
+
+Fiyat tam TL’ye yuvarlanır. Simit paketleri vitrin kapasitesiyle açılır. İndirimli alış maliyeti ürün satıldıkça günlük kâr hesabına yansır.
+
 ## Seviye puanları ve ürünler
 
 Her 500 TL tamamlanmış satış için 1 puan kazanırsın. Bahşişler hariç tutulur. Harcamalar ve gün değişimi ilerlemeyi düşürmez. Eski kayıtlarda geçerli günün simit satışları hesaba katılır.

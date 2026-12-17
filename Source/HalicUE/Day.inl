@@ -175,7 +175,7 @@ bool ValidQueue(const Record& R)const{
 }
 bool ValidRecord(const Record& R)const{
  if(R.Unloading>1)return false;
- if(R.Version!=14||!R.Tables.Valid(R.Venue.Flags)||!R.Venue.Valid()||!R.Business.Valid()||R.Business.BakedSales>R.Sales||!ValidLedger(R.Accounts)||R.Checksum!=Digest(R))return false;
+ if(!ValidBike(R)||R.Version!=14||!R.Tables.Valid(R.Venue.Flags)||!R.Venue.Valid()||!R.Business.Valid()||R.Business.BakedSales>R.Sales||!ValidLedger(R.Accounts)||R.Checksum!=Digest(R))return false;
  const auto& G=R.Items;
  const int Drink=(R.Padding>>5)&7,LeftInBox=(R.Padding>>8)&7;
  if(LeftInBox){
@@ -247,7 +247,7 @@ void Snapshot(Record& R,APlayerController* PC)const{
   if(Near[i])R.AtCart|=1u<<i;
   R.HandTime[i]=FMath::Max(0.,Holding[i]-Clock);
  }
- R.Checksum=Digest(R);
+ StoreBike(R);R.Checksum=Digest(R);
 }
 void Save(){
  if(AtTitle||!Ready||ReadOnly||NoSave||!World.IsValid())return;
@@ -275,7 +275,7 @@ void Freeze(APlayerController* PC,bool Stop){
  if(Stop)Label(3,TEXT(""));
 }
 void BeginDay(APlayerController* PC){
- ArchiveDay();Firm.ResetDay();Cafe.Net=0;Dining={};
+ Rider=-1;ArchiveDay();Firm.ResetDay();Cafe.Net=0;Dining={};
  Freeze(PC,false);
  UpgradeSpend=0;TipTotal=0;if(Waiting>=0)Depart(Waiting,false);ServiceOwner=-1;Tip={};FocusBuyer=-1;
  for(auto& Total:Goods.Today)Total=0;
@@ -334,6 +334,7 @@ void Resume(APlayerController* PC,bool Skip,bool ProbeMenu){
 }
 void RestoreDay(APlayerController* PC){
  const Record& R=PreviewSave;
+ ReadBike(R,false);PoseBike();
  Goods=R.Items;Book=R.Accounts;Firm=R.Business;Cafe=R.Venue;Dining=R.Tables;LoadSurfaces(R.Padding);
  for(auto& D:Dining.Seats)if(D.Carrier>1||D.Desk())D.Release();
  SyncCafe();SyncOutlets();

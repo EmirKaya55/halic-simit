@@ -115,6 +115,7 @@ bool MyService()const{return ServiceOwner<0||ServiceOwner==LocalSlot;}
 #include "Pos.inl"
 #include "Service.inl"
 #include "AnimalCare.inl"
+#include "Wholesale.inl"
  static FVector2D XY(AActor* A){return FVector2D(A->GetActorLocation());}
  void Start(UWorld* W,APlayerController* PC){
   World=W;
@@ -167,7 +168,7 @@ bool MyService()const{return ServiceOwner<0||ServiceOwner==LocalSlot;}
   if(GroundTest)SampleGround(PC,false);
   InitCart(W);
   if(GroundTest)SampleGround(PC,true);
-  BuildPos();BuildRegister();BuildGoods();BuildHall();SyncCafe();
+  BuildPos();BuildRegister();BuildGoods();BuildHall();SyncCafe();BuildDepot();
   Ready=true;
  }
  void SampleGround(APlayerController* PC,bool After){
@@ -249,6 +250,7 @@ bool MyService()const{return ServiceOwner<0||ServiceOwner==LocalSlot;}
   }else if(Counter)OrderBatch();
  }
  void OrderBatch(){
+   if(LoadCount)return Say(TEXT("Önce scooter yükünü indir"));
    if(State!=Job::Idle)return Say(TEXT("Kurye görevde"));
    if(Stocking||Stock)return Say(TEXT("Önce vitrindeki simitleri sat"));
    const int Count=Quote();
@@ -271,7 +273,12 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  Clock+=Dt;
  if(PC->WasInputKeyJustPressed(EKeys::L)&&!PhoneOpen&&!TillOpen)Present(XY(PC->GetPawn()));
  ShowNews();
- if(!Paying())MoveCart(PC,Dt);
+ if(int Cmd=BikeKey(PC)){
+  if(!FreightAction(0,XY(PC->GetPawn()),Cmd,ChoiceId,Lot))
+   Say(Cmd==18?TEXT("Boş scooter’a yaklaş"):Cmd==20?TEXT("Tezgâha yaklaş"):TEXT("Alım koşullarını kontrol et"));
+ }
+ Ride(PC,Dt);PoseBike();
+ if(!Paying()&&!OnBike())MoveCart(PC,Dt);
  FVector2D P=XY(PC->GetPawn());
  if(HoldingCloth(PC))RequestWipe(0,P);
  UpdateSurfaces(Dt);
@@ -317,7 +324,7 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  Label(2,Clock<Until?Notice:Bulletin(false));
  const bool CartGoal=(State==Job::Outbound||State==Job::Waiting)&&
    (!(Goods.Delivery&&Stock)||(State==Job::Waiting&&Close));
- const bool ShopGoal=State==Job::Idle&&!Stocking&&!Stock&&!LookingGlass&&!ByTools&&!Counter&&
+ const bool ShopGoal=!OnBike()&&!LoadCount&&State==Job::Idle&&!Stocking&&!Stock&&!LookingGlass&&!ByTools&&!Counter&&
    !(FMath::Abs(P.Y-Bakery)<490&&P.X>-3860&&P.X<-3200);
  FVector2D Target=ShopGoal?FVector2D(-3890,Bakery+358):Drop+CartOffset,Diff=P-Target;
  double M=Diff.Size()/100;
@@ -367,6 +374,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
 #include "DayUI.inl"
 #include "CustomerUI.inl"
 #include "InteractionHints.inl"
+#include "FreightUI.inl"
 #include "CashUI.inl"
 #include "CatalogUI.inl"
 #include "BusinessUI.inl"
@@ -386,7 +394,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    if(Game.PhoneOpen){if(Game.Page==Halic::Shop::App::Home)Game.DrawPhone(HUD,Font,W,H);else if(Game.Page>=Halic::Shop::App::Bank)DrawBusiness(HUD,Canvas,W,H);else DrawCatalog(HUD,Canvas,W,H);return;}
    if(Game.DeskOpen&&Game.CafeBuyer()>=0){if(Game.CurrentBill().Card())DrawPos(HUD,Canvas,W,H);else DrawTill(HUD,Canvas,W,H);return;}
    if(Game.TillOpen){if(Game.CardOrder())DrawPos(HUD,Canvas,W,H);else DrawTill(HUD,Canvas,W,H);return;}
-   Room.Draw(HUD,Canvas,W,H);DrawInteractionHints(HUD,Canvas,W,H);
+   Room.Draw(HUD,Canvas,W,H);DrawInteractionHints(HUD,Canvas,W,H);DrawFreight(HUD,Canvas,W,H);
    if(Game.InCafeRoom(Game.XY(HUD->GetOwningPlayerController()->GetPawn()))){}
    else if(!Game.MyService()){
     HalicUI::FTextItem Busy(FString::Printf(TEXT("Oyuncu %d %s"),Game.ServiceOwner+1,Game.Paying()?TEXT("ödemeyi alıyor"):TEXT("serviste")),16*FMath::Min(W/1024.f,H/720.f),true,HalicUI::Gold);
@@ -429,7 +437,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    Game.CardTest=FParse::Param(FCommandLine::Get(),TEXT("HalicPosTest"));
    Game.TillTest=Game.CardTest||FParse::Param(FCommandLine::Get(),TEXT("HalicCashTest"));
    LifeTest=FParse::Param(FCommandLine::Get(),TEXT("HalicLifeTest"));
-   if(Game.Ready)Game.Resume(PC,CoastTest||FParse::Param(FCommandLine::Get(),TEXT("HalicCafeTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicOutletShots"))||FParse::Param(FCommandLine::Get(),TEXT("HalicFirmTest"))||HallTest||StreetTest||FeedTest||WildTest||FParse::Param(FCommandLine::Get(),TEXT("HalicAppsTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGroundTest"))||LifeTest||Room.Testing||FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")),MenuTest);
+   if(Game.Ready)Game.Resume(PC,FParse::Param(FCommandLine::Get(),TEXT("HalicBulkTest"))||CoastTest||FParse::Param(FCommandLine::Get(),TEXT("HalicCafeTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicOutletShots"))||FParse::Param(FCommandLine::Get(),TEXT("HalicFirmTest"))||HallTest||StreetTest||FeedTest||WildTest||FParse::Param(FCommandLine::Get(),TEXT("HalicAppsTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGroundTest"))||LifeTest||Room.Testing||FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")),MenuTest);
    if(Game.Ready)Life.Init(Game,PC);
    PrevView=PC->GetControlRotation();Preferences(true);
    if(Game.Ready&&Game.AtTitle){
@@ -477,6 +485,10 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   }
   const int Balance=Game.Cash;
   if(Game.Ready){Game.Run(PC,FMath::Min(.25f,Delta));Life.Update(Game,PC,FMath::Min(.25f,Delta),Effects,LifeTest);
+   if(FParse::Param(FCommandLine::Get(),TEXT("HalicBulkTest"))){
+#include "WholesaleTest.inl"
+    return;
+   }
    if(CoastTest){
 #include "WaterfrontTest.inl"
     return;

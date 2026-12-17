@@ -123,6 +123,10 @@ struct FHalicRoom {
   int32 Bytes=0;Socket->SendTo(reinterpret_cast<const uint8*>(&Packet),sizeof(T),Bytes,Addr);
  }
  void Action(Shop& G,const Input& In,APlayerController* PC,int Sender){
+  if(In.Command>=18&&In.Command<=20){
+   if(Paused||!G.FreightAction(Sender,{In.Me.X,In.Me.Y},In.Command,In.Value,In.Buyer))Players[Sender].Rejected=In.Id;
+   return;
+  }
   if(In.Command==17){
    if(!Paused)G.DeskAction({In.Me.X,In.Me.Y},Sender,In.Value,In.Buyer);
    return;
@@ -211,6 +215,7 @@ struct FHalicRoom {
  }
  void ReleasePeer(Shop& G,int I){
   auto& P=Players[I];
+  if(G.Rider==I)G.Rider=-1;
   if(G.ServiceOwner==I)ReleaseService(G);
   for(auto& D:G.Dining.Seats)if(D.Carrier==I+1)D.Release();
   if(P.Addr.User)SteamMatchmaking()->DeleteLobbyData(Lobby,SeatKey(I));
@@ -269,9 +274,9 @@ struct FHalicRoom {
   LastSeen=Now;LastFrame=F.H.Seq;Mask=F.Mask;Slot=F.Slot;Paused=F.Pause!=0;
   G.Treat=F.Treat;G.VisitStart=G.Clock-F.Treat.Age;
   for(int I=0;I<5;I++)G.Delays[I]=F.Delays[I];
-  G.LocalSlot=Slot;G.ServiceOwner=F.Owner;
+  G.ReadBike(R,true);G.LocalSlot=Slot;G.ServiceOwner=F.Owner;
   const bool OpenCheckout=Pending.Command==7&&Pending.Id<=F.Ack&&Pending.Buyer==R.Client&&F.Owner==Slot;
-  if(Pending.Command>=10&&F.Rejected==Pending.Id)Tell(Pending.Command==12?TEXT("Açık bir zemine doğru tekrar dene"):TEXT("Hayvana yaklaş ve tekrar dene"));
+  if(Pending.Command>=10&&F.Rejected==Pending.Id)Tell(Pending.Command>=18?TEXT("Scooter, mesafe ve stok durumunu kontrol et"):Pending.Command==12?TEXT("Açık bir zemine doğru tekrar dene"):TEXT("Hayvana yaklaş ve tekrar dene"));
   if(Pending.Id<=F.Ack)Pending.Command=0;
   for(int I=0;I<4;I++)Players[I].Where=F.All[I];
   G.OnDuty=!(R.Reserved&Shop::Preparing);
@@ -335,6 +340,13 @@ struct FHalicRoom {
   G.FocusBuyer=Near?G.Waiting:-1;G.ByCart=Near;G.CanHandOver=G.MyService()&&Near&&G.Filled();
   const bool Controls=!Menu&&!Paused&&!G.Closed;
   if(!Menu)G.SyncDesk(PC);
+  if(Controls){
+   if(!Pending.Command)if(int CmdBike=G.BikeKey(PC)){
+    Pending.Id++;Pending.Command=CmdBike;Pending.Value=G.ChoiceId;Pending.Buyer=G.Lot;
+   }
+   G.Ride(PC,Dt);
+  }
+  G.PoseBike();
   Pending.Wiping=Controls&&G.HoldingCloth(PC);
   if(Controls&&!Pending.Command){
    int DeskKey=G.DeskInput(PC);
@@ -450,6 +462,7 @@ struct FHalicRoom {
   }
   if(Host){
    for(auto& D:G.Dining.Seats)if(D.Carrier>1)D.Release();
+   if(G.Rider>0)G.Rider=-1;
    ReleaseService(G);G.Save();
    Frame End{};End.H.Key=Key;End.Slot=-2;
    for(int I=1;I<4;I++)if(Players[I].Addr)Send(End,Players[I].Addr);
@@ -507,6 +520,10 @@ struct FHalicRoom {
     const FVector2D Position(Players[I].Where.At());
     if(!(Mask&(1<<I))||!G.InCafeRoom(Position)||(D.Desk()&&!G.NearCafeDesk(Position)))D.Release();
    }
+  }
+  if(Host&&G.Rider>0){
+   auto& Driver=Players[G.Rider].Where;
+   G.BikePos={Driver.X,Driver.Y};G.BikeYaw=Driver.Yaw;G.PoseBike();
   }
   if(Joined){Guest(G,PC,Dt,Menu);G.DrawDining(PC);}
   if(Now-Sent>=.05){

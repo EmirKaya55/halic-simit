@@ -55,6 +55,7 @@ void Unlock(int Id){
  Say(FString(Item(Id).Name)+TEXT(" açıldı · Sipariş verebilirsin"));Save();
 }
 void OrderGoods(int Id){
+ if(LoadCount)return Say(TEXT("Önce scooter yükünü indir"));
  if(!Has(Id))return Say(TEXT("Önce Geliştirme ekranından aç"));
  if(Stocking||State!=Job::Idle)return Say(TEXT("Önce mevcut teslimatı tamamla"));
  if(Id>=2&&BoxLeft)return Say(TEXT("Önce içecek kolisini dolaba diz"));
