@@ -288,17 +288,17 @@ void BeginDay(APlayerController* PC){
  Save();
 }
 void UpdateSun(){
- if(FMath::Abs(Elapsed-LastSun)<.12&&Elapsed<Duration)return;
+ if(FMath::Abs(Elapsed-LastSun)<.12&&LastSun>=0)return;
  LastSun=Elapsed;
  const double T=Elapsed/Duration;
  const float Noon=float(FMath::Sin(UE_DOUBLE_PI*T));
  const float Dusk=float(FMath::SmoothStep(.66,1.,T));
  if(Sun.IsValid()){
-  Sun->SetWorldRotation(FRotator(-36-25*Noon+23*Dusk,-48+157*T,0));
-  Sun->SetIntensity((9.f+2.6f*Noon-3.9f*Dusk)*(1.f-.20f*Weather(7+int(Elapsed/20.))));
+  Sun->SetWorldRotation(FRotator(-28-33*Noon+20*Dusk,-48+157*T,0));
+  Sun->SetIntensity((8.f+3.6f*Noon-4.7f*Dusk)*(1.f-.20f*Weather(7+int(Elapsed/20.))));
   Sun->SetLightColor(FLinearColor(1,.91f+.075f*Noon-.38f*Dusk,.79f+.18f*Noon-.52f*Dusk));
  }
- if(Sky.IsValid())Sky->SetIntensity(2.2f-.2f*Noon-.34f*Dusk);
+ if(Sky.IsValid())Sky->SetIntensity(2.15f-.15f*Noon-.65f*Dusk);
 }
 void Resume(APlayerController* PC,bool Skip,bool ProbeMenu){
  UWorld* W=World.Get();

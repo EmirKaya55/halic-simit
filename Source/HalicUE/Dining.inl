@@ -100,7 +100,7 @@ void DineAction(FVector2D P,int Player,int Code){
  Save();
 }
 struct DinerModel{
- UProceduralMeshComponent *Body=nullptr,*Thigh[2]{},*Leg[2]{},*ArmPart[2]{},*Meal[2]{};
+ UProceduralMeshComponent *Body=nullptr,*Thigh[2]{},*Leg[2]{},*ArmPart[2]{},*Fore[2]{},*Meal[2]{},*Saucer[2]{};
 } Diners[2];
 UProceduralMeshComponent *PressTop=nullptr,*TeaStream=nullptr;
 void BuildDining(AActor* A){
@@ -136,14 +136,20 @@ void BuildDining(AActor* A){
    Top.Block({0,0,-20},{15,15,41},Dark);
    Bottom.Block({0,0,-19},{14,14,40},Dark);
    Bottom.Block({5,0,-39},{24,15,9},Hair);
-   Sleeve.Block({0,0,-18},{14,12,38},Shirt);
-   Sleeve.Block({0,0,-41},{12,11,12},Skin);
+   Sleeve.Block({0,0,-12},{14,12,26},Shirt);
+   PropMesh Forearm;
+   Forearm.Block({0,0,-9},{12,11,20},Shirt);
+   Forearm.Block({0,0,-20},{11,10,4},White);
+   Forearm.Block({0,0,-25},{10,9,9},Skin);
+   Forearm.Block({2,-S*5,-24},{5,4,8},Skin);
+   V.Fore[K]=Make(Forearm);
    V.Thigh[K]=Make(Top);V.Leg[K]=Make(Bottom);V.ArmPart[K]=Make(Sleeve);
   }
   V.Body=Make(M);
   for(int J=0;J<2;J++){
    PropMesh Plate;
    Plate.Block({0,0,1},{J?24.:14.,J?26.:14.,2},White);
+   V.Saucer[J]=Make(Plate);Plate=PropMesh{};
    if(J){
     Plate.Block({0,0,4},{17,19,4},Gold);
     Plate.Block({0,0,5},{18,20,1.5},FColor(245,215,109));
@@ -185,7 +191,7 @@ void DrawDining(APlayerController* PC){
   V.Body->SetVisibility(Visible);
   for(int J=0;J<2;J++){
    V.Leg[J]->SetVisibility(Visible);V.Thigh[J]->SetVisibility(Visible);
-   V.ArmPart[J]->SetVisibility(Visible);V.Meal[J]->SetVisibility(false);
+   V.ArmPart[J]->SetVisibility(Visible);V.Fore[J]->SetVisibility(Visible);V.Meal[J]->SetVisibility(false);V.Saucer[J]->SetVisibility(false);
   }
   if(!Visible)continue;
   const bool Leaving=D.Step==PhaseD::Leave;
@@ -209,7 +215,10 @@ void DrawDining(APlayerController* PC){
    }
   }
   FRotator Rot(0,Yaw,0);
-  Pose(V.Body,Hip,Rot);
+  FRotator Torso=Rot;
+  Torso.Pitch=-Sit*(3+1.4*FMath::Sin(Clock*1.9+I))+1.6*Swing;
+  Torso.Yaw+=Sit*3*FMath::Sin(Clock*1.25+I);
+  Pose(V.Body,Hip,Torso);
   const double Bite=D.Step==PhaseD::Eating?FMath::Square(FMath::Sin(D.Time*UE_DOUBLE_PI/6.)):0;
   for(int K=0;K<2;K++){
    double Side=K?1.:-1.;
@@ -217,12 +226,17 @@ void DrawDining(APlayerController* PC){
    FRotator Upper(90*Sit+24*Side*Swing,Yaw,0);
    Pose(V.Thigh[K],H,Upper);
    Pose(V.Leg[K],H+Upper.RotateVector({0,0,-40}),FRotator(-12*Side*Swing-10*Sit,Yaw,0));
-   double Eat=K?42*Bite:0;
-   if(D.AtRegister()&&D.Step!=PhaseD::WalkToPay&&K==1)Eat=94;
-   Pose(V.ArmPart[K],Hip+Rot.RotateVector({0,Side*24,42}),FRotator(73*Sit-22*Side*Swing+Eat,Yaw,0));
+   double Eat=K?Bite:0;
+   const double Offer=D.AtRegister()&&D.Step!=PhaseD::WalkToPay&&K==1?1.:0.;
+   const FVector Shoulder=Hip+Torso.RotateVector({0,Side*24,42});
+   const FRotator SleeveRot(35*Sit-22*Side*Swing+28*Eat+62*Offer,Yaw,0);
+   const FVector Elbow=Shoulder+SleeveRot.RotateVector({0,0,-24});
+   Pose(V.ArmPart[K],Shoulder,SleeveRot);
+   Pose(V.Fore[K],Elbow,FRotator(14+91*Sit+61*Eat-18*Side*Swing+112*Offer,Yaw-22*Side*Sit,0));
   }
   auto* Meal=V.Meal[D.Food];
   Meal->SetWorldScale3D(FVector::OneVector);
+  auto* Saucer=V.Saucer[D.Food];
   if(D.Step==PhaseD::Cooking||D.Step==PhaseD::ReadyDish){
    double Done=1.-D.Time/CookTime(D.Food);
    if(D.Food){
@@ -237,7 +251,12 @@ void DrawDining(APlayerController* PC){
    Pose(Meal,Eye-Origin+Look.RotateVector({53,18,-21}),FRotator(0,Look.Yaw,0));
   }else if(D.Step==PhaseD::Eating){
    FVector DishAt=FMath::Lerp(FVector(185,S*300+20,80),FVector(162,S*300+9,110),Bite);
-   Pose(Meal,DishAt,FRotator(0,0,0));
+   Pose(Saucer,{185,S*300+20,80},FRotator::ZeroRotator);
+   Pose(Meal,DishAt,FRotator(D.Food?8*Bite:25*Bite,0,0));
+  }
+  if(D.Step!=PhaseD::Eating&&Meal->IsVisible()){
+   Saucer->SetVisibility(true);
+   Saucer->SetWorldLocationAndRotation(Meal->GetComponentLocation(),Meal->GetComponentRotation());
   }
  }
  if(Cafe.Flags&32)Pose(PressTop,{561,170,134},FRotator(-80*(1-Shut),0,0));

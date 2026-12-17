@@ -52,6 +52,14 @@ void PlaceWalker(int I,bool Idle){
    }
    FTransform Mixed;Mixed.Blend(Move,Still,Stand);Move=Mixed;
   }
+  if(Stand>0&&(J==0||J==4||J==5||J>=9)){
+   // Small shifts of weight about the waist, with both feet planted.
+   const double Beat=Clock*2.15+I*1.7;
+   const FVector Anchor=Time<-.3?Sample(A,0).GetLocation():Sample(648,0).GetLocation();
+   const FQuat Lean=FRotator(.55*Stand*FMath::Sin(Beat*.65),1.7*Stand*FMath::Sin(Beat*.45),0).Quaternion();
+   Move.SetLocation(Anchor+Lean.RotateVector(Move.GetLocation()-Anchor)+FVector(0,0,.45*Stand*FMath::Sin(Beat)));
+   Move.SetRotation(Lean*Move.GetRotation());
+  }
   Move.AddToTranslation(Delta);
   Walker.Part[J]->SetActorTransform(Move,false,nullptr,ETeleportType::TeleportPhysics);
  }

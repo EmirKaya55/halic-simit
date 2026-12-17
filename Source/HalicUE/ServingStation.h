@@ -188,14 +188,22 @@ struct ServingStation
    };
    Section(-28,-4,5.4,5.1,WineRed);Section(-5,-3,5.6,5.3,Cuff);
    Section(-3,5,4.1,4.4,Skin);
-   for(int J=0;J<4;J++)Hand.Block({5.2,-S*.8,2.8-J*1.85},{3.5,6.6,1.68},Light,J*2.);
-   Hand.Block({2,-3.3*S,3.6},{6.6,2.9,2.5},Light,-22*S);
+   for(int J=0;J<4;J++){
+    double Z=2.85-J*1.9;
+    double Length=J==3?2.5:J==1?3.7:3.25;
+    Hand.Block({4.4,S*2,Z},{Length,3.1,1.72},Skin,12*S);
+    Hand.Block({5.9,-S*.6,Z},{2.1,3.8,1.68},Light,-S*8);
+    Hand.Block({4.65,-S*3,Z},{3.4,1.7,1.58},Light,S*18);
+   }
+   Hand.Block({1.9,-3.3*S,3.6},{5.7,2.8,2.6},Skin,-26*S);
+   Hand.Block({4.7,-4.1*S,3.1},{3.3,2.3,2.15},Light,9*S);
    Grips[I]=Part<UProceduralMeshComponent>(Owner);Hand.Build(Grips[I],Paint);
    Grips[I]->SetCastShadow(false);
   }
   ResetTools();
  }
  UProceduralMeshComponent* Grips[2]{};
+ double Gait=0,SpeedBlend=0;
  bool Tongs=false,Sack=false;
  void ResetTools(){
   Tongs=Sack=false;
@@ -213,17 +221,21 @@ struct ServingStation
  void PoseTools(const FVector& Eye,FRotator View,const TipOrder& Order,double Now,FVector Pick){
   if(!Bread)return;
   constexpr double K=.48;
-  auto At=[&](FVector V){return Eye+View.RotateVector(V*K);};
+  // Move the grips and their props in the same local frame. Preserve the exact pick target.
+  const double Swing=SpeedBlend*FMath::Sin(Gait);
+  const FVector Sway(.45*SpeedBlend*FMath::Cos(Gait*2),1.55*Swing,
+    .38*FMath::Sin(Now*2.2)+1.15*SpeedBlend*FMath::Sin(Gait*2));
+  auto At=[&](FVector V){return Eye+View.RotateVector((V+Sway)*K);};
   const double Reach=Order.Active()?1.-FMath::SmoothStep(0.,.34,Now-Order.PickedAt):0.;
   const double Progress=Order.Bagging?FMath::Clamp(1.-(Order.ReadyAt-Now)/TipOrder::WrapSeconds,0.,1.):0.;
   const double Across=FMath::SmoothStep(0.,.48,Progress)-FMath::SmoothStep(.67,1.,Progress);
   const double Drop=FMath::SmoothStep(.52,.87,Progress);
-  const FVector Base(61,-28,-32);
+  const FVector Base(61,-28+2*Across,-32+4*Across);
   const FVector Hold=FMath::Lerp(FVector(63,20,-10),Base+FVector(0,0,30),Across);
-  const FVector Center=FMath::Lerp(At(Hold),Pick,Reach);
+  const FVector Center=FMath::Lerp(At(Hold),Pick,Reach)+View.RotateVector({0,0,6*FMath::Sin(Reach*UE_DOUBLE_PI*.5)+2*FMath::Sin(Across*UE_DOUBLE_PI*.5)});
   const double Angle=19.+3.*(Order.Active()&&Progress<.52?1.:0.);
   const double Yaw=-110.-Across*31.;
-  const FQuat Aim=View.Quaternion()*FRotator(0,Yaw,0).Quaternion();
+  const FQuat Aim=View.Quaternion()*FRotator(-3*Across,Yaw+Swing,4*Swing-6*Across).Quaternion();
   const double Scale=FMath::Lerp(K,1.,Reach);
   const FVector Pivot=Center-Aim.RotateVector(FVector(0,26*FMath::Cos(FMath::DegreesToRadians(Angle))*Scale,0));
   if(Sack){

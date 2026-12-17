@@ -1,6 +1,8 @@
 // Presentation only. Follow the same shop state for the owner and guests.
 #include "QuayWildlife.inl"
+#include "Waterfront.inl"
 struct FShopLife {
+ FWaterfront CoastFX;
  FQuayWildlife Wildlife;
  using Shop=Halic::Shop;
  using Mesh=UProceduralMeshComponent;
@@ -13,7 +15,7 @@ struct FShopLife {
  bool Drawer=false,Bagging=false,Paid=false,Approved=false;
  double BillTime=-1,Time=0,Wipe=0,Stride=0,Motion=0,NextRub=0;
  FVector Prev=FVector::ZeroVector;
- Mesh *Vest=nullptr,*Leg[2]{},*Shoes[2]{},*Cloth=nullptr,*Dust[9]{};
+ Mesh *UpperSleeve=nullptr,*Vest=nullptr,*Leg[2]{},*Shoes[2]{},*Cloth=nullptr,*Dust[9]{};
  void Stop(){
   for(auto& T:Tracks)if(T.Audio.IsValid())T.Audio->Stop();
  }
@@ -40,7 +42,7 @@ struct FShopLife {
    Off[I]=Pos;Len[I]=Size;Pos+=Size;
   }
   if(!G.Station.Bread)return;
-  Wildlife.Init(G,PC);
+  Wildlife.Init(G,PC);CoastFX.Init(G);
   auto Make=[&](Halic::PropMesh& P){
    auto* M=Halic::ServingStation::Part<Mesh>(G.Station.Bread->GetOwner());
    P.Build(M,G.Station.Bread->GetMaterial(0));M->SetCastShadow(false);M->SetVisibility(false);return M;
@@ -53,6 +55,9 @@ struct FShopLife {
   Body.Block({16,0,99},{2,23,10},FColor(93,24,34));
   Body.Block({17,0,104},{1,24,1},Gold);
   Vest=Make(Body);
+  Halic::PropMesh Sleeve;
+  Sleeve.Block({0,0,0},{32,11,11},FColor(117,37,43));
+  UpperSleeve=Make(Sleeve);
   TInlineComponentArray<USkeletalMeshComponent*> Meshes(PC->GetPawn());
   for(auto* M:Meshes)if(M->DoesSocketExist(TEXT("hand_r"))){
    M->SetCastHiddenShadow(true);M->SetOwnerNoSee(true);
@@ -92,7 +97,8 @@ struct FShopLife {
   const FVector Base=FVector(Eye.X,Eye.Y,Floor)-Facing.Vector()*25;
   bool Show=FRotator::NormalizeAxis(View.Pitch)<-22;
   Vest->SetVisibility(Show);
-  Vest->SetWorldLocationAndRotation(Base+FVector(0,0,.42*FMath::Sin(Time*3)),Facing);
+  const double Shift=Motion*FMath::Sin(Stride);
+  Vest->SetWorldLocationAndRotation(Base+Facing.RotateVector({0,1.4*Shift,.42*FMath::Sin(Time*2.1)-1.7*Motion*FMath::Square(FMath::Cos(Stride))}),FRotator(0,View.Yaw+3*Shift,1.4*Shift));
   for(int I=0;I<2;I++){
    auto* M=Leg[I];M->SetVisibility(Show);
    double Wave=Stride+I*UE_DOUBLE_PI;
@@ -102,7 +108,9 @@ struct FShopLife {
    FVector Ankle=Hip-Tilt.RotateVector(FVector(0,0,88));
    Ankle.Z=Floor+Motion*5*FMath::Max(0.,FMath::Cos(Wave));
    Shoes[I]->SetVisibility(Show);
-   Shoes[I]->SetWorldLocationAndRotation(Ankle,Facing);
+   const double Lift=Motion*FMath::Max(0.,FMath::Cos(Wave));
+   Ankle+=Facing.RotateVector({0,FMath::Clamp(Local.Y,-3.,3.)*Lift,2*Lift});
+   Shoes[I]->SetWorldLocationAndRotation(Ankle,FRotator(-14*Lift*Swing,View.Yaw+(I?4.:-4.),0));
    M->SetWorldScale3D(FVector(1.,1.,(Hip-Ankle).Size()/88.));
    M->SetWorldLocationAndRotation(Ankle,Tilt);
   }
@@ -112,9 +120,17 @@ struct FShopLife {
  void Reach(Shop& G,FVector Eye,FRotator View,FVector Target){
   auto* Grip=G.Station.Grips[1];
   const FVector From=Eye+View.RotateVector(FVector(-5,26,-42));
-  const FRotator Aim=(Target-From).Rotation();
+  const double Stretch=FMath::Clamp((Target-From).Size()/105.,0.,1.);
+  FRotator Aim=(Target-From).Rotation();
+  Aim.Roll=View.Roll-26+14*Stretch+3*FMath::Sin(Time*3.4);
   Grip->SetVisibility(true);
-  Grip->SetWorldScale3D(FVector(FMath::Max(.82,(Target-From).Size()/33.),.96,.96));
+  const double Scale=FMath::Clamp((Target-From).Size()/33.,.82,1.18);
+  Grip->SetWorldScale3D(FVector(Scale,.96,.96));
+  const FVector Elbow=Target-Aim.Vector()*(6+24*Scale);
+  const FVector Shoulder=From+View.RotateVector(FVector(0,2,-6));
+  UpperSleeve->SetVisibility(true);
+  UpperSleeve->SetWorldScale3D({(Elbow-Shoulder).Size()/32.,1,1});
+  UpperSleeve->SetWorldLocationAndRotation((Shoulder+Elbow)*.5,(Elbow-Shoulder).Rotation());
   Grip->SetWorldLocationAndRotation(Target-Aim.Vector()*6,Aim);
  }
  void Clean(Shop& G,APlayerController* PC,double Dt,bool Test){
@@ -155,8 +171,8 @@ struct FShopLife {
    else T.Audio->SetVolumeMultiplier(Volume/100.f);
   }
   if(!Vest||G.Closed)return;
-  Wildlife.Move(G);
-  BodyPose(PC,Dt);
+  Wildlife.Move(G);CoastFX.Update(G,PC,Time);
+  BodyPose(PC,Dt);G.Station.Gait=Stride;G.Station.SpeedBlend=Motion;
   FVector Eye;FRotator View;PC->GetPlayerViewPoint(Eye,View);
   bool Near=FVector::Dist(Eye,FVector(Halic::SalesCounter+G.CartOffset,335))<520;
   if(!Near||!FX)Speech.Reset();
@@ -191,6 +207,7 @@ struct FShopLife {
   Bagging=G.Tip.Bagging;
   if(Stock>=0&&G.Stock>Stock&&Near)Sound(G,19);
   Stock=G.Stock;
+  UpperSleeve->SetVisibility(false);
   Clean(G,PC,Dt,Test);
   if(G.Stocking&&G.Carried&&!G.Carried->IsHidden()){
    const auto At=G.Carried->GetStaticMeshComponent()->Bounds.Origin;

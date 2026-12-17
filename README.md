@@ -2,7 +2,7 @@
 
 Haliç kıyısında simit arabanı işlet. Tek başına veya arkadaşlarınla simit ve içecek sat, çalışan işe al ve kendi dükkânını aç. Oyun birinci şahıs kamerasıyla oynanır ve en fazla dört oyuncuyu destekler.
 
-**[Windows x64 için indir · v0.28.0](https://github.com/EmirKaya55/halic-simit/releases/download/v0.28.0/Halic-Simit-Windows-x64-v0.28.0.zip)** · [Sürüm notları ve SHA-256](https://github.com/EmirKaya55/halic-simit/releases/tag/v0.28.0)
+**[Windows x64 için indir · v0.29.0](https://github.com/EmirKaya55/halic-simit/releases/download/v0.29.0/Halic-Simit-Windows-x64-v0.29.0.zip)** · [Sürüm notları ve SHA-256](https://github.com/EmirKaya55/halic-simit/releases/tag/v0.29.0)
 
 ![Haliç meydanı](docs/Halic-Meydan.png)
 
@@ -175,7 +175,13 @@ Maaşları gün içinde ödeyebilirsin. Gün sonunda kira, elektrik ve kalan maa
 - **Fiyatlar** ile açılmış ürünlerin fiyatını 5 TL adımlarla değiştir. Simit 15–20 TL, su 5–35 TL ve diğer ek ürünler 10–35 TL aralığındadır. Bekleyen müşterinin hesabı değişmez.
 - **İşletme** ekranında satışları, bahşişleri, giderleri, günlük net kârı ve ana tezgâhtaki ürün adetlerini incele. Şube satışlarını görmek için **Şubeler, maaşlar ve fırın** bölümünü aç.
 
+## Haliç'te gün batımı
+
+Sabah saatlerinde kıyıda pus görülür. Oyunda saat 17.21 ile 18.09 arasında sokak lambaları kademeli olarak yanar. Vitrin ışığı gün batımında güçlenir. Simitler satıldıkça vitrindeki buhar azalır. Vapurlar dalgaların üzerinde hızlarına ve dönüşlerine göre köpüklü izler bırakır.
+
 ## Tezgâh animasyonları ve sesler
+
+- Yürürken maşa ve kese kâğıdı adımlarına eşlik eder. Müşteriler masada çaylarını veya tostlarını kaldırırken tabak masada kalır.
 
 - Tezgâhta **V** ile müşteriyi karşıla. Ödeme sırasında aynı tuşla afiyet dile. Müşteriler siparişlerini, ek ürünü ve ödeme biçimini seslendirir. Replikler Windows Türkçe Tolga sesiyle üretildi.
 - Kapalı ön camdaki izleri silmek için tezgâha yaklaş ve **C** tuşunu basılı tut. Satışlarla yeni izler oluşur. Temizlik oyuncuya özel görsel bir etkileşimdir, kazancı etkilemez.
@@ -223,7 +229,7 @@ Windows sürümü ilerlemeyi otomatik olarak %LOCALAPPDATA%\HalicUE\Saved\SaveGa
 Unreal Engine 5.8, uyumlu MSVC C++ derleyicisi ve Windows SDK gerekir. HalicUE.uproject dosyasından Visual Studio proje dosyalarını oluştur. Development Editor ve Win64 hedefleriyle derleyip projeyi aç. Başlangıç haritası /Game/Halic/SimitMeydani.
 
 - Oyun mantığı ve arayüz — Source/HalicUE/HalicUE.cpp
-- Işık ve gölge ayarları — Source/HalicUE/Morning.inl
+- Işık, atmosfer ve deniz — Source/HalicUE/Morning.inl ve Waterfront.inl
 - Gün, kayıt ve rapor ekranı — Source/HalicUE/Day.inl ve DayUI.inl
 - Kurye animasyonu — Source/HalicUE/Delivery.inl
 - Harita ve hareketler — Content/Halic
