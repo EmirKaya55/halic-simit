@@ -83,6 +83,8 @@ Herkes aynı oyun sürümünü kullanmalı. Gün, kasa, dolap, stok ve şubeler 
 
 ## Duraklatma ve ayarlar
 
+Yükseltmeleri denemek için **Esc → Admin Paneli** yolunu kullan. Her seçimde 500, 5.000 veya 50.000 TL ekleyebilirsin. Değişiklik hemen kaydedilir. Satış sayısı ve günlük kâr değişmez. Çevrim içi oyunda paneli yalnızca oda sahibi açabilir ve para ortak kasaya eklenir.
+
 Esc ile menüyü açınca saat, şehir hareketleri, satışlar ve teslimatlar durur. **Devam et** veya tekrar Esc ile kaldığın yerden devam edebilirsin. **Kaydet ve çık** seçeneği önce onay ister. Vazgeçmek için Esc tuşuna bas.
 
 **Ayarlar** bölümünde fareyle sürükleyerek veya sol ve sağ ok tuşlarıyla menü müziğini, oyun sesini ve fare hassasiyetini değiştir. Görüntü kalitesi için Düşük, Orta veya Yüksek seç. Tercihler otomatik olarak %LOCALAPPDATA%/HalicUE/Saved/HalicAyarlar.ini dosyasına kaydedilir.
