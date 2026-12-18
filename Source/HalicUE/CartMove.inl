@@ -5,6 +5,7 @@ bool Pushing=false;
 TWeakObjectPtr<APlayerController> CartDriver;
 TArray<TWeakObjectPtr<AActor>> CartParts;
 FBox CartBounds{ForceInit};
+TArray<FBox> Beyoglu;
 FVector2D GripPoint=FVector2D::ZeroVector;
 
 struct CartSection {
@@ -213,6 +214,14 @@ void InitCart(UWorld* W){
     for(int J=0;J<3;J++){
      V[J]=Transform.TransformPosition(FVector(LOD.VertexBuffers.PositionVertexBuffer.VertexPosition(Buffer[First+J])));
      if(!Region.IsInside(V[J]))Inside=false;
+    }
+    if(Source==Sources[0]&&V[0].Y>10500&&V[0].Y<19000&&FMath::Abs(V[0].X)<15500){
+     FBox Facade(V,3);
+     const FVector Size=Facade.GetSize();
+     // Select one of the two triangles on each harbour-facing wall.
+     if(Size.Y<1&&Size.X>510&&Size.X<1750&&Size.Z>480&&Size.Z<2440&&
+        V[0].X+V[1].X+V[2].X<3*Facade.GetCenter().X&&
+        FVector::CrossProduct(V[1]-V[0],V[2]-V[0]).Y>0)Beyoglu.Add(Facade);
     }
     // Old bakery displays, bakers and lettering share baked city meshes.
     bool Furniture=true,Lettering=true;

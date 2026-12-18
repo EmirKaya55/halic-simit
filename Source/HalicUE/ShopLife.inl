@@ -55,6 +55,16 @@ struct FShopLife {
   }
   if(!G.Station.Bread)return;
   MakeMouth(G);
+  if(!G.Steps.IsEmpty())for(int I=0;I<12;I++){
+   auto* A=G.Walkers[I].Part[0];
+   auto* Old=A->FindComponentByClass<UStaticMeshComponent>();
+   if(!Old)continue;
+   Halic::Portrait Face;
+   Face.Person(I);
+   auto* Body=Halic::ServingStation::Part<Mesh>(A);
+   Face.Build(Body,G.Station.Bread->GetMaterial(0));
+   Old->SetVisibility(false,false);
+  }
   Wildlife.Init(G,PC);CoastFX.Init(G);
   auto Make=[&](Halic::PropMesh& P){
    auto* M=Halic::ServingStation::Part<Mesh>(G.Station.Bread->GetOwner());

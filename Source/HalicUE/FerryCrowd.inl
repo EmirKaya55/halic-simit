@@ -5,6 +5,7 @@ struct FerryCrowd {
  using Trip=Shop::Sailing;
  struct Person {
   AStaticMeshActor* Parts[11]{};
+  UProceduralMeshComponent* Torso=nullptr;
   int Model=-1;
   bool Used=false;
   void Hide(){
@@ -29,6 +30,15 @@ struct FerryCrowd {
      auto* Mesh=Actor->GetStaticMeshComponent();
      Mesh->SetStaticMesh(Src->GetStaticMesh());
      for(int M=0;M<Src->GetNumMaterials();M++)Mesh->SetMaterial(M,Src->GetMaterial(M));
+    }
+    if(!J&&Model!=Id){
+     auto* Body=Source->FindComponentByClass<UProceduralMeshComponent>();
+     if(Body&&Body->GetProcMeshSection(0)){
+      if(!Torso)Torso=Halic::ServingStation::Part<UProceduralMeshComponent>(Actor);
+      Torso->SetProcMeshSection(0,*Body->GetProcMeshSection(0));
+      Torso->SetMaterial(0,Body->GetMaterial(0));
+      Actor->GetStaticMeshComponent()->SetVisibility(false,false);
+     }
     }
     auto Pose=Sample(J);
     Pose.SetLocation(Feet+Turn.RotateVector(Pose.GetLocation()-Base.GetLocation()));

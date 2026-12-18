@@ -116,22 +116,10 @@ void BuildDining(AActor* A){
   BuildSurface(A,I);
   const FColor Shirt=I?FColor(182,65,49):FColor(38,105,150),Skin=I?FColor(202,141,96):FColor(239,182,136);
   const FColor Hair=I?FColor(66,40,34):FColor(96,69,45);
-  PropMesh M;
-  M.Block({0,0,24},{25,39,50},Shirt);
-  M.Block({0,0,2},{24,37,10},Dark);
-  M.Block({0,0,51},{13,15,12},Skin);
-  M.Block({0,0,69},{25,26,28},Skin);
-  M.Block({0,0,84},{29,30,9},Hair);
-  M.Block({-11,0,72},{7,29,20},Hair);
-  M.Block({12,0,65},{6,5,5},Skin);
-  M.Block({13,0,60},{2,9,2},Hair);
-  M.Block({12,0,43},{4,11,10},White);
+  Portrait M;
+  M.Person(12+I);
   for(int K=0;K<2;K++){
    double S=K?1.:-1.;
-   M.Block({13,6*S,70},{2,4,4},Dark);
-   M.Block({13,6*S,75},{2,7,2},Hair);
-   M.Block({-5,13*S,73},{13,4,I?12.:22.},Hair);
-   if(!I)M.Block({-11,14*S,57},{10,6,27},Hair);
    PropMesh Top,Bottom,Sleeve;
    Top.Block({0,0,-20},{15,15,41},Dark);
    Bottom.Block({0,0,-19},{14,14,40},Dark);

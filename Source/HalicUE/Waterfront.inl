@@ -32,6 +32,7 @@ struct FWaterfront {
   return M;
  }
 #include "Skyline.inl"
+#include "Eminonu.inl"
  void Init(Shop& G){
   auto* W=G.World.Get();
   Root=W->SpawnActor<AActor>();
@@ -45,7 +46,7 @@ struct FWaterfront {
    Boat& B=Boats.AddDefaulted_GetRef();
    B.Vessel=*It;B.Last=It->GetActorLocation();B.Direction=-It->GetActorForwardVector();
   }
-  BuildSkyline();
+  BuildSkyline();Eminonu(G);
   Sea=NewMesh();Foam=NewMesh();Steam=NewMesh();
   if(G.Pane)Steam->SetMaterial(0,G.Pane->GetMaterial(0));
   // Interpolate the same 5 m quay segments as the city mesh.
@@ -226,7 +227,7 @@ struct FWaterfront {
   for(const auto& L:Lamps){
    double Range=FVector::DistSquared(Eye,L.Position);
    float Gain=Lit*(1.-FMath::SmoothStep(5000.*5000.,7200.*7200.,Range));
-   L.Light->SetIntensity(6700.f*Gain);
+   L.Light->SetIntensity(6700.f*Gain+(Range<3500.*3500.&&ShopLights.Contains(L.Light)?880.f:0.f));
   }
   if(Mist.IsValid()){
    const float Dawn=1-FMath::SmoothStep(7.,10.,Hour);
