@@ -75,8 +75,9 @@ Herkes oyunun aynı Windows sürümünü açsın. Aynı yerel ağa bağlanın ve
 
 Herkes aynı oyun sürümünü kullanmalı. Gün, kasa, dolap, stok ve şubeler ev sahibinin kaydında tutulur. Misafirlerin kişisel kayıtları ayrı kalır.
 
-- **Ev sahibi** telefonu, yatırımları, tezgâhın yerini ve gün geçişini yönetir. Menüyü açtığında servis durur.
-- **Tüm oyuncular** dükkânın dışındaki terminalden simit siparişi verebilir, kuryeden koli alabilir, vitrini ve içecek dolabını doldurabilir.
+- **Ev sahibi** tezgâhın yerini ve gün geçişini yönetir. Menüyü açtığında servis durur.
+- **Tüm oyuncular** kendi telefonundan veya dükkânın dışındaki terminalden simit siparişi verebilir, kuryeden koli alabilir, vitrini ve içecek dolabını doldurabilir.
+- Diğer oyuncular elindeki maşayı ve kese kâğıdını görebilir.
 - **İlk simidi alan oyuncu** keseyi hazırlar, varsa içeceği alır ve siparişi teslim eder. Teslimden önce ayrılırsa ürünler stokta kalır.
 - **Ödemeyi başka bir oyuncu devralabilir.** Kasa veya POS yanında **E** ile işlemi üstlen. Ödemeyi alan oyuncu ayrılırsa kalan işlemi bir başkası tamamlayabilir.
 
@@ -88,7 +89,7 @@ Esc ile menüyü açınca saat, şehir hareketleri, satışlar ve teslimatlar du
 
 300 TL ve boş vitrinle başlarsın. Dükkânın dışındaki sipariş terminaline yaklaş ve **E** ile 240 TL karşılığında 24 simit sipariş et. Kurye arabaya gelince yanına git ve **E** ile koliyi al. Vitrine yaklaş ve **E** tuşunu basılı tut. Elini tuştan çekince veya uzaklaşınca dizim durur. Kalan simitleri daha sonra dizebilirsin. Kolideki tüm simitleri yerleştirdiğinde servis başlar. Başlangıç fiyatıyla her simit kasaya 15 TL ekler. İlk partinin sonunda bahşiş ve yükseltme giderleri hariç bakiyen 420 TL olur.
 
-Boş vitrin için dış terminalde **E** ile veya ev sahibi olarak **P → Sipariş** ekranından sipariş verebilirsin. Her simit 10 TL tutar. Bütçenin ve vitrinin izin verdiği en büyük koli gönderilir. Teslim almak için telefonu kapat ve arabanın yanında **E** tuşuna bas. Vitrin başlangıçta 192 cm genişliğindedir. İlk yükseltme 120 TL karşılığında vitrini 240 cm’ye, ikinci yükseltme 240 TL karşılığında 288 cm’ye çıkarır. Her kademede arabanın iki yanı 24’er cm uzar ve teslim mesafesi 24 cm artar. Mevcut stok korunur. Yükseltmeden önce ödediğin koli aynı miktarda teslim edilir. Arabayı genişletmeden önce iki ucunda boş yer bırak. Boş vitrinde yeni sipariş için en az 240 TL ayrılır.
+Boş vitrin için dış terminalde **E** ile veya **P → Sipariş** ekranından sipariş verebilirsin. Her simit 10 TL tutar. Bütçenin ve vitrinin izin verdiği en büyük koli gönderilir. Teslim almak için telefonu kapat ve arabanın yanında **E** tuşuna bas. Vitrin başlangıçta 192 cm genişliğindedir. İlk yükseltme 120 TL karşılığında vitrini 240 cm’ye, ikinci yükseltme 240 TL karşılığında 288 cm’ye çıkarır. Her kademede arabanın iki yanı 24’er cm uzar ve teslim mesafesi 24 cm artar. Mevcut stok korunur. Yükseltmeden önce ödediğin koli aynı miktarda teslim edilir. Arabayı genişletmeden önce iki ucunda boş yer bırak. Boş vitrinde yeni sipariş için en az 240 TL ayrılır.
 
 | Kademe | Vitrin kapasitesi | Tam koli |
 | --- | ---: | ---: |
@@ -99,6 +100,8 @@ Boş vitrin için dış terminalde **E** ile veya ev sahibi olarak **P → Sipar
 Örneğin ikinci kademede 400 TL varsa 36 simitlik koli 360 TL olarak gösterilir. Bakiyen 240 TL altındaysa sipariş verilmez. Vitrine dizmeye ara verirsen kayıt, ödediğin koli miktarını ve kaç simit dizdiğini saklar.
 
 ## Toptancı ve yük scooter’ı
+
+Belediye ve toptancı, caminin yanındaki binaların sahil yoluna bakan cephesinde. Kurye toptancıdan çıkıp teslimattan sonra oraya döner.
 
 Tezgâhın yanında üç tekerlekli elektrikli bir yük scooter’ı var. Kurye siparişi yerine ürünleri kendin taşıyabilirsin.
 
@@ -184,7 +187,7 @@ Maaşları gün içinde ödeyebilirsin. Gün sonunda kira, elektrik ve kalan maa
 
 ## Telefon uygulamaları
 
-**P** ile telefonu aç. Sipariş ve Geliştirme yanında altı uygulama daha bulunur. Ortak oyunda telefonu ev sahibi yönetir. Tüm oyuncular aynı sürümü kullanmalı.
+**P** ile telefonu aç. Sipariş ve Geliştirme yanında altı uygulama daha bulunur. Ortak oyunda misafirler de **P** ile telefonlarını kullanabilir. Siparişler, banka, fiyatlar, görevler, ürün ve şube işlemleri ortak işletmeyi etkiler. Tüm oyuncular aynı sürümü kullanmalı.
 
 - **Banka** ile kasa ve banka arasında 50 TL aktar. Grafik bugünü ve kaydedilen son altı günü net kâr olarak gösterir. Banka transferleri gelir veya gider sayılmaz.
 - **Yorumlar** son beş müşteri yorumunu ve genel yıldız ortalamasını gösterir. Servis süresi ve beklerken ayrılan müşteriler puanı etkiler.

@@ -47,7 +47,10 @@ namespace Halic
 constexpr double Cart=-3592.02084, Bakery=-4841.477;
 const FVector2D Drop(-5930,Cart+180);
 const FVector2D SalesCounter(-5927,Cart);
-const FVector2D Route[]={{-3960,Bakery},{-4000,-4800},{-5900,-4800},{-5900,-3400},Drop};
+// Ground-floor shopfronts on the mosque side of the coastal road.
+const FVector2D Warehouse(-4257,-7800);
+const FVector2D Council(-5797,-7950);
+const FVector2D Route[]={Warehouse+FVector2D(-90,210),{-4347,-5690},{-5960,-4790},{-5960,-3400},Drop};
 enum class Job {Idle,Outbound,Waiting,Returning};
 struct CustomerRequest
 {
@@ -207,7 +210,7 @@ bool MyService()const{return ServiceOwner<0||ServiceOwner==LocalSlot;}
    if(i==11&&State==Job::Returning)continue;
    const double* K=PoseData[i][i==11&&f==48?24:f];
    double x=K[0]+5800,y=K[1]-Cart;
-   Runner[i]->SetActorLocationAndRotation(FVector(Pos.X+co*x-si*y,Pos.Y+si*x+co*y,K[2]-(Pos.X<-4150?0:9)),FRotator(K[4],K[5]+FMath::RadiansToDegrees(Angle),K[3]));
+   Runner[i]->SetActorLocationAndRotation(FVector(Pos.X+co*x-si*y,Pos.Y+si*x+co*y,K[2]+FMath::Clamp((-Pos.Y-7490.)*.32,0.,32.)),FRotator(K[4],K[5]+FMath::RadiansToDegrees(Angle),K[3]));
    Runner[i]->SetActorScale3D(FVector(K[6],K[7],K[8]));
   }
  }
@@ -262,7 +265,7 @@ bool MyService()const{return ServiceOwner<0||ServiceOwner==LocalSlot;}
  }
  void Dispatch(){
    DelayLeft=(!NoSave&&!Test&&FMath::RandHelper(4)==0)?FMath::RandRange(10,20):0;
-   State=Job::Outbound;Dest=1;Pos=Route[0];Phase=Angle=0;
+   State=Job::Outbound;Dest=1;Pos=Route[0];Phase=0;Angle=-UE_DOUBLE_PI/2;
    Pose();
    for(auto* A:Runner)A->SetActorHiddenInGame(false);
  }
@@ -497,16 +500,34 @@ class FHalicModule final : public FDefaultGameModuleImpl {
 #include "CafeTest.inl"
     return;
    }
+   if(HallTest&&FParse::Param(FCommandLine::Get(),TEXT("ShowStreet"))){
+    static int Stage=0;
+    if(!Stage){
+     PC->GetPawn()->SetActorLocation(FVector(-5170,-6180,275));PC->SetControlRotation(FRotator(8,-92,0));Stage++;
+    }
+    if(Stage==1&&Game.Clock>1){
+     FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Road.png")),false,false);Stage++;
+    }
+    if(Stage==2&&Game.Clock>1.6){
+     PC->GetPawn()->SetActorLocation(FVector(-5230,-6100,275));PC->SetControlRotation(FRotator(-8,0,0));
+     Room.Mask=3;Room.Players[1].Where={-4980,-6100,275,180};Room.Players[1].Tools=3;Room.Avatars(Game,.1);Stage++;
+    }
+    if(Stage==3&&Game.Clock>2.5){
+     FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Tools.png")),false,false);Stage++;
+    }
+    if(Game.Clock>3.5)FPlatformMisc::RequestExit(false);
+    return;
+   }
    if(HallTest){
     static bool Placed=false;
     if(!Placed){
-     PC->GetPawn()->TeleportTo(Game.Hall+FVector(-275,0,96),FRotator::ZeroRotator,false,true);
-     PC->SetControlRotation(FRotator(-12,0,0));Placed=true;
+     PC->GetPawn()->TeleportTo(Game.Hall+FVector(0,275,96),FRotator::ZeroRotator,false,true);
+     PC->SetControlRotation(FRotator(-12,-90,0));Placed=true;
     }
     if(Game.Clock>.7&&Game.Clock<2){
      APawn* Walker=PC->GetPawn();
      FVector Dest=Walker->GetActorLocation();
-     Dest.X=FMath::Min(Game.Hall.X-80.,Dest.X+10);
+     Dest.Y=FMath::Max(Game.Hall.Y+80.,Dest.Y-10);
      Walker->SetActorLocation(Dest,true);
     }
     static bool Taken=false;
@@ -524,8 +545,8 @@ class FHalicModule final : public FDefaultGameModuleImpl {
     Game.StartNews(Kind::Inspector);Game.WriteTicket();
     if(Game.Ticket&&Game.Cash==MoneyBefore-50&&Game.Fines==50)OK|=128;
     Game.IssuePermit({-5800,Halic::Cart});
-    FHalicRoom::Input Request{};Request.Me={float(Game.Hall.X-55),float(Game.Hall.Y),275,0};Request.Command=15;
-    Game.IssuePermit(FVector2D(Game.Hall)-FVector2D(235,0));
+    FHalicRoom::Input Request{};Request.Me={float(Game.Hall.X),float(Game.Hall.Y+55),float(Game.Hall.Z+95),-90};Request.Command=15;
+    Game.IssuePermit(FVector2D(Game.Hall)+FVector2D(0,235));
     if(!Game.Licensed)OK|=1024;
     int BalanceBefore=Game.Cash;Game.Cash=9;
     Room.Action(Game,Request,PC,1);

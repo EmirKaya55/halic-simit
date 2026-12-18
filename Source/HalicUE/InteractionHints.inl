@@ -144,10 +144,10 @@ void DrawInteractionHints(AHUD* HUD,UCanvas* Canvas,float W,float H){
   Box({-3366,Halic::Bakery,298},{6,60,10},Game.CafeActive()&&Game.InCafeRoom(P)&&Game.OnDuty?TEXT("M"):TEXT("E"),Game.Cafe.Flags?TEXT("Dükkânı yönet"):TEXT("Satılık dükkân"));return;
  }
  if(Game.AtHall(P)){
-  Box(Game.Hall+FVector(60,0,177),{15,24,12},Game.Licensed?TEXT("OK"):TEXT("E"),Game.Licensed?TEXT("Ruhsat geçerli"):Game.Cash<10?TEXT("10 TL gerekiyor"):TEXT("Ruhsat al · 10 TL"));return;
+  Box(Game.Hall+FVector(0,-60,177),{15,24,12},Game.Licensed?TEXT("OK"):TEXT("E"),Game.Licensed?TEXT("Ruhsat geçerli"):Game.Cash<10?TEXT("10 TL gerekiyor"):TEXT("Ruhsat al · 10 TL"));return;
  }
  if(!Game.Licensed&&Game.PermitDesk){
-  const FVector Sign=Game.Hall+FVector(-155,0,560);
+  const FVector Sign=Game.Hall+FVector(0,155,560);
   Box(Sign,{5,25,9},TEXT("→"),FString::Printf(TEXT("Belediye · %.0f m"),(P-FVector2D(Sign)).Size()/100));
  }
  const bool Guest=Room.Joined;

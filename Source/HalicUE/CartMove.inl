@@ -220,7 +220,13 @@ void InitCart(UWorld* W){
      Furniture&=P.X>-3825&&P.X<-3228&&FMath::Abs(P.Y-Bakery)<470&&P.Z>179.4&&P.Z<444;
      Lettering&=P.X>-3895&&P.X<-3869&&FMath::Abs(P.Y-Bakery)<360&&P.Z>445&&P.Z<516;
     }
-    if(Furniture||Lettering)continue;
+    // Replace only the old entrance steps and planters. Keep street grade and upper floors.
+    bool StepsAtHall=true,StepsAtDepot=true;
+    for(const auto& P:V){
+     StepsAtHall&=FMath::Abs(P.X-Council.X)<236&&P.Y>-8150&&P.Y<-7530&&P.Z>120&&P.Z<475;
+     StepsAtDepot&=FMath::Abs(P.X-Warehouse.X)<235&&P.Y>-8000&&P.Y<-7380&&P.Z>120&&P.Z<475;
+    }
+    if(Furniture||Lettering||StepsAtHall||StepsAtDepot)continue;
     if(Inside){
      ++Moved;
      for(const auto& P:V)CartBounds+=P;

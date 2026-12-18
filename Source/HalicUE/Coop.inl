@@ -26,6 +26,7 @@ struct FHalicRoom {
   double Seen=0;
   uint32 Last=0,Ack=0,Rejected=0;
   int Tools=0;bool Wiping=false;
+  UProceduralMeshComponent* Held[3]{};
   AStaticMeshActor* Parts[11]{};
   FVector Smooth=FVector::ZeroVector;
   double Walk=0;
@@ -123,6 +124,18 @@ struct FHalicRoom {
   int32 Bytes=0;Socket->SendTo(reinterpret_cast<const uint8*>(&Packet),sizeof(T),Bytes,Addr);
  }
  void Action(Shop& G,const Input& In,APlayerController* PC,int Sender){
+  // Guest phone actions are sequenced like sales. Never apply a client balance or price.
+  if(In.Command==21){
+   if(Paused||G.Closed||G.AtTitle||G.Pushing||Sender<1||Sender>3)return;
+   const int Hit=In.Value,Id=In.Buyer;
+   if(Hit==1&&Id>=0&&Id<=5){
+    if(Id)G.OrderGoods(Id);else G.OrderBatch();
+   }else if(Hit==2&&Id>=0&&Id<=5){
+    if(Id)G.Unlock(Id);else G.UpgradeCart();
+   }else if(Hit==30||Hit==31||(Hit>=40&&Hit<=42)||(Hit>=50&&Hit<62))G.Manage(Hit);
+   else if(Hit>=70&&Hit<=78)G.Expand(Hit);
+   return;
+  }
   if(In.Command>=18&&In.Command<=20){
    if(Paused||!G.FreightAction(Sender,{In.Me.X,In.Me.Y},In.Command,In.Value,In.Buyer))Players[Sender].Rejected=In.Id;
    return;
@@ -251,6 +264,9 @@ struct FHalicRoom {
   for(int I=0;I<4;I++){
    auto& P=Players[I];
    F.All[I]=P.Where;
+   // The low 12 bits are customer visits. Two bits per avatar follow.
+   const int Tools=I?P.Tools:int(G.Station.Tongs)+2*int(G.Station.Sack);
+   F.Visitors|=(Tools&3)<<(12+2*I);
   }
   F.Mask=Mask;
   for(int I=1;I<4;I++)if(Players[I].Addr){
@@ -276,9 +292,18 @@ struct FHalicRoom {
   for(int I=0;I<5;I++)G.Delays[I]=F.Delays[I];
   G.ReadBike(R,true);G.LocalSlot=Slot;G.ServiceOwner=F.Owner;
   const bool OpenCheckout=Pending.Command==7&&Pending.Id<=F.Ack&&Pending.Buyer==R.Client&&F.Owner==Slot;
+  if(Pending.Command==21&&Pending.Id<=F.Ack){
+   const bool Changed=G.Cash!=R.Money||G.Book.Bank!=R.Accounts.Bank||G.Book.Claimed!=R.Accounts.Claimed||
+    G.Goods.Unlocked!=R.Items.Unlocked||G.Firm.Open!=R.Business.Open||G.Firm.Staff!=R.Business.Staff||
+    FMemory::Memcmp(G.Book.Price,R.Accounts.Price,sizeof(G.Book.Price))!=0;
+   G.Say(Changed?TEXT("İşlem tamamlandı"):TEXT("İşlem yapılamadı · Koşulları kontrol et"));
+  }
   if(Pending.Command>=10&&F.Rejected==Pending.Id)Tell(Pending.Command>=18?TEXT("Scooter, mesafe ve stok durumunu kontrol et"):Pending.Command==12?TEXT("Açık bir zemine doğru tekrar dene"):TEXT("Hayvana yaklaş ve tekrar dene"));
   if(Pending.Id<=F.Ack)Pending.Command=0;
-  for(int I=0;I<4;I++)Players[I].Where=F.All[I];
+  for(int I=0;I<4;I++){
+   Players[I].Where=F.All[I];
+   Players[I].Tools=(F.Visitors>>(12+2*I))&3;
+  }
   G.OnDuty=!(R.Reserved&Shop::Preparing);
   G.LoadSurfaces(R.Padding);
   for(int I=0;I<2;I++)if(F.WipePct[I]<=100&&F.Wiper[I]<=4){
@@ -315,15 +340,27 @@ struct FHalicRoom {
    if(G.MyService()&&SameBuyer&&G.Pay==Payment::Counting)G.Selected=LocalChange;
    else G.SetTill(PC,false);
   }
-  if(OpenCheckout&&!LocalMenu&&!Paused&&G.Pay==Payment::Counting&&G.InTillRange(G.XY(PC->GetPawn())))
+  if(OpenCheckout&&!LocalMenu&&!Paused&&!G.PhoneOpen&&G.Pay==Payment::Counting&&G.InTillRange(G.XY(PC->GetPawn())))
    G.SetTill(PC,true);
   for(int J=0;J<F.Picked;J++)G.Rings[G.Stock-1-J]->SetActorHiddenInGame(true);
   if(G.Closed!=(R.Seconds>=G.Duration&&!(R.Reserved&Shop::AfterHours))){
-   G.Closed=!G.Closed;
+   G.Closed=!G.Closed;if(G.Closed)G.SetPhone(false);
    if(!LocalMenu)G.Freeze(PC,G.Closed);
   }
   if(G.City.IsValid()&&FMath::Abs(G.City->GetCurrentTime().AsSeconds()-R.Timeline)>.45)
    G.City->SetPlaybackPosition(FMovieSceneSequencePlaybackParams(float(R.Timeline),EUpdatePositionMethod::Jump));
+ }
+ void GuestTap(Shop& G,FVector2D Pixel){
+  const int Hit=G.PhoneHit(Pixel);
+  int Request=0;
+  if(Hit==5){
+   const bool Order=G.Page==Shop::App::Order;
+   if(!G.SelectedRow||Order==G.Has(G.SelectedRow))Request=Order?1:2;
+  }else if(Hit>=30&&Hit<=78)Request=Hit;
+  if(!Request){G.ClickPhone(Pixel);return;}
+  if(Pending.Command){G.Say(TEXT("Önceki işlem bekleniyor"));return;}
+  ++Pending.Id;Pending.Command=21;Pending.Value=Request;Pending.Buyer=G.SelectedRow;
+  G.Say(TEXT("İşlem gönderildi"));
  }
  void Guest(Shop& G,APlayerController* PC,double Dt,bool Menu){
   if(!Paused)G.Clock+=Dt;
@@ -339,6 +376,15 @@ struct FHalicRoom {
   const bool Near=G.AtDisplay(PC);
   G.FocusBuyer=Near?G.Waiting:-1;G.ByCart=Near;G.CanHandOver=G.MyService()&&Near&&G.Filled();
   const bool Controls=!Menu&&!Paused&&!G.Closed;
+  if(Controls&&Press(EKeys::P)&&!G.DeskOpen&&!G.TillOpen&&(!G.MyService()||(!G.Paying()&&!G.Tip.Active())||G.PhoneOpen))
+   G.SetPhone(!G.PhoneOpen);
+  if(G.PhoneOpen){
+   G.Station.ResetTools();Pending.Tools=Pending.Wiping=0;
+   G.PositionPhone(PC);G.PoseBike();
+   float X,Y;
+   if(Controls&&Press(EKeys::LeftMouseButton)&&PC->GetMousePosition(X,Y))GuestTap(G,{X,Y});
+   return;
+  }
   if(!Menu)G.SyncDesk(PC);
   if(Controls){
    if(!Pending.Command)if(int CmdBike=G.BikeKey(PC)){
@@ -447,7 +493,31 @@ struct FHalicRoom {
     auto Pose=Sample(J);
     Pose.SetLocation(P.Smooth+FVector(0,0,Root.GetLocation().Z-270)+Turn.RotateVector(Pose.GetLocation()-Root.GetLocation()));
     Pose.SetRotation(Turn*Pose.GetRotation());
+    // Forearm origins are elbows. Bend only the arm holding each tool.
+    if((J==5&&(P.Tools&1))||(J==10&&(P.Tools&2))){
+     const FQuat Facing=FRotator(0,P.Where.Yaw,0).Quaternion();
+     const FVector Axis=Facing.RotateVector(FVector(1,J==5?.12:-.12,.20).GetSafeNormal());
+     Pose.SetRotation(FQuat::FindBetweenNormals(FVector(0,0,-1),Axis));
+    }
     P.Parts[J]->SetActorTransform(Pose);P.Parts[J]->SetActorHiddenInGame(false);
+    if(J!=5&&J!=10)continue;
+    const FVector Wrist=Pose.TransformPosition(FVector(0,0,-95));
+    const bool Paper=J==10;
+    for(int K=Paper?2:0;K<(Paper?3:2);K++){
+     auto*& Mesh=P.Held[K];
+     if(!(P.Tools&(Paper?2:1))){if(Mesh)Mesh->SetVisibility(false);continue;}
+     if(!Mesh){
+      auto* Source=Paper?G.Station.Bag:G.Station.Jaw[K];
+      if(!Source||!Source->GetProcMeshSection(0))continue;
+      Mesh=Halic::ServingStation::Part<UProceduralMeshComponent>(P.Parts[J]);
+      Mesh->SetAbsolute(true,true,true);Mesh->SetProcMeshSection(0,*Source->GetProcMeshSection(0));Mesh->SetMaterial(0,Source->GetMaterial(0));
+     }
+     Mesh->SetVisibility(true);
+     FRotator Rot(0,P.Where.Yaw,0);
+     FVector Base=Wrist+Rot.RotateVector(Paper?FVector(6,-6,-15):FVector(-4,0,0));
+     if(!Paper)Rot.Yaw+=K?-80:-100;
+     Mesh->SetWorldTransform(FTransform(Rot,Base,FVector(1)));
+    }
    }
   }
  }
@@ -635,6 +705,21 @@ struct FHalicRoom {
    bool Synced=G.Firm.Carts==2&&G.Firm.Staff==2&&G.Firm.Paid==2&&G.Firm.Oven==1&&G.Firm.Open==5&&G.Firm.Remote()==4&&G.Firm.Cost==24;
    for(int I=0;I<3;++I)Synced&=G.Outlets[I].IsValid()&&G.Outlets[I]->IsHidden()==(I==1);
    Result+=FString::Printf(TEXT(" Enterprise=%d"),int(Synced));
+   G.SetPhone(true);G.ScreenOrigin={0,0};G.ScreenSize={500,600};
+   R.Pending={};R.GuestTap(G,{100,200});R.GuestTap(G,{245,490});
+   bool Phone=G.Page==Shop::App::Order&&R.Pending.Command==21&&R.Pending.Value==1;
+   G.SetPhone(false);G.LocalSlot=0;G.Stock=0;G.Cash=300;G.State=Halic::Job::Idle;
+   R.Pending.Id=Players[1].Ack+1;R.Pending.H.Seq=Players[1].Last+1;
+   const auto Addr=Players[1].Addr;
+   Accept(G,PC,R.Pending,Addr,FPlatformTime::Seconds());
+   ++R.Pending.H.Seq;Accept(G,PC,R.Pending,Addr,FPlatformTime::Seconds());
+   Phone&=G.Cash==60&&G.State==Halic::Job::Outbound&&G.Pos==Halic::Route[0];
+   G.DelayLeft=0;G.Advance(45);Phone&=G.State==Halic::Job::Waiting;
+   G.Interact(false,true);G.Advance(45);Phone&=G.State==Halic::Job::Idle&&G.Pos.Equals(Halic::Route[0],.1);
+   Players[1].Tools=3;Avatars(G,.1);
+   bool Props=Players[1].Held[0]&&Players[1].Held[1]&&Players[1].Held[2]&&Players[1].Held[2]->IsVisible();
+   Players[1].Tools=0;Avatars(G,.1);
+   Result+=FString::Printf(TEXT(" PhoneRoute=%d Props=%d"),Phone,Props&&!Players[1].Held[0]->IsVisible()&&!Players[1].Held[2]->IsVisible());
    const Endpoint Target=Players[2].Addr;
    bool Kicked=!R.Kick(G,2,Target)&&!Kick(G,0,Target)&&!Kick(G,1,Target)&&Kick(G,2,Target);
    Input Late{};Late.H.Seq=9000;Accept(G,PC,Late,Target,FPlatformTime::Seconds());

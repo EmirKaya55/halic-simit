@@ -123,14 +123,7 @@ void BuildDepot(){
   }
   return true;
  };
- double Best=1e9;
- for(int X=-7500;X<=-4100;X+=100)for(int Y=-5650;Y<=300;Y+=100){
-  FVector2D P(X,Y);
-  double Score=(P-FVector2D(-6550,-2250)).Size();
-  if(Score>=Best||(P-Stand()).Size()<1050||(P-FVector2D(Hall)).Size()<620)continue;
-  if(Clear(P,230,228)){Depot=P;Best=Score;}
- }
- if(Depot.IsNearlyZero())return;
+ Depot=Warehouse;
  for(int I=0;I<12;I++){
   double A=I*UE_DOUBLE_PI/6;
   FVector2D P=Stand()+FVector2D(-FMath::Cos(A),FMath::Sin(A))*375;
@@ -141,6 +134,7 @@ void BuildDepot(){
   A->SetRootComponent(Root);Root->RegisterComponent();A->SetActorLocation(FVector(P,WalkZ));return A;
  };
  auto* Stall=Make(Depot);Scooter=Make(BikePos);
+ Stall->SetActorLocationAndRotation(FVector(Depot,226),FRotator(0,-90,0));
  auto* Paint=Station.Bag->GetMaterial(0);
  PropMesh M,B,C;
  const FColor Teal(19,100,99),Ivory(255,231,177),Orange(242,114,33),Dark(27,38,47),Wood(173,96,49),Box(222,162,86);
@@ -148,12 +142,25 @@ void BuildDepot(){
   Mesh.Block(P,{40,51,32},Box);Mesh.Block(P,{42,7,33},Ivory);
   Mesh.Block(P+FVector(0,0,7),{41,52,4},Wood);
  };
+ // Recessed loading bay with a low stepped apron along the pavement.
+ M.Block({158,0,123},{132,344,260},Teal);
+ M.Block({156,0,250},{145,374,13},Ivory);
+ for(int J=0;J<4;J++){
+  const double X=J?-128.-44.*J:0., Width=J?44.:300.;
+  const double Z=-11.*J;
+  M.Block({X,0,Z-34},{Width,366,68},FColor(185,168,145));
+  auto* Floor=ServingStation::Part<UBoxComponent>(Stall);
+  Floor->SetRelativeLocation({X,0,Z-34});Floor->SetBoxExtent({Width*.5,183,34});
+  Floor->SetCollisionResponseToAllChannels(ECR_Ignore);Floor->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
+  Floor->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+ }
  M.Block({0,0,46},{178,324,92},Teal);
  M.Block({0,0,95},{194,336,8},Wood);
  for(int S:{-1,1}){
   for(int T:{-1,1})M.Block({S*78.0,T*149.0,165},{10,10,178},Wood);
   for(int I=-2;I<=2;I++)Crate(M,{S*34.0,I*54.0,115});
   M.Block({S*94.0,0,199},{10,330,50},Dark);
+  if(S>0)continue;
   auto* Sign=ServingStation::Part<UTextRenderComponent>(Stall);
   Sign->SetRelativeLocationAndRotation({S*101.0,0,199},FRotator(0,S>0?0:180,0));
   Sign->SetHorizontalAlignment(EHTA_Center);Sign->SetVerticalAlignment(EVRTA_TextCenter);
@@ -165,7 +172,7 @@ void BuildDepot(){
  }
  M.Build(ServingStation::Part<UProceduralMeshComponent>(Stall),Paint);
  auto* Wall=ServingStation::Part<UBoxComponent>(Stall);
- Wall->SetRelativeLocation({0,0,116});Wall->SetBoxExtent({92,162,116});
+ Wall->SetRelativeLocation({65,0,116});Wall->SetBoxExtent({157,162,116});
  Wall->SetCollisionResponseToAllChannels(ECR_Ignore);Wall->SetCollisionResponseToChannel(ECC_Pawn,ECR_Block);
  Wall->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
  // Two rear wheels and a single steering wheel.

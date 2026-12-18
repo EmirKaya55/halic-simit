@@ -10,7 +10,7 @@ UBoxComponent* DoorBounds[2]{};
 double DoorTravel=0;
 bool InEntrance(FVector P)const{
  const auto Delta=P-Hall;
- return FMath::Abs(Delta.X+139)<191&&FMath::Abs(Delta.Y)<149;
+ return FMath::Abs(Delta.Y-139)<191&&FMath::Abs(Delta.X)<149;
 }
 void SlideHall(bool Open,double Dt){
  if(!Doors[0])return;
@@ -23,7 +23,7 @@ void SlideHall(bool Open,double Dt){
 }
 bool AtHall(FVector2D P)const{
  FVector2D D=P-FVector2D(Hall);
- return PermitDesk&&D.X<=32&&D.X>=-94&&FMath::Abs(D.Y)<114;
+ return PermitDesk&&D.Y>=-32&&D.Y<=94&&FMath::Abs(D.X)<114;
 }
 void IssuePermit(FVector2D P){
  if(!AtHall(P)||Closed||AtTitle||Pushing||Licensed)return;
@@ -44,36 +44,15 @@ void LoadPermit(uint32 Bits){
  Fines=int((Bits>>14)&255)*Fine;
 }
 void BuildHall(){
- // Search deterministic paved sites with a clear approach on the plaza side.
- FCollisionQueryParams Q(SCENE_QUERY_STAT(CivicSite),false,World->GetFirstPlayerController()->GetPawn());
- auto Clear=[&](FVector P){
-  if(World->OverlapBlockingTestByChannel(P+FVector(-60,0,265),FQuat::Identity,ECC_Pawn,FCollisionShape::MakeBox(FVector(214,255,249)),Q))return false;
-  for(int X:{-265,-120,115})for(int Y:{-210,0,210}){
-   FHitResult H;
-   const FVector A=P+FVector(X,Y,0);
-   if(!World->LineTraceSingleByChannel(H,A+FVector(0,0,70),A-FVector(0,0,20),ECC_Pawn,Q)||!PavingHeight(H.ImpactPoint.Z))return false;
-  }
-  return true;
- };
- const FVector Reserved[]={{-5800,Cart,0},{-6210,-2750,0},{-4970,-3550,0},{-5450,-4630,0},{-5300,-4010,0},{-3960,Bakery,0}};
- double Best=1.e9;
- for(int X=-7100;X<=-3750;X+=90)for(int Y=-5700;Y<=600;Y+=90){
-  const FVector P(X,Y,WalkZ);
-  const double Score=FVector::Dist2D(P,FVector(-5550,-2800,0));
-  if(Score>=Best)continue;
-  bool Busy=false;
-  for(auto R:Reserved)if(FMath::Abs(X-R.X)<382&&FMath::Abs(Y-R.Y)<510)Busy=true;
-  if(X>-6100&&Y< -4450&&Y> -5130)Busy=true;
-  if(!Busy&&Clear(P)){Best=Score;Hall=P;}
- }
- if(!Hall.Z)return;
+ Hall=FVector(Council,274);
  auto* Building=World->SpawnActor<AActor>();
  auto* Root=NewObject<USceneComponent>(Building);
  Building->SetRootComponent(Root);Root->RegisterComponent();
- Building->SetActorLocation(Hall);
+ Building->SetActorLocationAndRotation(Hall,FRotator(0,-90,0));
  PropMesh M,Desk;
  const FColor Stone(235,218,181),Trim(255,243,215),Blue(28,70,94),Glass(66,122,146),Roof(141,63,44),Brass(242,187,81);
  auto B=[&](double X,double Y,double Z,double W,double D,double H,FColor C){M.Block({X,Y,Z},{W,D,H},C);};
+ B(158,0,223,82,464,550,Stone);
  B(0,0,370,250,466,276,Stone);
  B(120,0,116,10,466,232,Stone);
  for(int S:{-1,1}){
@@ -176,6 +155,13 @@ void BuildHall(){
   Wall->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
   return Wall;
  };
+ auto Landing=[&](double X,double Top,double Length){
+  auto* Step=ServingStation::Part<UProceduralMeshComponent>(Building);
+  PropMesh P;P.Block({X,0,Top-55},{Length,480,110},Stone);P.Block({X,0,Top-3},{Length,480,6},Trim);
+  P.Build(Step,Paint);Barrier({X,0,Top-55},{Length*.5,240,55});
+ };
+ Landing(0,0,368);
+ for(int J=1;J<=5;J++)Landing(-167.-34*J,-16.*J,34);
  Barrier({0,0,366},{135,235,133});
  Barrier({120,0,115},{14,236,115});
  Barrier({74,0,71},{44,95,71});

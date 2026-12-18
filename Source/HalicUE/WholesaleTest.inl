@@ -8,8 +8,8 @@ if(!Stage){
 auto Photo=[](const TCHAR* File){FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/File),false,false);};
 if(Stage==1&&Game.Clock>1.5){Photo(TEXT("Scooter.png"));++Stage;return;}
 if(Stage==2&&Game.Clock>2){
- PC->GetPawn()->SetActorLocation(FVector(Game.Depot+FVector2D(319,0),275));
- PC->SetControlRotation(FRotator(-6,180,0));Game.Rider=0;++Stage;return;
+ PC->GetPawn()->SetActorLocation(FVector(Game.Depot+FVector2D(0,319),275));
+ PC->SetControlRotation(FRotator(-1,-90,0));Game.Rider=0;++Stage;return;
 }
 if(Stage==3&&Game.Clock>2.75){Photo(TEXT("Bulk.png"));++Stage;return;}
 if(Stage!=4||Game.Clock<3.4)return;
