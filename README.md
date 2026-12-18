@@ -216,7 +216,7 @@ Sabah saatlerinde kıyıda pus görülür. Oyunda saat 17.21 ile 18.09 arasında
 
 - Yürürken maşa ve kese kâğıdı adımlarına eşlik eder. Müşteriler masada çaylarını veya tostlarını kaldırırken tabak masada kalır.
 
-- Tezgâhta **V** ile müşteriyi karşıla. Ödeme sırasında aynı tuşla afiyet dile. Müşteriler siparişlerini, ek ürünü ve ödeme biçimini seslendirir. Replikler Windows Türkçe Tolga sesiyle üretildi.
+- Tezgâhta **V** ile müşteriyi karşıla. Ödeme sırasında aynı tuşla afiyet dile. Müşteriler siparişlerini, ek ürünü ve ödeme biçimini seslendirir. Tezgâhtaki 12 müşteri modeli ve dükkândaki iki müşteri farklı ses profilleri kullanır. Dükkânda sipariş alırken, kasada ve ödeme sonrasında müşterileri duyabilirsin. Türkçe replikler Windows Tolga sesiyle üretildi. Karakterlere göre tını, perde ve konuşma hızı ayarlandı. Sesler çevrim dışı çalışır.
 - Kapalı ön camdaki izleri silmek için tezgâha yaklaş ve **C** tuşunu basılı tut. Satışlarla yeni izler oluşur. Temizlik oyuncuya özel görsel bir etkileşimdir, kazancı etkilemez.
 - Koliyi aldıktan sonra vitrinde **E** tuşunu basılı tut. Simitler elden rafa tek tek taşınır. Aşağı bakınca önlüğünü, pantolonunu ve adımlarını görebilirsin.
 - Kasa ekranında seçtiğin banknotlar para üstüne doğru hareket eder. Kasa açılışı, para sayma, kese hışırtısı, POS onayı, temizlik, raf ve konuşma sesleri ayarlardaki oyun sesi düzeyini kullanır.

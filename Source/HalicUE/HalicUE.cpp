@@ -657,7 +657,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
     if(!Pass){
      PC->GetPawn()->TeleportTo(FVector(-5965,Halic::Cart,275),FRotator::ZeroRotator,false,true);
      PC->SetControlRotation(FRotator(0,0,0));Game.OpenGlass=false;Pass++;
-     Life.Sound(Game,0,true);
+     Life.Sound(Game,Life.Customer(5,0),true);
     }else if(Pass==1&&Game.Clock>1){Shot(TEXT("LifeGlass.png"));Pass++;}
     else if(Pass==2&&Game.Clock>2.5){PC->SetControlRotation(FRotator(-82,0,0));Pass++;}
     else if(Pass==3&&Game.Clock>3){Shot(TEXT("LifeFeet.png"));Pass++;}
@@ -671,7 +671,10 @@ class FHalicModule final : public FDefaultGameModuleImpl {
     else if(Pass==7&&Game.Clock>5.85){Shot(TEXT("LifeCash.png"));Pass++;}
     else if(Pass==8&&Game.Clock>7){
      int Loaded=0;for(int N:Life.Len)if(N)Loaded++;
-     FString Result=FString::Printf(TEXT("Sounds=%d Dirt=%d Bill=%d Body=%d Ring=%d"),Loaded,Life.Dirt,Life.LastBill,Life.Vest!=nullptr,Game.Carried!=nullptr);
+     TSet<int> Voices;
+     for(int I=0;I<12;I++)for(int J=0;J<12;J++)Voices.Add(Life.Customer(I,J));
+     for(int I=0;I<2;I++)for(int J=0;J<6;J++)Voices.Add(Life.Diner(I,J));
+     FString Result=FString::Printf(TEXT("Sounds=%d Dirt=%d Bill=%d Body=%d Ring=%d Voices=%d"),Loaded,Life.Dirt,Life.LastBill,Life.Vest!=nullptr,Game.Carried!=nullptr,Voices.Num());
      FFileHelper::SaveStringToFile(Result,*(FPaths::ProjectSavedDir()/TEXT("LifeQA.txt")));
      Pass++;FPlatformMisc::RequestExit(false);
     }

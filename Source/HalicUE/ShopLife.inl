@@ -9,7 +9,15 @@ struct FShopLife {
  using Shop=Halic::Shop;
  using Mesh=UProceduralMeshComponent;
  TArray<uint8> AudioData;
- int Off[20]{},Len[20]{};
+ // ShopSounds starts with the original 20 clips (including vendor and FX).
+ // Resolve each line when queued: Waiting may be cleared before the farewell.
+ static constexpr int CartBase=20,CafeBase=CartBase+12*12,ClipCount=CafeBase+2*6;
+ static int Customer(int Model,int Line){
+  return Model>=0&&Model<12&&Line>=0&&Line<12?CartBase+Model*12+Line:-1;
+ }
+ static int Diner(int Seat,int Line){return CafeBase+Seat*6+Line;}
+ Shop::PhaseD LastSeat[2]{};
+ int Off[ClipCount]{},Len[ClipCount]{};
  struct Track {TWeakObjectPtr<UAudioComponent> Audio;double End=0;};
  Track Tracks[6];
  TArray<int> Speech;
@@ -22,7 +30,7 @@ struct FShopLife {
   for(auto& T:Tracks)if(T.Audio.IsValid())T.Audio->Stop();
  }
  void Sound(Shop& G,int Id,bool Voice=false){
-  if(!Volume||Id<0||Id>=20||!Len[Id])return;
+  if(!Volume||Id<0||Id>=ClipCount||!Len[Id])return;
   int N=Voice?0:1;
   if(!Voice)for(int I=2;I<6;I++)if(Tracks[I].End<Tracks[N].End)N=I;
   auto& T=Tracks[N];
@@ -38,7 +46,7 @@ struct FShopLife {
   Prev=PC->GetPawn()->GetActorLocation();
   FFileHelper::LoadFileToArray(AudioData,*(FPaths::ProjectContentDir()/TEXT("Halic/ShopSounds.bin")));
   int Pos=0;
-  for(int I=0;I<20&&Pos+4<=AudioData.Num();I++){
+  for(int I=0;I<ClipCount&&Pos+4<=AudioData.Num();I++){
    int Size=0;FMemory::Memcpy(&Size,AudioData.GetData()+Pos,4);Pos+=4;
    if(Size<=0||Size>AudioData.Num()-Pos)break;
    Off[I]=Pos;Len[I]=Size;Pos+=Size;
@@ -178,22 +186,45 @@ struct FShopLife {
   BodyPose(PC,Dt);G.Station.Gait=Stride;G.Station.SpeedBlend=Motion;
   FVector Eye;FRotator View;PC->GetPlayerViewPoint(Eye,View);
   bool Near=FVector::Dist(Eye,FVector(Halic::SalesCounter+G.CartOffset,335))<520;
-  if(!Near||!FX)Speech.Reset();
-  if(G.Waiting!=Buyer){
-   Buyer=G.Waiting;
-   if(Buyer>=0&&Near&&!G.Paying()){
-    Speech.Add(G.Requested()-1);
-    if(G.Extra())Speech.Add(6+G.Extra());
+  using Phase=Shop::PhaseD;
+  const bool Inside=G.InCafeRoom(G.XY(PC->GetPawn()));
+  const bool AtCart=Near&&!Inside&&FX;
+  const int Previous=Buyer;
+  Buyer=G.Waiting;
+  // Discard pending lines when leaving their location or muting game audio.
+  Speech.RemoveAll([&](int Id){return Id>=CafeBase?!Inside||!FX:!AtCart;});
+  if(AtCart){
+   if(Buyer!=Previous){
+    Speech.Reset();
+    if(Buyer>=0&&!G.Paying()){
+     Speech.Add(Customer(Buyer,G.Requested()-1));
+     if(G.Extra())Speech.Add(Customer(Buyer,6+G.Extra()));
+    }
    }
+   if(G.Paying()&&!Paid){
+    Speech.Reset();Speech.Add(Customer(Buyer,G.CardOrder()?3:4));
+   }
+   if(PC->WasInputKeyJustPressed(EKeys::V))Speech.Insert(G.Paying()?12:13,0);
   }
-  if(G.Paying()&&!Paid&&Near){Speech.Reset();Speech.Add(G.CardOrder()?3:4);}
   Paid=G.Paying();
   if(Sales>=0&&G.Sold>Sales){
    Dirt=FMath::Min(9,Dirt+2);
-   if(Near){Speech.Reset();Speech.Add(5+G.Sold%2);Speech.Add(12);}
+   if(AtCart&&Previous>=0){
+    Speech.Reset();Speech.Add(Customer(Previous,5+G.Sold%2));Speech.Add(12);
+   }
   }
   Sales=G.Sold;
-  if(PC->WasInputKeyJustPressed(EKeys::V)&&Near){Speech.Insert(G.Paying()?12:13,0);}
+  for(int I=0;I<2;I++){
+   const auto& Seat=G.Dining.Seats[I];
+   const auto Was=LastSeat[I];LastSeat[I]=Seat.Step;
+   if(!Inside||!FX||Was==Seat.Step)continue;
+   if(Was==Phase::WaitingOrder&&(Seat.Step==Phase::Ordered||Seat.Step==Phase::Cooking))
+    Speech.Add(Diner(I,Seat.Food?1:0));
+   if(Was==Phase::WalkToPay&&Seat.AtRegister())
+    Speech.Add(Diner(I,Seat.Card()?2:3));
+   if(Seat.Step==Phase::ExitCafe&&Was!=Phase::Empty)
+    Speech.Add(Diner(I,4+Seat.Round%2));
+  }
   if(Speech.Num()&&Time>=Tracks[0].End){Sound(G,Speech[0],true);Speech.RemoveAt(0);}
   bool Open=(G.TillOpen&&!G.CardOrder())||(G.DeskOpen&&!G.CurrentBill().Card());
   int Amount=G.DeskOpen?G.DeskSum:G.Selected;
