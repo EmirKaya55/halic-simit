@@ -74,7 +74,10 @@ void ReadNews(uint32 Bits){
  NewsLeft=((Bits>>8)&2047)*.1;DelayLeft=((Bits>>19)&1023)*.1;
 }
 void ShowNews(){
- if(RivalStand.IsValid())RivalStand->SetActorHiddenInGame(News!=Street::Rival);
+ if(RivalStand.IsValid()){
+  RivalStand->SetActorHiddenInGame(News!=Street::Rival);
+  RivalStand->SetActorEnableCollision(News==Street::Rival);
+ }
  if(Inspector.IsValid()){
   const bool Inspecting=Checking()||(News==Street::Missed&&Ticket);
   Inspector->SetActorHiddenInGame(!Inspecting);

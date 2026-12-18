@@ -24,6 +24,7 @@ void SetupWalkers(){
   }
  }
 }
+#include "Footpaths.inl"
 void PlaceWalker(int I,bool Idle){
  auto& Walker=Walkers[I];
  const double Time=Walker.Phase;
@@ -36,8 +37,13 @@ void PlaceWalker(int I,bool Idle){
  };
  // Passers-by use a separate lane, away from the serving point.
  const bool Customer=Walker.Visits||I==Waiting;
- const FVector Delta=(Customer?FVector(CartOffset,0):FVector(-330,0,0))*(1.-FMath::SmoothStep(1.,8.,FMath::Abs(Time)));
+ FVector2D Forward(0,0);
+ const FVector2D Foot=FootPosition(I,Time,Customer,Forward);
+ FTransform Ref;Ref.Blend(Sample(A,0),Sample(B,0),Alpha);
  const double Stand=!Customer?0.:Idle?1.:1.-FMath::SmoothStep(0.,.28,FMath::Abs(Time));
+ const FVector AnchorBase=Ref.GetLocation();
+ const auto Facing=FVector(Forward,0).Rotation();
+ const FQuat TurnToPath=FQuat::Slerp((Facing-Ref.Rotator()).Quaternion(),FQuat::Identity,Stand);
  for(int J=0;J<11;J++){
   FTransform Move;
   Move.Blend(Sample(A,J),Sample(B,J),Alpha);
@@ -60,7 +66,9 @@ void PlaceWalker(int I,bool Idle){
    Move.SetLocation(Anchor+Lean.RotateVector(Move.GetLocation()-Anchor)+FVector(0,0,.45*Stand*FMath::Sin(Beat)));
    Move.SetRotation(Lean*Move.GetRotation());
   }
-  Move.AddToTranslation(Delta);
+  const FVector Origin=FMath::Lerp(AnchorBase,Sample(648,0).GetLocation(),Time<-.3?0.:Stand);
+  Move.SetLocation(FVector(Foot,Origin.Z)+TurnToPath.RotateVector(Move.GetLocation()-Origin));
+  Move.SetRotation(TurnToPath*Move.GetRotation());
   Walker.Part[J]->SetActorTransform(Move,false,nullptr,ETeleportType::TeleportPhysics);
  }
 }

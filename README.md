@@ -196,6 +196,12 @@ Maaşları gün içinde ödeyebilirsin. Gün sonunda kira, elektrik ve kalan maa
 - **Fiyatlar** ile açılmış ürünlerin fiyatını 5 TL adımlarla değiştir. Simit 15–20 TL, su 5–35 TL ve diğer ek ürünler 10–35 TL aralığındadır. Bekleyen müşterinin hesabı değişmez.
 - **İşletme** ekranında satışları, bahşişleri, giderleri, günlük net kârı ve ana tezgâhtaki ürün adetlerini incele. Şube satışlarını görmek için **Şubeler, maaşlar ve fırın** bölümünü aç.
 
+## Kıyı ve müşteri yolları
+
+Simit arabasının bulunduğu iskeleden karşıya baktığında Galata Kulesi’ni, iki vapur hattı arasındaki adacıkta Kız Kulesi’ni görebilirsin. Kulelerin konumları oyun haritasına göre uyarlandı.
+
+Meydan müşterileri yürürken tezgâhı, yan sehpayı, binaları ve açık şubeleri dolaşır. Tezgâhı hareket ettirdiğinde veya genişlettiğinde yaklaşma yollarını yeniden hesaplarlar.
+
 ## Haliç'te gün batımı
 
 Sabah saatlerinde kıyıda pus görülür. Oyunda saat 17.21 ile 18.09 arasında sokak lambaları kademeli olarak yanar. Vitrin ışığı gün batımında güçlenir. Simitler satıldıkça vitrindeki buhar azalır. Vapurlar dalgaların üzerinde hızlarına ve dönüşlerine göre köpüklü izler bırakır.

@@ -31,6 +31,7 @@ struct FWaterfront {
   M->SetCastShadow(Cast);M->SetMaterial(0,Material);
   return M;
  }
+#include "Skyline.inl"
  void Init(Shop& G){
   auto* W=G.World.Get();
   Root=W->SpawnActor<AActor>();
@@ -44,6 +45,7 @@ struct FWaterfront {
    Boat& B=Boats.AddDefaulted_GetRef();
    B.Vessel=*It;B.Last=It->GetActorLocation();B.Direction=-It->GetActorForwardVector();
   }
+  BuildSkyline();
   Sea=NewMesh();Foam=NewMesh();Steam=NewMesh();
   if(G.Pane)Steam->SetMaterial(0,G.Pane->GetMaterial(0));
   // Interpolate the same 5 m quay segments as the city mesh.
