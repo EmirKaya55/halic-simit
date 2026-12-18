@@ -732,12 +732,10 @@ struct FHalicRoom {
  void Draw(AHUD* HUD,UCanvas* Canvas,float W,float H){
   using namespace HalicUI;
   const float S=FMath::Min(W/1024.f,H/720.f);
-  FString Status=TEXT("F6 Steam lobisi   ·   F10 / F11 Yerel ağ");
+  FString Status;
   DrawFriends(HUD,Canvas,W,H);
   if(Active()){
-   int Count=0;
    for(int I=0;I<4;I++)if(Mask&(1<<I)){
-    ++Count;
     FVector2D V;
     auto* PC=HUD->GetOwningPlayerController();
     if(I!=Slot&&PC&&PC->ProjectWorldLocationToScreen(Players[I].Smooth+FVector(0,0,110),V,true)){
@@ -747,9 +745,11 @@ struct FHalicRoom {
      Canvas->DrawItem(Name,V.X-Size.X*.5,V.Y);
     }
    }
-   Status=FString::Printf(TEXT("%d/4   ·   %s"),Count,Host?(Lobby.IsValid()?TEXT("Steam   F7 Davet   F5 Liste   F8 Kapat"):TEXT("F10 Davet   F9 Ağ   F8 Kapat")):Joined?(Paused?TEXT("Oyun duraklatıldı"):TEXT("Misafir   F8 Odadan ayrıl")):TEXT("Bağlanıyor   F8 İptal"));
+   if(!Host&&!Joined)Status=TEXT("Bağlanıyor   F8 İptal");
+   else if(Joined&&Paused)Status=TEXT("Oyun duraklatıldı");
   }
   if(FPlatformTime::Seconds()<MessageUntil)Status=Message;
+  if(Status.IsEmpty())return;
   FTextItem T(Status,14*S,true,Active()?Mint:Cream);
   auto Size=T.Fit(Canvas,W*.42f);
   float X=W-Size.X-32*S,Y=H*.12f;
