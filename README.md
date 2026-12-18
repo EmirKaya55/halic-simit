@@ -196,6 +196,10 @@ Maaşları gün içinde ödeyebilirsin. Gün sonunda kira, elektrik ve kalan maa
 - **Fiyatlar** ile açılmış ürünlerin fiyatını 5 TL adımlarla değiştir. Simit 15–20 TL, su 5–35 TL ve diğer ek ürünler 10–35 TL aralığındadır. Bekleyen müşterinin hesabı değişmez.
 - **İşletme** ekranında satışları, bahşişleri, giderleri, günlük net kârı ve ana tezgâhtaki ürün adetlerini incele. Şube satışlarını görmek için **Şubeler, maaşlar ve fırın** bölümünü aç.
 
+## Vapur yolcuları
+
+Altı iskelede her yanaşmada inecek ve binecek yolcu sayıları ayrı ayrı 0–8 arasında rastgele seçilir. İskelede bekleyenler, son yolcu indikten sonra sırayla vapura biner. Bazı seferlerde yalnızca iniş veya yalnızca biniş olabilir. Meydan iskelesinden inen bir yolcu, mesai açıksa ve tezgâhta stok varsa simit almaya gelebilir.
+
 ## Kıyı ve müşteri yolları
 
 Simit arabasının bulunduğu iskeleden karşıya baktığında Galata Kulesi’ni, iki vapur hattı arasındaki adacıkta Kız Kulesi’ni görebilirsin. Kulelerin konumları oyun haritasına göre uyarlandı.

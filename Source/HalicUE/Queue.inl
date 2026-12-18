@@ -24,6 +24,7 @@ void SetupWalkers(){
   }
  }
 }
+#include "Harbour.inl"
 #include "Footpaths.inl"
 void PlaceWalker(int I,bool Idle){
  auto& Walker=Walkers[I];
@@ -89,6 +90,7 @@ void Depart(int I,bool Served){
 }
 void QueueStep(double Dt){
  if(Steps.IsEmpty())return;
+ if(City.IsValid())HarbourStep(City->GetCurrentTime().AsSeconds());
  if(Waiting>=0&&!Paying()&&(Left()<=0||!Stock||Pushing||Stocking)){
   if(Tip.Active())Say(TEXT("Süre doldu · Simit stokta kaldı"));
   Depart(Waiting,false);

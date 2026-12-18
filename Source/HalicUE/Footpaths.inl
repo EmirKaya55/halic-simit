@@ -89,12 +89,17 @@ FVector2D FootPosition(int I,double T,bool VisitingCart,FVector2D& Forward){
  constexpr int Marks[]={-27,-23,-19,-15,-11,-8,-3,0,4,8,12,16,20,24,27};
  int Seg=0;while(Seg<13&&T>=Marks[Seg+1])Seg++;
  auto Target=[&](int Second){
+  if(I==FerryBuyer&&Second<0){
+   if(Second==-11)return Pier(0).Quay+FVector2D(Sailing::Turn,-200);
+   if(Second==-8)return FVector2D(-6100,-2510);
+   if(Second==-3)return FVector2D(-6100,-3230);
+  }
   if(!Second)return VisitingCart?SalesCounter+CartOffset:SalesCounter-FVector2D(330,0);
   const int FrameId=(Second<0?54+Second:Second)*12;
   const float* V=reinterpret_cast<const float*>(Steps.GetData())+((I*649+FrameId)*11)*9;
   return FVector2D(V[0],V[1]);
  };
- int Layout=Firm.Open|(int(News==Street::Rival)<<3)|(CartLevel<<4)|(int(VisitingCart)<<6);
+ int Layout=Firm.Open|(int(News==Street::Rival)<<3)|(CartLevel<<4)|(int(VisitingCart)<<6)|(int(I==FerryBuyer)<<7);
  // While the cart is rolling, only replan legs near the cart or the service point.
  bool Moved=!Path.Offset.Equals(CartOffset,.01);
  if(Moved&&Path.Segment==Seg&&Path.Layout==Layout&&!(VisitingCart&&(Seg==6||Seg==7))){

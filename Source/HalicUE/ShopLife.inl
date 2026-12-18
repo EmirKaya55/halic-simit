@@ -1,8 +1,10 @@
 // Presentation only. Follow the same shop state for the owner and guests.
 #include "QuayWildlife.inl"
 #include "Waterfront.inl"
+#include "FerryCrowd.inl"
 struct FShopLife {
  FWaterfront CoastFX;
+ FerryCrowd Passengers;
  FQuayWildlife Wildlife;
  using Shop=Halic::Shop;
  using Mesh=UProceduralMeshComponent;
@@ -171,6 +173,7 @@ struct FShopLife {
    else T.Audio->SetVolumeMultiplier(Volume/100.f);
   }
   if(!Vest||G.Closed)return;
+  if(G.City.IsValid())Passengers.Update(G,PC,G.City->GetCurrentTime().AsSeconds());
   Wildlife.Move(G);CoastFX.Update(G,PC,Time);
   BodyPose(PC,Dt);G.Station.Gait=Stride;G.Station.SpeedBlend=Motion;
   FVector Eye;FRotator View;PC->GetPlayerViewPoint(Eye,View);

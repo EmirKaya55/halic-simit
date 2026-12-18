@@ -322,6 +322,7 @@ struct FHalicRoom {
    G.Holding[I]=R.HandTime[I]>0?G.Clock+R.HandTime[I]:0;
    G.Station.Packed[I]=G.Holding[I]>0;
   }
+  G.ReadHarbour(R.Padding);G.PreviousHarbourTime=R.Timeline;
   if(R.Order)G.Pose();
   const bool SameBuyer=G.Waiting==R.Client;
   G.BoxDrink=(R.Padding>>5)&7;G.BoxLeft=(R.Padding>>8)&7;

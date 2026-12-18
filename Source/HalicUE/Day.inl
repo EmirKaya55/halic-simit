@@ -232,6 +232,7 @@ void Snapshot(Record& R,APlayerController* PC)const{
  R.Padding|=(uint32(Licensed)<<12)|(uint32(Ticket)<<13)|(uint32(Fines/Fine)<<14);
  for(int I=0;I<2;I++)R.Padding|=uint32(Surfaces[I].State)<<(22+2*I);
  R.Padding|=uint32(BoxDrink<<5)|uint32(BoxLeft<<8);
+ R.Padding|=uint32(FerryBuyer+1)<<26;if(MetFerry)R.Padding|=1u<<30;
  R.Unloading=Stocking;R.OffsetX=CartOffset.X;R.OffsetY=CartOffset.Y;
  R.Date=Day;R.Seconds=Elapsed;R.Money=Cash;R.Count=Stock;R.Sales=Sold;
  const auto P=PC->GetPawn()->GetActorLocation();
@@ -354,6 +355,7 @@ void RestoreDay(APlayerController* PC){
   CoolerOpen=(R.Reserved&(1u<<29))!=0;Shutter=CoolerOpen?1.:0.;
   OpenGlass=(R.Reserved&1)!=0;Lift=OpenGlass?1.:0.;SlideGlass(0);
   for(int I=0;I<12;I++)Walkers[I].Phase=R.WalkPhase[I];
+  ReadHarbour(R.Padding);PreviousHarbourTime=R.Timeline;
   Waiting=R.Client;
   if(Waiting>=0){
    Requests[Waiting].VisibleUntil=Requests[Waiting].TipUntil=Clock+R.Remaining;
