@@ -26,6 +26,7 @@ struct FShopLife {
  double BillTime=-1,Time=0,Wipe=0,Stride=0,Motion=0,NextRub=0;
  FVector Prev=FVector::ZeroVector;
  Mesh *UpperSleeve=nullptr,*Vest=nullptr,*Leg[2]{},*Shoes[2]{},*Cloth=nullptr,*Dust[9]{};
+ #include "LipSync.inl"
  void Stop(){
   for(auto& T:Tracks)if(T.Audio.IsValid())T.Audio->Stop();
  }
@@ -39,6 +40,7 @@ struct FShopLife {
   S->SetSampleRate(16000);S->NumChannels=1;S->Duration=INDEFINITELY_LOOPING_DURATION;
   S->QueueAudio(AudioData.GetData()+Off[Id],Len[Id]);
   T.Audio=UGameplayStatics::SpawnSound2D(G.World.Get(),S,Volume/100.f);
+  if(Voice)StartLine(Id,S);
   T.End=Time+Len[Id]/32000.+.10;
  }
  void Init(Shop& G,APlayerController* PC){
@@ -52,6 +54,7 @@ struct FShopLife {
    Off[I]=Pos;Len[I]=Size;Pos+=Size;
   }
   if(!G.Station.Bread)return;
+  MakeMouth(G);
   Wildlife.Init(G,PC);CoastFX.Init(G);
   auto Make=[&](Halic::PropMesh& P){
    auto* M=Halic::ServingStation::Part<Mesh>(G.Station.Bread->GetOwner());
@@ -180,7 +183,7 @@ struct FShopLife {
    if(Time>=T.End||!Volume){T.Audio->Stop();T.Audio.Reset();}
    else T.Audio->SetVolumeMultiplier(Volume/100.f);
   }
-  if(!Vest||G.Closed)return;
+  if(!Vest||G.Closed)return CloseMouth();
   if(G.City.IsValid())Passengers.Update(G,PC,G.City->GetCurrentTime().AsSeconds());
   Wildlife.Move(G);CoastFX.Update(G,PC,Time);
   BodyPose(PC,Dt);G.Station.Gait=Stride;G.Station.SpeedBlend=Motion;
@@ -226,6 +229,7 @@ struct FShopLife {
     Speech.Add(Diner(I,4+Seat.Round%2));
   }
   if(Speech.Num()&&Time>=Tracks[0].End){Sound(G,Speech[0],true);Speech.RemoveAt(0);}
+  AnimateLine(G,Dt);
   bool Open=(G.TillOpen&&!G.CardOrder())||(G.DeskOpen&&!G.CurrentBill().Card());
   int Amount=G.DeskOpen?G.DeskSum:G.Selected;
   if(Open&&!Drawer)Sound(G,14);

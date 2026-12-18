@@ -425,6 +425,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   APlayerController* PC=W->GetFirstPlayerController();
   if(!PC||!PC->GetPawn())return;
 
+  static const bool LipTest=FParse::Param(FCommandLine::Get(),TEXT("HalicLipTest"));
   static const bool FerryTest=FParse::Param(FCommandLine::Get(),TEXT("HalicFerryTest"));
   static const bool SkyTest=FParse::Param(FCommandLine::Get(),TEXT("HalicSkyTest"));
   static const bool CoastTest=FParse::Param(FCommandLine::Get(),TEXT("HalicCoastTest"));
@@ -442,7 +443,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    Game.CardTest=FParse::Param(FCommandLine::Get(),TEXT("HalicPosTest"));
    Game.TillTest=Game.CardTest||FParse::Param(FCommandLine::Get(),TEXT("HalicCashTest"));
    LifeTest=FParse::Param(FCommandLine::Get(),TEXT("HalicLifeTest"));
-   if(Game.Ready)Game.Resume(PC,FerryTest||SkyTest||FParse::Param(FCommandLine::Get(),TEXT("HalicBulkTest"))||CoastTest||FParse::Param(FCommandLine::Get(),TEXT("HalicCafeTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicOutletShots"))||FParse::Param(FCommandLine::Get(),TEXT("HalicFirmTest"))||HallTest||StreetTest||FeedTest||WildTest||FParse::Param(FCommandLine::Get(),TEXT("HalicAppsTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGroundTest"))||LifeTest||Room.Testing||FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")),MenuTest);
+   if(Game.Ready)Game.Resume(PC,LipTest||FerryTest||SkyTest||FParse::Param(FCommandLine::Get(),TEXT("HalicBulkTest"))||CoastTest||FParse::Param(FCommandLine::Get(),TEXT("HalicCafeTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicOutletShots"))||FParse::Param(FCommandLine::Get(),TEXT("HalicFirmTest"))||HallTest||StreetTest||FeedTest||WildTest||FParse::Param(FCommandLine::Get(),TEXT("HalicAppsTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGroundTest"))||LifeTest||Room.Testing||FParse::Param(FCommandLine::Get(),TEXT("HalicRoomTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicGoodsTest"))||Game.TillTest||FParse::Param(FCommandLine::Get(),TEXT("HalicMultiTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicCrateTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicWidthTest"))||FParse::Param(FCommandLine::Get(),TEXT("HalicHandsTest"))||Preview||bVerify||FParse::Param(FCommandLine::Get(),TEXT("HalicQueueTest")),MenuTest);
    if(Game.Ready)Life.Init(Game,PC);
    PrevView=PC->GetControlRotation();Preferences(true);
    if(Game.Ready&&Game.AtTitle){
@@ -484,6 +485,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    for(int I=0;I<4;I++)if(I!=Room.Slot&&(Room.Mask&(1<<I)))DoorNear|=Game.InEntrance(Room.Players[I].Where.At());
    Game.SlideHall(DoorNear,Delta);
    if(Room.Pump(Game,PC,FMath::Min(.25f,Delta),Menu)||Menu){
+    if(Menu)Life.CloseMouth();
     if(Room.Joined&&!Menu&&!Room.Backing)Life.Update(Game,PC,FMath::Min(.25f,Delta),Effects);
     return;
    }
@@ -492,6 +494,10 @@ class FHalicModule final : public FDefaultGameModuleImpl {
   if(Game.Ready){Game.Run(PC,FMath::Min(.25f,Delta));Life.Update(Game,PC,FMath::Min(.25f,Delta),Effects,LifeTest);
    if(FParse::Param(FCommandLine::Get(),TEXT("HalicBulkTest"))){
 #include "WholesaleTest.inl"
+    return;
+   }
+   if(LipTest){
+#include "LipTest.inl"
     return;
    }
    if(FerryTest){
