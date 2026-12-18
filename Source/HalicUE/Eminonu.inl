@@ -51,6 +51,7 @@ void Eminonu(Shop& G){
   }
  };
  Star({-5230,-3250,0},1.32);Star({-6100,-2280,0},.78);
+ for(auto& Dye:Floor.Colors)Dye.A=40;
  Floor.Build(NewMesh(),Material);
  // Weathered limestone piers, recessed display bays and shop-specific stock.
  struct Front {double X,Y,Z,W;const TCHAR* Name;const TCHAR* Motto;FColor Paint;};

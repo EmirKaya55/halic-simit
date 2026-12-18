@@ -202,6 +202,10 @@ Maaşları gün içinde ödeyebilirsin. Gün sonunda kira, elektrik ve kalan maa
 
 Altı iskelede her yanaşmada inecek ve binecek yolcu sayıları ayrı ayrı 0–8 arasında rastgele seçilir. İskelede bekleyenler, son yolcu indikten sonra sırayla vapura biner. Bazı seferlerde yalnızca iniş veya yalnızca biniş olabilir. Meydan iskelesinden inen bir yolcu, mesai açıksa ve tezgâhta stok varsa simit almaya gelebilir.
 
+## Görsel ayrıntılar
+
+Meydanın taşları, cepheler, ağaç kabukları, yapraklar, ten ve kumaş için yüzey dokusu, pürüzlülük ve normal ayrıntıları kullanılır. Çınarların dalları ve yaprakları harita açılırken oluşturulur. Güncelleme yaparken ZIP içindeki Windows klasörünün tamamını çıkar. Kaynaktan derlerken içerik paketlerini de yeniden oluştur. Eski paketlerde yeni malzeme ve ağaç verileri bulunmaz.
+
 ## Eminönü meydanı ve çarşı
 
 İskeleye giderken taş zemindeki sekiz köşeli motifleri, meydanın ağaçlı tarafındaki balık ekmek büfesini ve tepedeki Yeni Cami’den esinlenen silüeti görebilirsin. Toptancıdan sahil yolu boyunca ilerleyince baharatçı, kahveci, lokumcu, sahaf, kumaşçı ve bakırcı vitrinleri sıralanır. Bu vitrinler ve büfe dekor amaçlıdır. Satın alınabilir dükkân, toptancı ve belediye mevcut konumlarında çalışır. Harita Eminönü’nün oyun için yorumlanmış hâlidir.

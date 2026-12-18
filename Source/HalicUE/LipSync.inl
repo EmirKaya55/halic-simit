@@ -66,10 +66,11 @@ void PoseLine(Shop& G,int Id,int Sample,double Dt){
  Spread=FMath::FInterpTo(Spread,Bright,Dt,24.);
  if(Jaw<.065)return CloseMouth();
  const int Model=Cafe?12+I:I;
- const double Depth=Halic::Portrait::Front(Model);
+ const double HeadSize=Halic::Portrait::HeadScale(Model);
+ const double Depth=Halic::Portrait::Front(Model)*HeadSize;
  const double Height=Halic::Portrait::Lip(Model);
- const double Gap=1.03+2.67*Jaw;
- const double Width=6.5*(1.+.21*Spread-.08*Jaw);
+ const double Gap=(1.03+2.67*Jaw)*HeadSize;
+ const double Width=6.5*HeadSize*(1.+.21*Spread-.08*Jaw);
  const FVector Anchor(Depth,0,Height-.76*Jaw);
  Mouth->SetWorldTransform(FTransform(Head.GetRotation(),Head.TransformPosition(Anchor),
   Head.GetScale3D()*FVector(1,Width,Gap)));

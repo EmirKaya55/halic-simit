@@ -55,12 +55,12 @@ struct FShopLife {
   }
   if(!G.Station.Bread)return;
   MakeMouth(G);
-  if(!G.Steps.IsEmpty())for(int I=0;I<12;I++){
-   auto* A=G.Walkers[I].Part[0];
+  if(!G.Steps.IsEmpty())for(int I=0;I<12;I++)for(int J=0;J<11;J++){
+   auto* A=G.Walkers[I].Part[J];
    auto* Old=A->FindComponentByClass<UStaticMeshComponent>();
    if(!Old)continue;
    Halic::Portrait Face;
-   Face.Person(I);
+   if(J)Face.Limb(I,J);else Face.Person(I);
    auto* Body=Halic::ServingStation::Part<Mesh>(A);
    Face.Build(Body,G.Station.Bread->GetMaterial(0));
    Old->SetVisibility(false,false);

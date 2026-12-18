@@ -5,7 +5,7 @@ namespace Halic {
 struct Detail : PropMesh {
  static FColor Shade(FColor C,double S){
   auto V=[&](int A){return uint8(FMath::Clamp(int(A*S),0,255));};
-  return {V(C.R),V(C.G),V(C.B)};
+  return {V(C.R),V(C.G),V(C.B),C.A};
  }
  struct Slice {double Z,X,Y,Shift=0;};
  void Lathe(FVector P,FColor Dye,std::initializer_list<Slice> Rows,int N=16){
