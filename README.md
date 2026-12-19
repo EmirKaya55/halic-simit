@@ -204,7 +204,15 @@ Altı iskelede her yanaşmada inecek ve binecek yolcu sayıları ayrı ayrı 0�
 
 ## Görsel ayrıntılar
 
-Meydanın taşları, cepheler, ağaç kabukları, yapraklar, ten ve kumaş için yüzey dokusu, pürüzlülük ve normal ayrıntıları kullanılır. Çınarların dalları ve yaprakları harita açılırken oluşturulur. Güncelleme yaparken ZIP içindeki Windows klasörünün tamamını çıkar. Kaynaktan derlerken içerik paketlerini de yeniden oluştur. Eski paketlerde yeni malzeme ve ağaç verileri bulunmaz.
+Meydanın taşları, cepheler, ağaç kabukları, yapraklar, ten ve kumaş için yüzey dokusu, pürüzlülük ve normal ayrıntıları kullanılır. Meydanda ve sahil boyunca iki farklı ağaç modeli, kıyıda kaya grupları ve çarşı vitrinlerinin yanında toprak saksılar kullanılır. Ağaçların çarpışma alanları haritadaki konumlarını korur.
+
+Çevre modelleri [Poly Haven](https://polyhaven.com/license) üzerinden CC0 kapsamında alındı. Oyunda 2K dokular ve sadeleştirilmiş geometri kullanılıyor.
+
+- [Tree Small 02](https://polyhaven.com/a/tree_small_02) ve [Jacaranda Tree](https://polyhaven.com/a/jacaranda_tree) — Rico Cilliers, Jacaranda için Rob Tuytel katkısıyla
+- [Coast Rocks 02](https://polyhaven.com/a/coast_rocks_02) — Rob Tuytel ve Rico Cilliers
+- [Planter Pot Clay](https://polyhaven.com/a/planter_pot_clay) — Amal Kumar
+
+Güncelleme yaparken ZIP içindeki Windows klasörünün tamamını çıkar. Kaynaktan derlerken içerik paketlerini de yeniden oluştur. Eski paketlerde yeni malzeme ve ağaç verileri bulunmaz.
 
 ## Eminönü meydanı ve çarşı
 

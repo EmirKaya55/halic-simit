@@ -13,10 +13,11 @@ if(Game.Clock>=NextE){
   {{-5470,-2240,410},{-2390,-9300,1670},TEXT("Silhouette.png")},
   {{-6300,-4120,535},{-5150,-3280,210},TEXT("Square.png")},
   {{-6500,-3490,315},{-6990,-3192,480},TEXT("Tree.png")},
-  {{-5200,-3820,347},{-6100,-1730,412},TEXT("Dusk.png")}
+  {{-5200,-3820,347},{-6100,-1730,412},TEXT("Dusk.png")},
+  {{-3260,-3700,410},{-3200,-4120,25},TEXT("Shore.png")}
  };
  if(StageE>=int(UE_ARRAY_COUNT(Shots))*2){
-  FString Info=FString::Printf(TEXT("Trees=%d Leaves=%d Windows=%d Lights=%d Walkers=%d Clear=%d Kiosk=%d"),Life.CoastFX.TreeCount,Life.CoastFX.LeafCount,Life.CoastFX.WindowCount,Life.CoastFX.Lamps.Num(),Game.Steps.Num(),Game.WalkClear({-6100,-2200},{-6100,-1650}),!Game.WalkClear({-6710,-3790},{-7100,-3790}));
+  FString Info=FString::Printf(TEXT("Trees=%d Imported=%d Rocks=%d Pots=%d Leaves=%d Windows=%d Lights=%d Walkers=%d Clear=%d Kiosk=%d"),Life.CoastFX.TreeCount,Life.CoastFX.ImportedTrees,Life.CoastFX.RockCount,Life.CoastFX.PotCount,Life.CoastFX.LeafCount,Life.CoastFX.WindowCount,Life.CoastFX.Lamps.Num(),Game.Steps.Num(),Game.WalkClear({-6100,-2200},{-6100,-1650}),!Game.WalkClear({-6710,-3790},{-7100,-3790}));
   FFileHelper::SaveStringToFile(Info,*(FPaths::ProjectSavedDir()/TEXT("DistrictQA.txt")));
   FPlatformMisc::RequestExit(false);
  }else{

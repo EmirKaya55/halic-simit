@@ -32,6 +32,7 @@ struct FWaterfront {
   return M;
  }
 #include "Skyline.inl"
+#include "CoastalAssets.inl"
 #include "Eminonu.inl"
 #include "PlaneTrees.inl"
  void Init(Shop& G){
@@ -47,7 +48,7 @@ struct FWaterfront {
    Boat& B=Boats.AddDefaulted_GetRef();
    B.Vessel=*It;B.Last=It->GetActorLocation();B.Direction=-It->GetActorForwardVector();
   }
-  BuildSkyline();Eminonu(G);PlaneTrees(W);
+  BuildSkyline();Eminonu(G);PlaneTrees(W);ShoreRocks();
   Sea=NewMesh();Foam=NewMesh();Steam=NewMesh();
   if(G.Pane)Steam->SetMaterial(0,G.Pane->GetMaterial(0));
   // Interpolate the same 5 m quay segments as the city mesh.

@@ -63,6 +63,7 @@ void Eminonu(Shop& G){
   {2970,-9447,359,770,TEXT("SULTANHAMAM"),TEXT("KUMAS   /   IPEK"),SeaGreen},
   {4450,-9725,333,768,TEXT("BAKIRCILAR"),TEXT("BAKIR   /   CEZVE"),Wood}};
  const FColor Goods[]={Red,Gold,FColor(197,86,33),FColor(115,120,61),Cream,FColor(108,54,38)};
+ auto* Pot=Scenery(TEXT("/Game/Halic/Sahil/Saksi/Saksi/StaticMeshes/Saksi.Saksi"));
  for(int I=0;I<6;I++){
   const auto& F=Row[I];double W=F.W,H=W*.5;
   Form M;
@@ -83,6 +84,23 @@ void Eminonu(Shop& G){
   for(int S:{-1,1}){
    for(int J=0;J<11;J++)B(S*(H-17),69,11+J*25,40,85,24,Form::Shade(Stone,Rand.FRandRange(.92,1.1)));
    B(S*(H-17),73,271,61,99,14,Light);
+   if(Pot){
+    const FVector Foot(S*(H-34),146,0);
+    B(Foot.X,126,-8,72,111,16,Light);
+    B(Foot.X,122,-90,64,100,165,Stone);
+    const double K=54./Pot->GetBoundingBox().GetSize().Z;
+    PlaceScenery(Pot,Base+Foot,67*I+S*37,FVector(K));
+    ++PotCount;
+    M.Oval(Foot+FVector(0,0,49),{24,24,4},FColor(54,41,28));
+    for(int Stem=0;Stem<30;++Stem){
+     double A=Stem*2.4;
+     FVector Axis(FMath::Cos(A),FMath::Sin(A),0),Side(-Axis.Y*5,Axis.X*5,0);
+     auto Tip=Foot+Axis*(18+Stem%15)+FVector(0,0,68+Stem%9*3);
+     auto Mid=(Tip+Foot+FVector(0,0,64))*.5;
+     M.Face(Foot+FVector(0,0,47),Mid+Side,Tip,Mid-Side,Form::Shade(FColor(74,122,42),.7+.05*(Stem%10)));
+     if(Stem%4==0)M.Oval(Tip,{4,4,5},Stem%3?Red:Cream);
+    }
+   }
    B(S*80,89,110,14,42,220,Gold);
    B(S*35,81,104,68,10,207,Form::Shade(F.Paint,.55));
    B(S*35,88,128,53,7,122,FColor(52,72,73));
