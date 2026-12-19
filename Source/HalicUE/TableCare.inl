@@ -1,8 +1,8 @@
 // The diner and tabletop have separate lifetimes: clearing can overlap checkout.
 struct TableProps {
  UProceduralMeshComponent *Cup=nullptr,*Plate=nullptr,*Rag=nullptr,*Spots[5]{};
-} UsedDishes[2];
-uint8 WipeRequests[2]{};
+} UsedDishes[MaxTables];
+uint8 WipeRequests[MaxTables]{};
 bool HoldingCloth(APlayerController* PC)const{
  return !PhoneOpen&&!TillOpen&&!DeskOpen&&!Pushing&&!Closed&&PC->IsInputKeyDown(EKeys::C);
 }
@@ -12,13 +12,13 @@ bool CanClear(int I,FVector2D P,int Player)const{
  return (P-DiningSpot(I)).Size()<151;
 }
 void RequestWipe(int Player,FVector2D P){
- for(int I=0;I<2;I++){
+ for(int I=0;I<TableCount();I++){
   if(Surfaces[I].State==SurfaceState::Crumbs&&CanClear(I,P,Player))
    WipeRequests[I]|=1<<Player;
  }
 }
 void UpdateSurfaces(double Dt){
- for(int I=0;I<2;I++){
+ for(int I=0;I<TableCount();I++){
   auto& S=Surfaces[I];
   const uint8 Wipers=WipeRequests[I];
   WipeRequests[I]=0;
@@ -76,20 +76,20 @@ void BuildSurface(AActor* A,int I){
 }
 FVector RagAt(int I)const{
  double T=Surfaces[I].Progress;
- return CafeBase()+FVector(196+10*FMath::Sin(T*UE_DOUBLE_PI*4), (I?300.:-300.)-35+70*T,80);
+ return CafeBase()+FVector(TableX(I)-28+10*FMath::Sin(T*UE_DOUBLE_PI*4), (I%2?300.:-300.)-35+70*T,80);
 }
 void DrawSurface(int I){
  const auto& S=Surfaces[I];
  auto& Set=UsedDishes[I];
- const double Y=I?300.:-300.;
+ const double Y=I%2?300.:-300.;
  auto Show=[](UProceduralMeshComponent* M,bool Visible,FVector At){
   M->SetVisibility(Visible);
   if(Visible)M->SetWorldLocation(At);
  };
- const auto PlateAt=CafeBase()+FVector(188,Y+16,79.6);
+ const auto PlateAt=CafeBase()+FVector(TableX(I)-36,Y+16,79.6);
  Show(Set.Cup,S.State==SurfaceState::Glass,PlateAt);
  Show(Set.Plate,S.State==SurfaceState::Plate,PlateAt);
  for(int K=0;K<5;K++)
-  Show(Set.Spots[K],S.State!=SurfaceState::Clean&&S.Progress<(K+1)*.19,CafeBase()+FVector(196+7*FMath::Sin(K*3.8),Y-32+16*K,79.7));
+  Show(Set.Spots[K],S.State!=SurfaceState::Clean&&S.Progress<(K+1)*.19,CafeBase()+FVector(TableX(I)-28+7*FMath::Sin(K*3.8),Y-32+16*K,79.7));
  Show(Set.Rag,S.Cleaner!=0,RagAt(I));
 }

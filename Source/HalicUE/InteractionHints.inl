@@ -109,7 +109,7 @@ void DrawInteractionHints(AHUD* HUD,UCanvas* Canvas,float W,float H){
        Checkout?(Bill.Step==PhaseD::Change?TEXT("R"):TEXT("E")):TEXT("Kasa"),
        FString::Printf(TEXT("%s • %d TL"),*Status,Bill.Step==PhaseD::Change?Bill.PaidNote()-Bill.Price():Bill.Price()));
   }
-  for(int I=0;I<2;I++){
+  for(int I=0;I<Game.TableCount();I++){
    auto& D=Game.Dining.Seats[I];
    using Surface=Halic::Shop::SurfaceState;
    auto& Dirt=Game.Surfaces[I];
@@ -135,8 +135,8 @@ void DrawInteractionHints(AHUD* HUD,UCanvas* Canvas,float W,float H){
    if(Game.MachineJob(D.Food)!=I)continue;
    FString Verb=D.Step==PhaseD::Cooking?FString::Printf(TEXT("%s • %.1f sn"),*Food,D.Time):
     D.Step==PhaseD::ReadyDish?Food+TEXT(" al"):D.Food?TEXT("Tost yap"):TEXT("Çay doldur");
-   bool Pick=!Checkout&&Focus==2+D.Food&&Game.DineCode(P,Game.LocalSlot);
-   Box(FVector(Game.DiningSpot(2+D.Food),317),{18,36,22},Pick?TEXT("E"):Num,Verb);
+   bool Pick=!Checkout&&Focus==Halic::Shop::MaxTables+D.Food&&Game.DineCode(P,Game.LocalSlot);
+   Box(FVector(Game.DiningSpot(Halic::Shop::MaxTables+D.Food),317),{18,36,22},Pick?TEXT("E"):Num,Verb);
   }
   if(Focus>=0||Game.CafeBuyer()>=0)return;
  }

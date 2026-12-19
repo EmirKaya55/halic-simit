@@ -36,7 +36,13 @@ void DrawBusiness(AHUD* HUD,UCanvas* Canvas,float W,float H){
    Button(90+I,FString(Names[I])+(Owned?TEXT("   ✓"):FString::Printf(TEXT("    /    %d TL"),Game.CafePrice(I))),20,143+48*I,446,41,!Owned&&(Game.Cafe.Flags||!I));
   }
   Button(96,TEXT("Dükkân adını değiştir"),20,431,446,41,Game.Cafe.Flags!=0);
-  Txt(TEXT("Servis için masa, sandalye ve en az bir makine al. Mesai sırasında E ile servis yap."),243,500,14,445,Mint,.5);
+  for(int J=0;J<2;J++){
+   bool Done=Game.Cafe.Flags&(64<<J);
+   FString Title=FString::Printf(TEXT("Teras %d • +2 masa"),J+1);
+   Title+=Done?TEXT(" ✓"):FString::Printf(TEXT(" / %d TL"),Game.CafePrice(6+J));
+   Button(97+J,Title,20+226*J,479,220,41,!Done&&Game.CanExpandCafe(J));
+  }
+  if(Game.Clock>=Game.Until)Txt((Game.Cafe.Flags&7)==7?FString::Printf(TEXT("%d masa • Terasa masa ve sandalyeler dahil"),Game.TableCount()):FString(TEXT("Teras için önce masa ve sandalye al")),243,538,14,445,Mint,.5);
  }else if(PageId==App::CafeName){
   Box(20,75,446,65,Ocean);
   Txt(Game.Draft.IsEmpty()?TEXT("Adını seç • En fazla 16 karakter"):Game.Draft,243,107,21,420,Cream,.5);

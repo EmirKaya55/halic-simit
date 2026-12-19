@@ -33,6 +33,13 @@ if(Game.Clock>.8*Step){
   Game.Prefix=FPaths::ProjectSavedDir()/TEXT("CafeQA");
   Game.NoSave=false;Game.Generation=uint64(FDateTime::UtcNow().GetTicks());Game.Save();Game.NoSave=true;
   Check(Game.Read(Game.Generation%2,R)&&R.Venue.Flags==63&&R.Venue.Net==0&&FString(R.Venue.Name)==TEXT("ÇAY"),TEXT("Cafe save roundtrip"));
+  {
+   auto PriorSave=R;PriorSave.Version=14;PriorSave.Tables.Seats[1].Move(PhaseD::Ordered);
+   int End14=STRUCT_OFFSET(Halic::Shop::Record,Tables)+16;
+   TArray<uint8> Legacy;Legacy.Append(reinterpret_cast<uint8*>(&PriorSave),End14);
+   uint32 OldCRC=FCrc::MemCrc32(&PriorSave,End14);Legacy.Append(reinterpret_cast<uint8*>(&OldCRC),4);Legacy.AddZeroed(4);
+   Check(FFileHelper::SaveArrayToFile(Legacy,*Game.Slot(5))&&Game.Read(5,PriorSave)&&PriorSave.Version==15&&PriorSave.Tables.Seats[1].Step==PhaseD::Ordered&&PriorSave.Tables.Seats[2].Step==PhaseD::Empty,TEXT("v14 migration"));
+  }
   R.Version=11;R.CRC11=FCrc::MemCrc32(&R,STRUCT_OFFSET(Halic::Shop::Record,CRC11));
   TArray<uint8> Prior;Prior.Append(reinterpret_cast<uint8*>(&R),STRUCT_OFFSET(Halic::Shop::Record,Tables));
   Check(FFileHelper::SaveArrayToFile(Prior,*Game.Slot(3))&&Game.Read(3,R)&&R.Venue.Flags==63&&R.Money==840,TEXT("v11 migration"));
@@ -51,7 +58,7 @@ if(Game.Clock>.8*Step){
  case 12:View(-3610,0,-16,110);Game.StepDining(5);break;
  case 13:{
   Photo(TEXT("Dining.png"));
-  auto Table=Game.DiningSpot(0),Tea=Game.DiningSpot(2),Toast=Game.DiningSpot(3);
+  auto Table=Game.DiningSpot(0),Tea=Game.DiningSpot(6),Toast=Game.DiningSpot(7);
   int Code=Game.DineCode(Table,1);
   Game.DineAction(Tea,1,Code);
   Check(Code&&Game.DineCode(Table,1)==Code,TEXT("Position check"));
@@ -71,7 +78,7 @@ if(Game.Clock>.8*Step){
  case 14:Photo(TEXT("Cooking.png"));break;
  case 15:Game.StepDining(5);break;
  case 16:{
-  auto Tea=Game.DiningSpot(2),Toast=Game.DiningSpot(3);
+  auto Tea=Game.DiningSpot(6),Toast=Game.DiningSpot(7);
   int Code=Game.DineCode(Tea,1);
   Game.DineAction(Tea,1,Code);Game.DineAction(Tea,2,Code);
   Check(Game.Tray(1)==0&&Game.Tray(2)<0&&!Game.DineCode(Toast,1),TEXT("One carrier per plate"));
@@ -88,7 +95,9 @@ if(Game.Clock>.8*Step){
   }
   Check(Game.Cash==840&&!Game.Book.Revenue&&Game.UnpaidCafe(),TEXT("No charge at service"));
   Halic::Shop::Record Old{};Game.Snapshot(Old,PC);Old.Version=12;Old.Checksum=Game.Digest(Old);
-  TArray<uint8> Previous;Previous.Append(reinterpret_cast<uint8*>(&Old),sizeof(Old));
+  TArray<uint8> Previous;const int OldEnd=STRUCT_OFFSET(Halic::Shop::Record,Tables)+16;
+  Previous.Append(reinterpret_cast<uint8*>(&Old),OldEnd);
+  uint32 Sum=FCrc::MemCrc32(&Old,OldEnd);Previous.Append(reinterpret_cast<uint8*>(&Sum),4);Previous.AddZeroed(4);
   Check(FFileHelper::SaveArrayToFile(Previous,*Game.Slot(4))&&Game.Read(4,Old)&&Old.Tables.Seats[0].Step==PhaseD::Leave,TEXT("v12 paid meal migration"));
   break;
  }
@@ -187,12 +196,37 @@ if(Game.Clock>.8*Step){
   Game.Dining={};Game.Cafe.Flags=23;Game.SyncCafe();Game.StepDining(25);Game.StepDining(6);
   Check(!Game.Dining.Seats[0].Food&&!Game.Dining.Seats[1].Food,TEXT("Tea only menu"));
   for(int I=0;I<2;I++)Game.DineAction(Game.DiningSpot(I),I,Game.DineCode(Game.DiningSpot(I),I));
-  auto Bar=Game.DiningSpot(2);
+  auto Bar=Game.DiningSpot(6);
   Game.DineAction(Bar,0,Game.DineCode(Bar,0));Game.StepDining(3);
   Game.DineAction(Bar,0,Game.DineCode(Bar,0));
   Check(Game.Tray(0)==0&&Game.MachineJob(0)==1&&Game.DineCode(Bar,1),TEXT("Second table queued"));
   break;
  }
+ case 37:{
+  View(-3760,0,0,0);Game.Dining={};Game.LoadSurfaces(0);
+  Game.Page=App::CafeMenu;Game.PhoneOpen=true;Game.Cash=2000;
+  Game.CafeClick(98);Check(Game.Cash==2000,TEXT("Tier order"));
+  Game.ScreenOrigin={0,0};Game.ScreenSize={486,620};Game.ClickPhone({116,496});
+  Check(Game.TableCount()==4&&Game.Cash==1250,TEXT("Terrace four"));
+  Game.ClickPhone({364,496});Game.CafeClick(98);Game.PhoneOpen=false;
+  Check(Game.TableCount()==6&&Game.Cash==0,TEXT("Terrace six"));
+  Game.Elapsed=100;Game.StepDining(1);Game.StepDining(6);
+  auto T=Game.DiningSpot(5);auto Tea=Game.DiningSpot(6);
+  Game.DineAction(T,1,Game.DineCode(T,1));
+  Game.DineAction(Tea,1,Game.DineCode(Tea,1));Game.StepDining(3);
+  Game.DineAction(Tea,1,Game.DineCode(Tea,1));
+  Check(Game.Tray(1)==5,TEXT("Terrace tray"));
+  Game.DineAction(T,1,Game.DineCode(T,1));Game.StepDining(10);
+  Check(Game.CafeBuyer()==5&&Game.Surfaces[5].State==Dirt::Glass,TEXT("Terrace checkout"));
+  Game.NoSave=false;Game.Save();Game.NoSave=true;
+  Halic::Shop::Record R{};
+  Check(Game.Read(Game.Generation%2,R)&&R.Tables.Seats[5].AtRegister()&&R.Tables.OutdoorDirt==64&&R.Venue.Flags==215,TEXT("Terrace persistence"));
+  Game.DineAction(T,2,Game.DineCode(T,2));Game.RequestWipe(2,T);Game.UpdateSurfaces(2);
+  Check(Game.Surfaces[5].State==Dirt::Clean,TEXT("Terrace wipe"));
+  Check(Game.WalkClear({-4440,Halic::Bakery},{-3920,Halic::Bakery}),TEXT("Terrace entrance clear"));
+  Game.Until=0;View(-4580,0,-5,0);break;
+ }
+ case 38:Photo(TEXT("Terrace.png"));break;
  default:FFileHelper::SaveStringToFile(Log,*(FPaths::ProjectSavedDir()/TEXT("CafeQA.txt")));FPlatformMisc::RequestExit(false);
  }
 }

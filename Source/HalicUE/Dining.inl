@@ -1,22 +1,22 @@
 // Table service runs on the host. A ticket owns its plate until delivery.
 static FVector CafeBase(){return {-3850,Bakery,180};}
-static bool InCafeRoom(FVector2D P){
+bool InCafeRoom(FVector2D P)const{
  P-=FVector2D(CafeBase());
- return P.X>12&&P.X<610&&FMath::Abs(P.Y)<480;
+ return P.X>(TableCount()>2?TableX(TableCount()-1)-191:12)&&P.X<610&&FMath::Abs(P.Y)<480;
 }
 static FVector2D DiningSpot(int N){
- return FVector2D(CafeBase())+FVector2D(N<2?202.:495.,(N%2?1.:-1.)*(N<2?300.:170.));
+ return FVector2D(CafeBase())+FVector2D(N<MaxTables?TableX(N)-22:495.,(N%2?1.:-1.)*(N<MaxTables?300.:170.));
 }
 static const TCHAR* Dish(int Food){return Food?TEXT("Tost"):TEXT("Çay");}
 static float CookTime(int Food){return Food?5.f:2.f;}
 int Tray(int Player)const{
- for(int I=0;I<2;I++)if(Dining.Seats[I].Step==PhaseD::Carry&&Dining.Seats[I].Carrier==Player+1)return I;
+ for(int I=0;I<TableCount();I++)if(Dining.Seats[I].Step==PhaseD::Carry&&Dining.Seats[I].Carrier==Player+1)return I;
  return -1;
 }
 bool CafeActive()const{return (Cafe.Flags&7)==7&&(Cafe.Flags&48);}
 void StepDining(double Dt){
  if(!CafeActive()||Closed||AtTitle||!OnDuty)return;
- for(int I=0;I<2;I++){
+ for(int I=0;I<TableCount();I++){
   auto& D=Dining.Seats[I];
   if(D.Carrier==1){
    auto P=XY(World->GetFirstPlayerController()->GetPawn());
@@ -26,7 +26,7 @@ void StepDining(double Dt){
   if(D.Time>0)continue;
   switch(D.Step){
    case PhaseD::Empty:
-    if(Surfaces[I].State==SurfaceState::Clean&&Trading()&&Elapsed>=(I?6.:1.)){
+    if(Surfaces[I].State==SurfaceState::Clean&&Trading()&&Elapsed>=1.+5*I){
      D.Food=(Cafe.Flags&48)==48?(D.Round+I)%2:!!(Cafe.Flags&32);
      D.Round++;D.Move(PhaseD::Enter,5);
     }
@@ -49,7 +49,7 @@ void StepDining(double Dt){
 }
 int MachineJob(int Food)const{
  int Queued=-1;
- for(int I=0;I<2;I++){
+ for(int I=0;I<TableCount();I++){
   const auto& D=Dining.Seats[I];
   if(D.Food!=Food)continue;
   if(D.Step==PhaseD::Cooking||D.Step==PhaseD::ReadyDish)return I;
@@ -60,9 +60,10 @@ int MachineJob(int Food)const{
 int DiningFocus(FVector2D P)const{
  if(!InCafeRoom(P)||!CafeActive()||Closed)return -1;
  int Best=-1;double Distance=175;
- for(int N=0;N<4;N++){
-  if(N>=2&&(!OnDuty||MachineJob(N-2)<0))continue;
-  if(N<2&&Surfaces[N].State==SurfaceState::Clean&&(Dining.Seats[N].Step<PhaseD::WaitingOrder||Dining.Seats[N].Step>=PhaseD::Eating))continue;
+ for(int N=0;N<MaxTables+2;N++){
+  if(N>=TableCount()&&N<MaxTables)continue;
+  if(N>=MaxTables&&(!OnDuty||MachineJob(N-MaxTables)<0))continue;
+  if(N<MaxTables&&Surfaces[N].State==SurfaceState::Clean&&(Dining.Seats[N].Step<PhaseD::WaitingOrder||Dining.Seats[N].Step>=PhaseD::Eating))continue;
   double R=(P-DiningSpot(N)).Size();
   if(R<Distance){Best=N;Distance=R;}
  }
@@ -71,20 +72,20 @@ int DiningFocus(FVector2D P)const{
 int DineCode(FVector2D P,int Player)const{
  const int N=DiningFocus(P);
  if(N<0)return 0;
- if(N<2&&Surfaces[N].State!=SurfaceState::Clean){
+ if(N<MaxTables&&Surfaces[N].State!=SurfaceState::Clean){
   if(!CanClear(N,P,Player)||Surfaces[N].State==SurfaceState::Crumbs)return 0;
   return 0x10000|(int(Dining.Seats[N].Round)<<8)|(N<<5)|int(Surfaces[N].State);
  }
- const int I=N<2?N:MachineJob(N-2);
+ const int I=N<MaxTables?N:MachineJob(N-MaxTables);
  const auto& D=Dining.Seats[I];
- if(N<2){
+ if(N<MaxTables){
   if(D.Step!=PhaseD::WaitingOrder&&D.Carrier!=Player+1)return 0;
  }else if(D.Step==PhaseD::Cooking||Tray(Player)>=0)return 0;
  return (int(D.Round)<<8)|(I<<5)|int(D.Step);
 }
 void DineAction(FVector2D P,int Player,int Code){
  if(!Code||Player<0||Player>3||AtTitle||Closed||LocalSlot||Code!=DineCode(P,Player))return;
- int I=(Code>>5)&1;
+ int I=(Code>>5)&7;
  if(Code&0x10000){
   Surfaces[I].State=SurfaceState::Crumbs;
   Save();return;
@@ -101,7 +102,7 @@ void DineAction(FVector2D P,int Player,int Code){
 }
 struct DinerModel{
  UProceduralMeshComponent *Body=nullptr,*Thigh[2]{},*Leg[2]{},*ArmPart[2]{},*Fore[2]{},*Meal[2]{},*Saucer[2]{};
-} Diners[2];
+} Diners[MaxTables];
 UProceduralMeshComponent *PressTop=nullptr,*TeaStream=nullptr;
 void BuildDining(AActor* A){
  PressTop=TeaStream=nullptr;
@@ -111,13 +112,13 @@ void BuildDining(AActor* A){
   auto* M=ServingStation::Part<UProceduralMeshComponent>(A);
   Shape.Build(M,Station.Bag->GetMaterial(0));M->SetVisibility(false);return M;
  };
- for(int I=0;I<2;I++){
+ for(int I=0;I<TableCount();I++){
   auto& V=Diners[I];
   BuildSurface(A,I);
-  const FColor Shirt=I?FColor(182,65,49):FColor(38,105,150),Skin=I?FColor(202,141,96):FColor(239,182,136);
-  const FColor Hair=I?FColor(66,40,34):FColor(96,69,45);
+  const FColor Shirt=I%2?FColor(182,65,49):FColor(38,105,150),Skin=I%2?FColor(202,141,96):FColor(239,182,136);
+  const FColor Hair=I%2?FColor(66,40,34):FColor(96,69,45);
   Portrait M;
-  M.Person(12+I);
+  M.Person(12+I%2);
   for(int K=0;K<2;K++){
    double S=K?1.:-1.;
    PropMesh Top,Bottom,Sleeve;
@@ -171,9 +172,10 @@ void DrawDining(APlayerController* PC){
  };
  double Shut=0;
  TeaStream->SetVisibility(false);
- for(int I=0;I<2;I++){
+ for(int I=0;I<TableCount();I++){
   const auto& D=Dining.Seats[I];auto& V=Diners[I];
-  const double S=I?1.:-1.;
+  const double S=I%2?1.:-1.;
+  const double Shift=TableX(I)-224;
   DrawSurface(I);
   const bool Visible=D.Step!=PhaseD::Empty&&!Closed;
   V.Body->SetVisibility(Visible);
@@ -189,17 +191,18 @@ void DrawDining(APlayerController* PC){
   if(Leaving)Yaw+=180*(1-FMath::SmoothStep(3.9,4.55,T));
   double Swing=FMath::Sin(9*T)*(1-Sit);
 
-  FVector Hip(FMath::Min(132.,-216+T*155),S*FMath::Clamp((T-2.25)*140,0.,300.),85-30*Sit+2*Swing*Swing);
+  FVector Hip(FMath::Lerp(I<2?-216.:-740.,132.+Shift,FMath::Min(1.,T/2.25)),S*FMath::Clamp((T-2.25)*140,0.,300.),85-30*Sit+2*Swing*Swing);
   const bool Counter=D.AtRegister()||D.Step==PhaseD::ExitCafe;
   if(Counter){
    double Travel=D.Step==PhaseD::WalkToPay?4.-D.Time:4.;
    Sit=1-FMath::SmoothStep(0.,.55,Travel);
    double Across=FMath::Clamp((Travel-2.1)/1.9,0.,1.);
-   Hip={132+282*Across,S*(300-300*FMath::Clamp((Travel-.55)/1.55,0.,1.))-65*Across,85-30*Sit};
+   // Keep walkers on the centre line through the doorway, then turn to the till.
+   Hip={132+Shift+(282-Shift)*Across,S*(300-300*FMath::Clamp((Travel-.55)/1.55,0.,1.))-65*FMath::SmoothStep(0.,414.,132+Shift+(282-Shift)*Across),85-30*Sit};
    Yaw=46*FMath::SmoothStep(3.4,4.,Travel)-90*S*(FMath::SmoothStep(.2,.65,Travel)-FMath::SmoothStep(1.9,2.35,Travel));
    Swing=FMath::Sin(Travel*9)*(1-Sit)*FMath::Clamp(4.-Travel,0.,1.);
    if(D.Step==PhaseD::ExitCafe){
-    Hip={414-630*(1.-D.Time/4.),-65*FMath::SmoothStep(2.,4.,double(D.Time)),85};Yaw=180;Swing=FMath::Sin(D.Time*9);
+    Hip={414-(I<2?630.:1154.)*(1.-D.Time/4.),-65*FMath::SmoothStep(I<2?2.:2.65,4.,double(D.Time)),85};Yaw=180;Swing=FMath::Sin(D.Time*9);
    }
   }
   FRotator Rot(0,Yaw,0);
@@ -238,8 +241,8 @@ void DrawDining(APlayerController* PC){
   }else if(D.Step==PhaseD::Carry&&D.Carrier==LocalSlot+1&&!PhoneOpen&&!TillOpen){
    Pose(Meal,Eye-Origin+Look.RotateVector({53,18,-21}),FRotator(0,Look.Yaw,0));
   }else if(D.Step==PhaseD::Eating){
-   FVector DishAt=FMath::Lerp(FVector(185,S*300+20,80),FVector(162,S*300+9,110),Bite);
-   Pose(Saucer,{185,S*300+20,80},FRotator::ZeroRotator);
+   FVector DishAt=FMath::Lerp(FVector(185+Shift,S*300+20,80),FVector(162+Shift,S*300+9,110),Bite);
+   Pose(Saucer,{185+Shift,S*300+20,80},FRotator::ZeroRotator);
    Pose(Meal,DishAt,FRotator(D.Food?8*Bite:25*Bite,0,0));
   }
   if(D.Step!=PhaseD::Eating&&Meal->IsVisible()){

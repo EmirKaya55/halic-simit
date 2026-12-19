@@ -5,7 +5,7 @@ FString DeskError;
 static constexpr int NoDeskInput=-99;
 UProceduralMeshComponent *CafeDrawer=nullptr,*CafePaper=nullptr,*CafePlastic=nullptr,*CafeLed=nullptr;
 int CafeBuyer()const{
- for(int I=0;I<2;I++)if(Dining.Seats[I].AtRegister())return I;
+ for(int I=0;I<TableCount();I++)if(Dining.Seats[I].AtRegister())return I;
  return -1;
 }
 bool UnpaidCafe()const{

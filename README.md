@@ -170,6 +170,10 @@ Aynı anda bir ürün taşıyabilirsin. Dükkândan çıkarsan ürün makineye d
 | Bitkiler ve tablolar | 150 TL | Masaların yeniden dolma süresini 19 saniyeden 10 saniyeye indirir |
 | Çay makinesi | 240 TL | Sipariş başına 7 TL ek kazanç |
 | Tost makinesi | 350 TL | Sipariş başına 13 TL ek kazanç |
+| Teras 1 | 750 TL | İki masa ve dört sandalye ekler. Toplam dört masa olur. |
+| Teras 2 | 1.250 TL | Terası meydana doğru uzatır. Toplam altı masa olur. |
+
+Ev sahibi, iç mekân için masa ve sandalye aldıktan sonra girişte **M** ile yönetimi açıp terasları sırayla satın alabilir. Her bölümde tente, korkuluk ve lamba bulunur. M3–M6 masalarına iç mekândaki makinelerden servis yapılır. Hesaplar içerideki ortak kasada sırayla ödenir. Eski kayıtlar iki masayla açılır. Birlikte oynamak için herkes v0.45.0 sürümüne geçmeli.
 
 ## Şubeler ve üretim
 
@@ -240,7 +244,7 @@ Sabah saatlerinde kıyıda pus görülür. Oyunda saat 17.21 ile 18.09 arasında
 
 - Yürürken maşa ve kese kâğıdı adımlarına eşlik eder. Müşteriler masada çaylarını veya tostlarını kaldırırken tabak masada kalır.
 
-- Tezgâhta **V** ile müşteriyi karşıla. Ödeme sırasında aynı tuşla afiyet dile. Müşteriler siparişlerini, ek ürünü ve ödeme biçimini seslendirir. Tezgâhtaki 12 müşteri modeli ve dükkândaki iki müşteri farklı ses profilleri kullanır. Dükkânda sipariş alırken, kasada ve ödeme sonrasında müşterileri duyabilirsin. Türkçe replikler Windows Tolga sesiyle üretildi. Karakterlere göre tını, perde ve konuşma hızı ayarlandı. Sesler çevrim dışı çalışır. Konuşan müşterinin ağzı sesin şiddetine ve frekans içeriğine göre hareket eder. Sessiz aralarda ve oyun sesini kapattığında ağız hareketi durur.
+- Tezgâhta **V** ile müşteriyi karşıla. Ödeme sırasında aynı tuşla afiyet dile. Müşteriler siparişlerini, ek ürünü ve ödeme biçimini seslendirir. Tezgâhtaki 12 müşteri modeli ve dükkândaki iki müşteri modeli farklı ses profilleri kullanır. Dükkânda sipariş alırken, kasada ve ödeme sonrasında müşterileri duyabilirsin. Türkçe replikler Windows Tolga sesiyle üretildi. Karakterlere göre tını, perde ve konuşma hızı ayarlandı. Sesler çevrim dışı çalışır. Konuşan müşterinin ağzı sesin şiddetine ve frekans içeriğine göre hareket eder. Sessiz aralarda ve oyun sesini kapattığında ağız hareketi durur.
 - Kapalı ön camdaki izleri silmek için tezgâha yaklaş ve **C** tuşunu basılı tut. Satışlarla yeni izler oluşur. Temizlik oyuncuya özel görsel bir etkileşimdir, kazancı etkilemez.
 - Koliyi aldıktan sonra vitrinde **E** tuşunu basılı tut. Simitler elden rafa tek tek taşınır. Aşağı bakınca önlüğünü, pantolonunu ve adımlarını görebilirsin.
 - Kasa ekranında seçtiğin banknotlar para üstüne doğru hareket eder. Kasa açılışı, para sayma, kese hışırtısı, POS onayı, temizlik, raf ve konuşma sesleri ayarlardaki oyun sesi düzeyini kullanır.

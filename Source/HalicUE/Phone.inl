@@ -139,6 +139,7 @@ int PhoneHit(FVector2D Pixel)const{
  if(P.Y>=.90)return Page!=App::Home&&P.X<.5?4:3;
  if(Page==App::Order||Page==App::Upgrade)return CatalogHit(P);
  const double X=P.X*486,Y=P.Y*620;
+ if(Page==App::CafeMenu&&X>=20&&X<466&&Y>=479&&Y<520)return X<243?97:98;
  if(Page==App::CafeMenu&&X>=20&&X<466&&Y>=143&&Y<479&&FMath::Fmod(Y-143,48.)<41)return 90+int((Y-143)/48);
  if(Page==App::CafeName&&X>=23&&X<463){
   if(Y>=165&&Y<357)return 100+int((Y-165)/48)*11+int((X-23)/40);

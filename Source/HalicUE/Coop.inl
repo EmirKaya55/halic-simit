@@ -9,14 +9,14 @@ struct FHalicRoom {
   bool Valid()const{return FMath::Abs(X)<100000&&FMath::Abs(Y)<100000&&FMath::Abs(Z)<50000&&FMath::Abs(Yaw)<720;}
   FVector At()const{return {X,Y,Z};}
  };
- struct Header {FGuid Key;uint32 Magic=0x48432800,Seq=0;};
+ struct Header {FGuid Key;uint32 Magic=0x48432900,Seq=0;};
  struct Input {
   Header H;Body Me;uint32 Id=0;int32 Command=0,Value=0,Buyer=-1,Tools=0,Wiping=0;
  };
  struct Frame {
   Header H;Shop::Record Data;Body All[4];
   uint32 Ack=0,Rejected=0;int32 Visitors=0,Owner=-1,Slot=0,Mask=0,Pause=0,Picked=0,Bagging=0;
-  uint8 WipePct[2]{},Wiper[2]{};float Remaining=0,Tap=0;Shop::Visit Treat{};float Delays[5]{};
+  uint8 WipePct[Shop::MaxTables]{},Wiper[Shop::MaxTables]{};float Remaining=0,Tap=0;Shop::Visit Treat{};float Delays[5]{};
  };
  static_assert(sizeof(Frame)<1200);
 #include "SteamRoom.inl"
@@ -253,7 +253,7 @@ struct FHalicRoom {
   for(int I=0;I<12;I++)if(G.Walkers[I].Visits)F.Visitors|=1<<I;
   F.Owner=G.ServiceOwner;
   G.Snapshot(F.Data,PC);
-  for(int I=0;I<2;I++){
+  for(int I=0;I<Shop::MaxTables;I++){
    F.WipePct[I]=uint8(G.Surfaces[I].Progress*100);
    F.Wiper[I]=G.Surfaces[I].Cleaner;
   }
@@ -275,7 +275,7 @@ struct FHalicRoom {
  }
  void Apply(Shop& G,APlayerController* PC,const Frame& F,double Now){
   const auto& R=F.Data;
-  if(F.H.Seq<=LastFrame||F.Slot<1||F.Slot>3||R.Version!=14||!G.ValidRecord(R)||R.Unloading>1)return;
+  if(F.H.Seq<=LastFrame||F.Slot<1||F.Slot>3||R.Version!=15||!G.ValidRecord(R)||R.Unloading>1)return;
   for(auto& B:F.All)if(!B.Valid())return;
   if(!F.Treat.Valid())return;
   for(float T:F.Delays)if(!(T>=0&&T<1.e7))return;
@@ -305,8 +305,8 @@ struct FHalicRoom {
    Players[I].Tools=(F.Visitors>>(12+2*I))&3;
   }
   G.OnDuty=!(R.Reserved&Shop::Preparing);
-  G.LoadSurfaces(R.Padding);
-  for(int I=0;I<2;I++)if(F.WipePct[I]<=100&&F.Wiper[I]<=4){
+  G.LoadSurfaces(R.Padding,R.Tables.OutdoorDirt);
+  for(int I=0;I<Shop::MaxTables;I++)if(F.WipePct[I]<=100&&F.Wiper[I]<=4){
    G.Surfaces[I].Progress=F.WipePct[I]*.01f;G.Surfaces[I].Cleaner=F.Wiper[I];
   }
   G.LoadPermit(R.Padding);G.ReadNews(R.V6Checksum);G.ShowNews();
@@ -626,7 +626,7 @@ struct FHalicRoom {
    }
    G.Elapsed=0;
    G.Firm.Carts=G.Firm.Staff=G.Firm.Paid=2;G.Firm.Open=5;G.Firm.Oven=1;G.SyncOutlets();
-   G.Elapsed=20;G.BranchTrade();G.Cafe.Flags=63;G.Surfaces[1].State=Shop::SurfaceState::Plate;G.Dining.Seats[0].Move(Shop::PhaseD::WaitingOrder);FCString::Strcpy(G.Cafe.Name,TEXT("ÇAY"));G.SyncCafe();
+   G.Elapsed=20;G.BranchTrade();G.Cafe.Flags=255;G.Surfaces[5].State=Shop::SurfaceState::Glass;G.Dining.Seats[4].Move(Shop::PhaseD::WaitingOrder);G.Surfaces[1].State=Shop::SurfaceState::Plate;G.Dining.Seats[0].Move(Shop::PhaseD::WaitingOrder);FCString::Strcpy(G.Cafe.Name,TEXT("ÇAY"));G.SyncCafe();
    if(Drinks){G.Goods.Unlocked|=8;G.BoxDrink=3;G.BoxLeft=6;}
    Initial=G.Cash;G.Walkers[0].Phase=-.1;G.OpenGlass=false;G.Stock=24;G.ShowInventory();
    for(auto& R:C){R.QA=true;if(!R.Start(false,Invite())){FPlatformMisc::RequestExit(false);return;}}
@@ -701,7 +701,7 @@ struct FHalicRoom {
    FString Result=FString::Printf(TEXT("Mask=%d Clients=%d Full=%d Once=%d Joined=%d Stock=%d NoSave=%d Sold=%d Income=%d"),Mask,Seen,Full,Glass&&G.OpenGlass,R.Joined,G.Stock,G.NoSave,G.Sold,G.Cash-Initial);
    Result+=FString::Printf(TEXT(" Isolation=%d"),Isolation);
    if(Drinks)Result+=FString::Printf(TEXT(" Drinks=%d"),int(G.CoolerOpen&&G.BoxLeft==5&&G.BoxDrink==3&&G.Goods.Today[3]==1&&!G.Goods.Units[3]));
-   Result+=FString::Printf(TEXT(" Cafe=%d"),int(G.Surfaces[1].State==Shop::SurfaceState::Plate&&G.Dining.Seats[0].Step==Shop::PhaseD::WaitingOrder&&G.ShownFlags==63&&G.ShownName==TEXT("ÇAY")));
+   Result+=FString::Printf(TEXT(" Cafe=%d"),int(G.Surfaces[1].State==Shop::SurfaceState::Plate&&G.Dining.Seats[0].Step==Shop::PhaseD::WaitingOrder&&G.ShownFlags==255&&G.Surfaces[5].State==Shop::SurfaceState::Glass&&G.Dining.Seats[4].Step==Shop::PhaseD::WaitingOrder&&G.ShownName==TEXT("ÇAY")));
    G.Expand(70);
    bool Synced=G.Firm.Carts==2&&G.Firm.Staff==2&&G.Firm.Paid==2&&G.Firm.Oven==1&&G.Firm.Open==5&&G.Firm.Remote()==4&&G.Firm.Cost==24;
    for(int I=0;I<3;++I)Synced&=G.Outlets[I].IsValid()&&G.Outlets[I]->IsHidden()==(I==1);

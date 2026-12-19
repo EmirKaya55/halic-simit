@@ -2,7 +2,7 @@ static int StageL=0,FramesL=0,OpenL=0;
 static double AtL=0,PeakL=0;
 static ACameraActor* FaceCam=nullptr;
 if(StageL==0){
- Game.Cafe.Flags=63;Game.SyncCafe();
+ Game.Cafe.Flags=255;Game.SyncCafe();
  if(!Game.Diners[0].Body||!Game.Diners[1].Body){FPlatformMisc::RequestExit(false);return;}
  FaceCam=W->SpawnActor<ACameraActor>();PC->SetViewTarget(FaceCam);
  Life.Sound(Game,Life.Customer(1,0),true);

@@ -65,7 +65,7 @@ void PoseLine(Shop& G,int Id,int Sample,double Dt){
  Jaw=FMath::FInterpTo(Jaw,FMath::Sqrt(Open)*(1.-.48*Bright),Dt,Open>Jaw?31.:23.);
  Spread=FMath::FInterpTo(Spread,Bright,Dt,24.);
  if(Jaw<.065)return CloseMouth();
- const int Model=Cafe?12+I:I;
+ const int Model=Cafe?12+I%2:I;
  const double HeadSize=Halic::Portrait::HeadScale(Model);
  const double Depth=Halic::Portrait::Front(Model)*HeadSize;
  const double Height=Halic::Portrait::Lip(Model);

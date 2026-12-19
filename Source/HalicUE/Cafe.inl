@@ -5,8 +5,11 @@ static bool AtCafe(FVector2D P){
  return P.X>=-4010&&P.X<=-3410&&FMath::Abs(P.Y-Bakery)<180;
 }
 static int CafePrice(int I){
- constexpr int Prices[]={1200,120,100,150,240,350};
+ constexpr int Prices[]={1200,120,100,150,240,350,750,1250};
  return Prices[I];
+}
+bool CanExpandCafe(int Tier)const{
+ return (Cafe.Flags&7)==7&&Tier>=0&&Tier<2&&TableCount()==2+Tier*2;
 }
 void CafeClick(int Id){
  if(LocalSlot||Closed||AtTitle||!PhoneOpen)return;
@@ -14,8 +17,11 @@ void CafeClick(int Id){
  if(!PC||!PC->GetPawn()||!AtCafe(XY(PC->GetPawn())))return;
  if(Page==App::CafeMenu){
   if(Id==96&&Cafe.Flags){Draft=Cafe.Name;Page=App::CafeName;Until=0;return;}
-  if(Id<90||Id>95)return;
-  const int I=Id-90,Price=CafePrice(I);
+  const bool Terrace=Id==97||Id==98;
+  if(!Terrace&&(Id<90||Id>95))return;
+  if(Terrace&&(Cafe.Flags&(1<<(Id-91))))return;
+  if(Terrace&&!CanExpandCafe(Id-97))return Say(TEXT("Önce masa, sandalye ve önceki teras seviyesini al"));
+  const int I=Terrace?Id-91:Id-90,Price=CafePrice(I);
   if(Cafe.Flags&(1<<I))return;
   if(I&&!Cafe.Flags)return Say(TEXT("Önce dükkânı satın al"));
   if(Cash<Price)return Say(TEXT("Kasada yeterli nakit yok"));
@@ -88,20 +94,36 @@ void SyncCafe(){
   for(int Y=-332;Y<=332;Y+=16)B(488,Y,46,6,7,86,Oak);
   B(484,0,49,5,186,47,Green);Sign(480,0,49,15,ShownName);
   BuildCafeDesk(A);
-  for(double S:{-1.,1.}){
-   double Y=S*300;
+  for(int N=0;N<TableCount();N++){
+   double S=N%2?1.:-1.,Y=S*300,X0=TableX(N);
+   if(N>=2){
+    // Flush outdoor seating bays. The central aisle stays open to the door.
+    for(int J=-7;J<=7;J++)B(X0+17.4*J,Y,1,16.8,305,2,J%2?Wood:Oak);
+    B(X0,Y+S*149,47,261,9,9,Green);
+    for(int K=-4;K<=4;K++)B(X0+29*K,Y+S*149,23,4,4,46,Green);
+    Barrier(X0,Y+S*149,261,9);
+    B(X0,Y+S*117,125,7,7,250,Green);Barrier(X0,Y+S*117,9,9);
+    for(int K=-4;K<=4;K++){
+     B(X0+29*K,Y,249,29,310,8,K%2?White:Green);
+     B(X0+29*K,Y-S*151,237,29,7,20,K%2?White:Green);
+    }
+    B(X0,Y,242,50,50,8,Gold);
+    auto* L=NewObject<UPointLightComponent>(A);L->SetupAttachment(Root);
+    L->SetRelativeLocation({X0,Y,224});L->SetAttenuationRadius(310);L->SetCastShadows(false);
+    L->SetLightColor(FLinearColor(1,.69,.39));L->SetIntensity(1550);L->RegisterComponent();
+   }
    if(Cafe.Flags&2){
-    B(224,Y,76,109,106,7,Wood);B(224,Y,72,106,102,3,Gold);
-    B(224,Y,36,15,15,72,Ink);B(224,Y,3,63,63,6,Ink);
-    B(224,Y,86,14,14,14,White);B(224,Y,97,8,8,14,Green);Barrier(224,Y,109,106);
+    B(X0,Y,76,109,106,7,Wood);B(X0,Y,72,106,102,3,Gold);
+    B(X0,Y,36,15,15,72,Ink);B(X0,Y,3,63,63,6,Ink);
+    B(X0,Y,86,14,14,14,White);B(X0,Y,97,8,8,14,Green);Barrier(X0,Y,109,106);
    }
    if(Cafe.Flags&4)for(double K:{-1.,1.}){
-    double X=224+92*K;
+    double X=X0+92*K;
     B(X,Y,45,46,47,9,Green);B(X+20*K,Y,71,6,47,49,Wood);B(X+16*K,Y,79,4,41,22,Green);
     for(double I:{-18.,18.})for(double J:{-18.,18.})B(X+I,Y+J,21,5,5,42,Wood);
     Barrier(X,Y,46,47);
    }
-   if(Cafe.Flags&8){
+   if(N<2&&(Cafe.Flags&8)){
     B(420,S*412,25,47,47,50,Red);B(420,S*412,47,53,53,8,Gold);
     for(int J=-2;J<=2;J++)B(420+J*8,S*412,75,10,22,104-22*FMath::Abs(J),J%2?Green:FColor(76,146,66));
     Barrier(420,S*412,54,54);

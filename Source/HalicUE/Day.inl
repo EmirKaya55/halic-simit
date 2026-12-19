@@ -32,12 +32,16 @@ FRotator HomeView;
 TWeakObjectPtr<ULevelSequencePlayer> City;
 TWeakObjectPtr<UDirectionalLightComponent> Sun;
 TWeakObjectPtr<USkyLightComponent> Sky;
+static constexpr int MaxTables=6;
+static int TablesFor(int Flags){return Flags&128?6:Flags&64?4:2;}
+int TableCount()const{return TablesFor(Cafe.Flags);}
+static double TableX(int I){return I<2?224.:I<4?-184.:-446.;}
 struct alignas(8) CafeData {
  int32 Flags=0,Net=0;
  TCHAR Name[17]{};
  static FString Letters(){return TEXT("ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZQWX0123456789 -");}
  bool Valid()const{
-  if(Flags<0||Flags>63||(Flags&&!(Flags&1))||Net<0||Net>10000||Name[16])return false;
+  if(Flags<0||Flags>255||((Flags&128)&&!(Flags&64))||((Flags&192)&&(Flags&7)!=7)||(Flags&&!(Flags&1))||Net<0||Net>10000||Name[16])return false;
   for(TCHAR C:Name)if(C&&!Letters().Contains(FString::Chr(C),ESearchCase::CaseSensitive))return false;
   return !Flags||Name[0];
  }
@@ -63,10 +67,21 @@ struct DiningSeat {
  }
 };
 struct alignas(8) DiningState {
- DiningSeat Seats[2]{};
+ DiningSeat Seats[MaxTables]{};
+ uint32 OutdoorDirt=0;
  bool Valid(int Flags)const{
-  const auto& A=Seats[0];const auto& B=Seats[1];
-  return !(A.AtRegister()&&B.AtRegister())&&A.Valid(Flags)&&B.Valid(Flags)&&(!A.Carrier||A.Carrier!=B.Carrier);
+  int DeskCount=0,CarrierMask=0;
+  if(OutdoorDirt>>(2*(TablesFor(Flags)-2)))return false;
+  for(int I=0;I<MaxTables;I++){
+   const auto& D=Seats[I];
+   if(!D.Valid(Flags)||(I>=TablesFor(Flags)&&D.Step!=PhaseD::Empty))return false;
+   if(D.AtRegister()&&++DeskCount>1)return false;
+   if(D.Carrier){
+    if(CarrierMask&(1<<D.Carrier))return false;
+    CarrierMask|=1<<D.Carrier;
+   }
+  }
+  return true;
  }
 } Dining;
 // Two bits per table in the save. Wiping itself is a live, uninterrupted action.
@@ -76,10 +91,10 @@ struct TableSurface {
  float Progress=0;
  uint8 Cleaner=0;
  void Stop(){Progress=0;Cleaner=0;}
-} Surfaces[2];
-void LoadSurfaces(uint32 Bits){
- for(int I=0;I<2;I++){
-  Surfaces[I].State=SurfaceState((Bits>>(22+2*I))&3);
+} Surfaces[MaxTables];
+void LoadSurfaces(uint32 Bits,uint32 Outdoor=0){
+ for(int I=0;I<MaxTables;I++){
+  Surfaces[I].State=SurfaceState((I<2?Bits>>(22+2*I):Outdoor>>(2*(I-2)))&3);
   Surfaces[I].Stop();
  }
 }
@@ -114,11 +129,13 @@ bool Read(int I,Record& R)const{
  const int32 LegacyPayload=STRUCT_OFFSET(Record,Unloading);
  const int32 LegacySize=LegacyPayload+sizeof(uint32);
  const int64 Size=IFileManager::Get().FileSize(*Slot(I));
+ const int32 OldEnd=STRUCT_OFFSET(Record,Tables)+2*sizeof(DiningSeat);
+ const int32 Size14=OldEnd+8;
  const int32 Size11=STRUCT_OFFSET(Record,Tables);
  const int32 Size10=STRUCT_OFFSET(Record,Venue);
  const int32 Size9=STRUCT_OFFSET(Record,Business); const int32 Size8=STRUCT_OFFSET(Record,Accounts);
  const int32 Size7=STRUCT_OFFSET(Record,Items);
- const int32 Size6=STRUCT_OFFSET(Record,WalkPhase); if((Size!=Size11&&Size!=Size10&&Size!=Size9&&Size!=Size8&&Size!=Size7&&Size!=Size6&&Size!=LegacySize&&Size!=int64(sizeof(Record)))||!FFileHelper::LoadFileToArray(Bytes,*Slot(I))||Bytes.Num()!=Size)return false;
+ const int32 Size6=STRUCT_OFFSET(Record,WalkPhase); if((Size!=Size14&&Size!=Size11&&Size!=Size10&&Size!=Size9&&Size!=Size8&&Size!=Size7&&Size!=Size6&&Size!=LegacySize&&Size!=int64(sizeof(Record)))||!FFileHelper::LoadFileToArray(Bytes,*Slot(I))||Bytes.Num()!=Size)return false;
  if(Size==LegacySize){
   uint32 LegacyCRC;
   FMemory::Memcpy(&LegacyCRC,Bytes.GetData()+LegacyPayload,sizeof(LegacyCRC));
@@ -135,34 +152,42 @@ bool Read(int I,Record& R)const{
    if(Size==Size7){
     if(R.Version!=7||R.V7Checksum!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,V7Checksum)))return false;
    }else{
-    if(Size==sizeof(Record)&&R.Version==13){
+    // v12–14 ended with two seats, a CRC and four alignment bytes.
+    if(Size==Size14){
+     uint32 OldSum;FMemory::Memcpy(&OldSum,Bytes.GetData()+OldEnd,4);
+     if(R.Version<12||R.Version>14||R.Venue.Flags>63||OldSum!=FCrc::MemCrc32(Bytes.GetData(),OldEnd))return false;
+     R.Tables.Seats[2]={};
+     R.Checksum=Digest(R);
+     if(R.Version==14){R.Version=15;R.Checksum=Digest(R);}
+    }else if(Size==sizeof(Record)&&R.Version!=15)return false;
+    if(Size==Size14&&R.Version==13){
      if(R.Checksum!=Digest(R))return false;
      R.Padding&=~(15u<<22);
      for(int I=0;I<2;I++){
       const auto& D=R.Tables.Seats[I];
       if(D.AtRegister()||D.Step==PhaseD::ExitCafe)R.Padding|=uint32(1+D.Food)<<(22+2*I);
      }
-     R.Version=14;R.Checksum=Digest(R);
-    }else if(Size==sizeof(Record)&&R.Version==12){
+     R.Version=15;R.Checksum=Digest(R);
+    }else if(Size==Size14&&R.Version==12){
      if(R.Checksum!=Digest(R))return false;
      // Before v13 the meal had already been paid at delivery.
      for(auto& D:R.Tables.Seats){
       if(D.Step>PhaseD::Leave)return false;
       if(D.Step==PhaseD::Eating)D.Move(PhaseD::Leave,5);
      }
-     R.Version=14;R.Checksum=Digest(R);
+     R.Version=15;R.Checksum=Digest(R);
     }else if(Size==Size11){
      if(R.Version!=11||R.CRC11!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,CRC11)))return false;
-     R.Version=14;R.Checksum=Digest(R);
+     R.Version=15;R.Checksum=Digest(R);
     }else if(Size==Size10){
      if(R.Version!=10||R.CRC10!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,CRC10)))return false;
-     R.Version=14;R.Checksum=Digest(R);
+     R.Version=15;R.Checksum=Digest(R);
     }else if(Size==Size9){
      if(R.Version!=9||R.OldCRC!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,OldCRC)))return false;
-     R.Version=14;R.Checksum=Digest(R);
+     R.Version=15;R.Checksum=Digest(R);
     }else if(Size==Size8){
      if(R.Version!=8||R.V8Checksum!=FCrc::MemCrc32(&R,STRUCT_OFFSET(Record,V8Checksum)))return false;
-     R.Version=14;R.Accounts=Ledger{};
+     R.Version=15;R.Accounts=Ledger{};
      R.Accounts.Legacy=1;
      R.Checksum=Digest(R);
     }
@@ -181,7 +206,7 @@ bool ValidQueue(const Record& R)const{
 }
 bool ValidRecord(const Record& R)const{
  if(R.Unloading>1)return false;
- if(!ValidBike(R)||R.Version!=14||!R.Tables.Valid(R.Venue.Flags)||!R.Venue.Valid()||!R.Business.Valid()||R.Business.BakedSales>R.Sales||!ValidLedger(R.Accounts)||R.Checksum!=Digest(R))return false;
+ if(!ValidBike(R)||R.Version!=15||!R.Tables.Valid(R.Venue.Flags)||!R.Venue.Valid()||!R.Business.Valid()||R.Business.BakedSales>R.Sales||!ValidLedger(R.Accounts)||R.Checksum!=Digest(R))return false;
  const auto& G=R.Items;
  const int Drink=(R.Padding>>5)&7,LeftInBox=(R.Padding>>8)&7;
  if(LeftInBox){
@@ -226,7 +251,7 @@ bool ValidCommon(const Record& R)const{
  return R.Seconds>=0&&R.Seconds<=Duration&&R.Timeline>=0&&R.Timeline<=55;
 }
 void Snapshot(Record& R,APlayerController* PC)const{
- R.Magic=0x484C4331;R.Version=14;R.Business=Firm;R.Venue=Cafe;R.Tables=Dining;R.Accounts=Book;R.Items=Goods;R.Serial=Generation+1;
+ R.Magic=0x484C4331;R.Version=15;R.Business=Firm;R.Venue=Cafe;R.Tables=Dining;R.Accounts=Book;R.Items=Goods;R.Serial=Generation+1;
  R.Reserved=(OpenGlass?1u:0u)|(uint32((PaidBatch-BaseBatch)/StepBatch)<<1);if(Waiting>=0)R.Reserved|=uint32(Requested()-1)<<3;
  R.Reserved|=PaymentBits();
  if(CoolerOpen)R.Reserved|=1u<<29;
@@ -237,6 +262,8 @@ void Snapshot(Record& R,APlayerController* PC)const{
  R.Padding=(R.Padding&31u)|((R.Padding>>5)<<11);R.V6Checksum=NewsBits();R.Padding|=1u<<31;
  R.Padding|=(uint32(Licensed)<<12)|(uint32(Ticket)<<13)|(uint32(Fines/Fine)<<14);
  for(int I=0;I<2;I++)R.Padding|=uint32(Surfaces[I].State)<<(22+2*I);
+ R.Tables.OutdoorDirt=0;
+ for(int I=2;I<TableCount();I++)R.Tables.OutdoorDirt|=uint32(Surfaces[I].State)<<(2*(I-2));
  R.Padding|=uint32(BoxDrink<<5)|uint32(BoxLeft<<8);
  R.Padding|=uint32(FerryBuyer+1)<<26;if(MetFerry)R.Padding|=1u<<30;
  R.Unloading=Stocking;R.OffsetX=CartOffset.X;R.OffsetY=CartOffset.Y;
@@ -343,7 +370,7 @@ void Resume(APlayerController* PC,bool Skip,bool ProbeMenu){
 void RestoreDay(APlayerController* PC){
  const Record& R=PreviewSave;
  ReadBike(R,false);PoseBike();
- Goods=R.Items;Book=R.Accounts;Firm=R.Business;Cafe=R.Venue;Dining=R.Tables;LoadSurfaces(R.Padding);
+ Goods=R.Items;Book=R.Accounts;Firm=R.Business;Cafe=R.Venue;Dining=R.Tables;LoadSurfaces(R.Padding,R.Tables.OutdoorDirt);
  for(auto& D:Dining.Seats)if(D.Carrier>1||D.Desk())D.Release();
  SyncCafe();SyncOutlets();
  if(R.Version<9||Book.Legacy==1){

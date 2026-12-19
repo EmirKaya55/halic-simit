@@ -4,7 +4,7 @@ struct alignas(8) Enterprise {
  int32 Homemade=0,BakedSales=0,Interval=0,Units[3]{},Cost=0;
  bool Valid()const{
   if(Carts<0||Carts>3||Staff<0||Staff>Carts||Open<0||Open>7||Oven<0||Oven>1)return false;
-  if(Count()>Staff||Paid<0||Paid>Staff||Debt<0||Investment<0||Investment>5000)return false;
+  if(Count()>Staff||Paid<0||Paid>Staff||Debt<0||Investment<0||Investment>7000)return false;
   if(Homemade<0||Homemade>Oven||BakedSales<0||BakedSales>10000||Interval<0||Interval>12||Cost<0||Cost>10000)return false;
   for(int N:Units)if(N<0||N>24)return false;
   return true;

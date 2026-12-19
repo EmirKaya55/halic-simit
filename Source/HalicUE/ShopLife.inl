@@ -11,12 +11,12 @@ struct FShopLife {
  TArray<uint8> AudioData;
  // ShopSounds starts with the original 20 clips (including vendor and FX).
  // Resolve each line when queued: Waiting may be cleared before the farewell.
- static constexpr int CartBase=20,CafeBase=CartBase+12*12,ClipCount=CafeBase+2*6;
+ static constexpr int CartBase=20,CafeBase=CartBase+12*12,ClipCount=CafeBase+Shop::MaxTables*6;
  static int Customer(int Model,int Line){
   return Model>=0&&Model<12&&Line>=0&&Line<12?CartBase+Model*12+Line:-1;
  }
  static int Diner(int Seat,int Line){return CafeBase+Seat*6+Line;}
- Shop::PhaseD LastSeat[2]{};
+ Shop::PhaseD LastSeat[Shop::MaxTables]{};
  int Off[ClipCount]{},Len[ClipCount]{};
  struct Track {TWeakObjectPtr<UAudioComponent> Audio;double End=0;};
  Track Tracks[6];
@@ -53,6 +53,10 @@ struct FShopLife {
    int Size=0;FMemory::Memcpy(&Size,AudioData.GetData()+Pos,4);Pos+=4;
    if(Size<=0||Size>AudioData.Num()-Pos)break;
    Off[I]=Pos;Len[I]=Size;Pos+=Size;
+  }
+  for(int I=CafeBase+12;I<ClipCount;I++){
+   const int Voice=CafeBase+(I-CafeBase)%12;
+   Off[I]=Off[Voice];Len[I]=Len[Voice];
   }
   if(!G.Station.Bread)return;
   MakeMouth(G);
@@ -164,7 +168,7 @@ struct FShopLife {
     G.AtDisplay(PC);
   bool Work=Can&&Dirt&&(Test||PC->IsInputKeyDown(EKeys::C));
   auto* Grip=G.Station.Grips[1];
-  for(int I=0;I<2;I++)if(G.Surfaces[I].Cleaner==G.LocalSlot+1){
+  for(int I=0;I<G.TableCount();I++)if(G.Surfaces[I].Cleaner==G.LocalSlot+1){
    Cloth->SetVisibility(false);WasCleaning=true;
    if(Time>=NextRub){NextRub=Time+.34;Sound(G,18);}
    Reach(G,Eye,View,G.RagAt(I)+FVector(0,0,6));
@@ -228,7 +232,7 @@ struct FShopLife {
    }
   }
   Sales=G.Sold;
-  for(int I=0;I<2;I++){
+  for(int I=0;I<G.TableCount();I++){
    const auto& Seat=G.Dining.Seats[I];
    const auto Was=LastSeat[I];LastSeat[I]=Seat.Step;
    if(!Inside||!FX||Was==Seat.Step)continue;
