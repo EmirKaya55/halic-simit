@@ -5,7 +5,7 @@ int SeenNews=0;
 double NewsLeft=0,DelayLeft=0;
 bool VIP=false;
 TWeakObjectPtr<AActor> RivalStand,Inspector;
-bool Rush()const{return News==Street::Match||News==Street::Posted;}
+bool Rush()const{return Iftar()||News==Street::Match||News==Street::Posted;}
 bool Checking()const{return News==Street::Inspector;}
 void Present(FVector2D P){
  if(Licensed&&Checking()&&NearDisplay(P)&&!Closed&&!Pushing){

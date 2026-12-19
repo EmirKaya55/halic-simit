@@ -28,6 +28,7 @@ struct FShopLife {
  Mesh *UpperSleeve=nullptr,*Vest=nullptr,*Leg[2]{},*Shoes[2]{},*Cloth=nullptr,*Dust[9]{};
  #include "LipSync.inl"
  void Stop(){
+  CoastFX.Quiet();
   for(auto& T:Tracks)if(T.Audio.IsValid())T.Audio->Stop();
  }
  void Sound(Shop& G,int Id,bool Voice=false){
@@ -193,9 +194,9 @@ struct FShopLife {
    if(Time>=T.End||!Volume){T.Audio->Stop();T.Audio.Reset();}
    else T.Audio->SetVolumeMultiplier(Volume/100.f);
   }
-  if(!Vest||G.Closed)return CloseMouth();
+  if(!Vest||G.Closed){CoastFX.Quiet();return CloseMouth();}
   if(G.City.IsValid())Passengers.Update(G,PC,G.City->GetCurrentTime().AsSeconds());
-  Wildlife.Move(G);CoastFX.Update(G,PC,Time);
+  Wildlife.Move(G);CoastFX.Update(G,PC,Time,FX);
   BodyPose(PC,Dt);G.Station.Gait=Stride;G.Station.SpeedBlend=Motion;
   FVector Eye;FRotator View;PC->GetPlayerViewPoint(Eye,View);
   bool Near=FVector::Dist(Eye,FVector(Halic::SalesCounter+G.CartOffset,335))<520;

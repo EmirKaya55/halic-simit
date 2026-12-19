@@ -13,6 +13,7 @@ void Eminonu(Shop& G){
   // The engine's default world font lacks dotted capital I and S-cedilla.
   Title.ReplaceInline(TEXT("İ"),TEXT("I"),ESearchCase::CaseSensitive);
   Title.ReplaceInline(TEXT("Ş"),TEXT("S"),ESearchCase::CaseSensitive);
+  Signs.Add(T);
   T->SetWorldSize(Size);T->SetTextRenderColor(C);T->SetText(FText::FromString(Title));
   T->SetWorldLocationAndRotation(At,FRotator(0,Angle,0));T->SetCastShadow(false);
  };
@@ -80,6 +81,15 @@ void Eminonu(Shop& G){
    B(R*W*.33,147,248,14,5,14,Gold);
   }
   for(int Top:{210,270,282})B(0,147,Top,W+12,16,Top==282?12:4,Top==282?Light:Gold);
+  if(I>=3){
+   Form Blind;
+   for(int J=0;J<14;J++)Blind.Block({0,137,9.+12*J},{W-76,5,11},Form::Shade(Slate,J%2?.82:1.));
+   auto* Cover=NewMesh(true);Blind.Build(Cover,Material);Cover->SetWorldLocation(Base);NightShutters.Add(Cover);Cover->SetVisibility(false);
+  }else{
+   Text(Base+FVector(0,157,271),17,TEXT("GECE ACIK"),Gold);
+   LateSigns.Add(Signs.Last());Signs.Last()->SetVisibility(false);
+   Glow(Base+FVector(0,215,271));
+  }
   Text(Base+FVector(0,149,247),42,F.Name,Cream);
   for(int S:{-1,1}){
    for(int J=0;J<11;J++)B(S*(H-17),69,11+J*25,40,85,24,Form::Shade(Stone,Rand.FRandRange(.92,1.1)));

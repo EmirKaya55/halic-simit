@@ -5,8 +5,14 @@ static constexpr uint32 Preparing=1u<<27,AfterHours=1u<<28;
 bool OnDuty=false;
 double NextBuyer=0;
 bool Trading()const{return OnDuty&&Elapsed<Duration;}
+// Compressed calendar: five days per month, starting in Ramadan.
+bool Ramadan()const{return Day>0&&(Day-1)%60<5;}
+bool Iftar()const{return Ramadan()&&Trading()&&Elapsed>=200&&Elapsed<227;}
+FString Season()const{return Iftar()?TEXT("  |  İftar"):Ramadan()?TEXT("  |  Ramazan"):TEXT("");}
 void AdvanceShift(double Dt){
+ const bool Before=Iftar();
  if(Trading())Elapsed=FMath::Min(Duration,Elapsed+Dt*(Duration/ShiftSeconds));
+ if(!Before&&Iftar())NextBuyer=Clock;
 }
 FString ShiftHint(bool Guest)const{
  if(Trading())return {};
@@ -294,12 +300,13 @@ void UpdateSun(){
  const double T=Elapsed/Duration;
  const float Noon=float(FMath::Sin(UE_DOUBLE_PI*T));
  const float Dusk=float(FMath::SmoothStep(.66,1.,T));
+ const float Night=FMath::SmoothStep(.91f,1.f,float(T));
  if(Sun.IsValid()){
   Sun->SetWorldRotation(FRotator(-28-33*Noon+20*Dusk,-48+157*T,0));
-  Sun->SetIntensity((8.f+3.6f*Noon-4.7f*Dusk)*(1.f-.20f*Weather(7+int(Elapsed/20.))));
+  Sun->SetIntensity((8.f+3.6f*Noon-4.7f*Dusk-2.85f*Night)*(1.f-.20f*Weather(7+int(Elapsed/20.))));
   Sun->SetLightColor(FLinearColor(1,.91f+.075f*Noon-.38f*Dusk,.79f+.18f*Noon-.52f*Dusk));
  }
- if(Sky.IsValid())Sky->SetIntensity(2.15f-.15f*Noon-.65f*Dusk);
+ if(Sky.IsValid())Sky->SetIntensity(2.15f-.15f*Noon-.65f*Dusk-.88f*Night);
 }
 void Resume(APlayerController* PC,bool Skip,bool ProbeMenu){
  UWorld* W=World.Get();

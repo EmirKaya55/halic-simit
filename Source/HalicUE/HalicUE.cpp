@@ -325,7 +325,7 @@ void Halic::Shop::Tick(APlayerController* PC,double Dt){
  Serve(PC,QueueQA||(!Pushing&&NearDisplay(P)),Simulate,Used);
  ShowMoney(PC,Dt);DisplayGoods();PoseDrink(PC);DrawDining(PC);
  const int Minutes=420+int(Elapsed*3);
- Label(0,FString::Printf(TEXT("%d. gün    %02d:%02d     |     %d TL    /    %d/%d simit    /    %d simit satıldı"),Day,Minutes/60,Minutes%60,Cash,Stock-(Paying()?Requested():0),Capacity(),Sold));
+ Label(0,FString::Printf(TEXT("%d. gün    %02d:%02d     |     %d TL    /    %d/%d simit    /    %d simit satıldı"),Day,Minutes/60,Minutes%60,Cash,Stock-(Paying()?Requested():0),Capacity(),Sold)+Season());
  Label(2,Clock<Until?Notice:Bulletin(false));
  const bool CartGoal=(State==Job::Outbound||State==Job::Waiting)&&
    (!(Goods.Delivery&&Stock)||(State==Job::Waiting&&Close));
@@ -488,7 +488,7 @@ class FHalicModule final : public FDefaultGameModuleImpl {
    for(int I=0;I<4;I++)if(I!=Room.Slot&&(Room.Mask&(1<<I)))DoorNear|=Game.InEntrance(Room.Players[I].Where.At());
    Game.SlideHall(DoorNear,Delta);
    if(Room.Pump(Game,PC,FMath::Min(.25f,Delta),Menu)||Menu){
-    if(Menu)Life.CloseMouth();
+    if(Menu){Life.CloseMouth();Life.CoastFX.Quiet();}
     if(Room.Joined&&!Menu&&!Room.Backing)Life.Update(Game,PC,FMath::Min(.25f,Delta),Effects);
     return;
    }

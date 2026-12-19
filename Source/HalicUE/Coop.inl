@@ -468,7 +468,7 @@ struct FHalicRoom {
   if(G.Checking()&&Near&&Press(EKeys::L)&&!G.TillOpen)Cmd=14;
   if(Cmd&&!Pending.Command){Pending.Id++;Pending.Command=Cmd;Pending.Value=Cmd==8?(G.WantsDrink()?G.Extra():G.BoxDrink):Typed;Pending.Buyer=G.Waiting;}
   const int Minutes=420+int(G.Elapsed*3);
-  G.Label(0,FString::Printf(TEXT("%d. gün  %02d:%02d   |   %d TL   |   %d simit   |   %d satış"),G.Day,Minutes/60,Minutes%60,G.Cash,G.Stock-(G.Paying()?G.Requested():0),G.Sold));
+  G.Label(0,FString::Printf(TEXT("%d. gün  %02d:%02d   |   %d TL   |   %d simit   |   %d satış"),G.Day,Minutes/60,Minutes%60,G.Cash,G.Stock-(G.Paying()?G.Requested():0),G.Sold)+G.Season());
   G.Label(2,G.Bulletin(true));G.Label(3,TEXT(""));
  }
  void Avatars(Shop& G,double Dt){

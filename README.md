@@ -202,6 +202,14 @@ Maaşları gün içinde ödeyebilirsin. Gün sonunda kira, elektrik ve kalan maa
 
 Altı iskelede her yanaşmada inecek ve binecek yolcu sayıları ayrı ayrı 0–8 arasında rastgele seçilir. İskelede bekleyenler, son yolcu indikten sonra sırayla vapura biner. Bazı seferlerde yalnızca iniş veya yalnızca biniş olabilir. Meydan iskelesinden inen bir yolcu, mesai açıksa ve tezgâhta stok varsa simit almaya gelebilir.
 
+## Meydanda günlük hayat
+
+İskele çevresinde balıkçılar ve fotoğraf çeken turistler, meydanda saz çalan bir müzisyen var. Kestane, mısır, dondurma ve balık ekmek tezgâhları dekor amaçlıdır. Akşam çarşıda bazı dükkânlar kepenk indirir. Baharatçı, kahveci ve lokumcu ışıklı tabelalarıyla açık kalır.
+
+Oyun takvimi 60 günde bir tekrarlanır. İlk beş gün Ramazan'dır. İftar yoğunluğu 17.00'de başlar, 18.21'de biter. Bu sırada satışlar arasındaki hedef bekleme 1–4 saniyeye iner. Müşterinin yürümesi ayrıca zaman alır. Gerçek dünyadaki takvim ve namaz vakitleri kullanılmaz.
+
+Oyun saatiyle 12.30, 15.30 ve 18.00'de ezan duyulur. Saz ezan sırasında susar. İki ses de oyun sesi ayarına ve mesafeye bağlıdır. Ezan kaynağı [Aishatu98, Adhan.ogg](https://commons.wikimedia.org/wiki/File:Adhan.ogg) (CC0), oyun için mono 16 kHz biçimine dönüştürüldü ve yankı eklendi. Saz melodisi oyun için üretildi.
+
 ## Görsel ayrıntılar
 
 Meydanın taşları, cepheler, ağaç kabukları, yapraklar, ten ve kumaş için yüzey dokusu, pürüzlülük ve normal ayrıntıları kullanılır. Meydanda ve sahil boyunca iki farklı ağaç modeli, kıyıda kaya grupları ve çarşı vitrinlerinin yanında toprak saksılar kullanılır. Ağaçların çarpışma alanları haritadaki konumlarını korur.

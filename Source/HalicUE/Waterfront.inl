@@ -33,6 +33,7 @@ struct FWaterfront {
  }
 #include "Skyline.inl"
 #include "CoastalAssets.inl"
+#include "SquareLife.inl"
 #include "Eminonu.inl"
 #include "PlaneTrees.inl"
  void Init(Shop& G){
@@ -48,7 +49,7 @@ struct FWaterfront {
    Boat& B=Boats.AddDefaulted_GetRef();
    B.Vessel=*It;B.Last=It->GetActorLocation();B.Direction=-It->GetActorForwardVector();
   }
-  BuildSkyline();Eminonu(G);PlaneTrees(W);ShoreRocks();
+  BuildSkyline();Eminonu(G);PlaneTrees(W);ShoreRocks();SquareLife();
   Sea=NewMesh();Foam=NewMesh();Steam=NewMesh();
   if(G.Pane)Steam->SetMaterial(0,G.Pane->GetMaterial(0));
   // Interpolate the same 5 m quay segments as the city mesh.
@@ -216,16 +217,17 @@ struct FWaterfront {
   }
   if(Plumes)Wisps.Build(Steam,Steam->GetMaterial(0));else if(Steam->GetNumSections())Steam->ClearAllMeshSections();
  }
- void Update(Shop& G,APlayerController* PC,double T){
+ void Update(Shop& G,APlayerController* PC,double T,int FX){
   if(!Root||T-Last<.055)return;
   double Dt=T-Last;Last=T;
   double Hour=7.+G.Elapsed/20.;
   double Dusk=FMath::SmoothStep(15.8,19.,Hour);
   Lit=FMath::SmoothStep(17.35,18.15,Hour);
   FVector Eye;FRotator View;PC->GetPlayerViewPoint(Eye,View);
+  UpdateSquare(G,T,Eye,FX);
   Display->SetWorldLocation(FVector(-5880,Halic::Cart,327)+FVector(G.CartOffset,0));
   Display->SetIntensity(115+230*Dusk);
-  SkylightFill->SetIntensity(1.48*Dusk);
+  SkylightFill->SetIntensity(1.48*Dusk-1.15*FMath::SmoothStep(18.,19.,Hour));
   for(const auto& L:Lamps){
    double Range=FVector::DistSquared(Eye,L.Position);
    float Gain=Lit*(1.-FMath::SmoothStep(5000.*5000.,7200.*7200.,Range));
